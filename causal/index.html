@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Causal Inference | AI Notes</title>
+    <meta name="description" content="Causal inference from first principles: confounding, potential outcomes, causal graphs, propensity scores, instrumental variables, difference-in-differences, uplift modelling and double machine learning." />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../foundations/style.css" />
+    <link rel="stylesheet" href="../css/theme.css" />
+    <script src="../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  </head>
+
+  <body>
+    <div class="hero">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a>
+        <span>›</span>
+        <span>Causal Inference</span>
+      </div>
+
+      <h1>Causal Inference, what would happen if…</h1>
+
+      <p>
+        Prediction asks what will happen. Causal inference asks what would happen if we intervened. Different question, different tools.
+      </p>
+    </div>
+
+    <nav class="group-nav">
+      <a href="#why">Pitfalls</a>
+      <a href="#languages">Frameworks</a>
+      <a href="#estimation">Estimation</a>
+      <a href="#causalml">Causal ML</a>
+      <a href="#discovery">Discovery</a>
+    </nav>
+
+    <section class="group" id="why">
+      <h2 class="group-title">Why Correlation Is Not Causation</h2>
+      <p class="group-desc">The traps that fool data, and the people reading it.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Confounding &amp; Paradoxes</h3>
+          <p>Simpson's paradox, Berkson's paradox &amp; colliders</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="languages">
+      <h2 class="group-title">Two Languages for Causality</h2>
+      <p class="group-desc">Counterfactuals and graphs: two views of the same idea.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Potential Outcomes</h3>
+          <p>Counterfactuals, ATE &amp; ATT, and why randomized trials work</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Causal Graphs</h3>
+          <p>DAGs, d-separation, backdoor &amp; front-door criteria, the do-operator</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="estimation">
+      <h2 class="group-title">Estimating Effects from Observational Data</h2>
+      <p class="group-desc">When you cannot run an experiment, adjust for what you can.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Regression Adjustment</h3>
+          <p>Controlling for confounders, and when it fails</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Propensity Scores</h3>
+          <p>Matching, inverse probability weighting &amp; doubly robust estimators</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Instrumental Variables</h3>
+          <p>Natural experiments hiding in the data</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Difference-in-Differences</h3>
+          <p>Before vs after, treated vs control</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Regression Discontinuity &amp; Synthetic Control</h3>
+          <p>Cut-offs and constructed comparison groups</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="causalml">
+      <h2 class="group-title">ML Meets Causality</h2>
+      <p class="group-desc">Who benefits most? Heterogeneous effects with flexible models.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Uplift Modelling &amp; Meta-Learners</h3>
+          <p>S, T and X learners for treatment effects</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Causal Forests</h3>
+          <p>Trees that split on effect differences, not outcomes</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Double Machine Learning</h3>
+          <p>Using ML for nuisance functions without biasing the effect</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="discovery">
+      <h2 class="group-title">Causal Discovery</h2>
+      <p class="group-desc">Learning the graph itself from data.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Causal Discovery</h3>
+          <p>The PC algorithm, constraint- &amp; score-based methods</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+
+    <script src="../foundations/animations.js"></script>
+  </body>
+</html>

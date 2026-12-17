@@ -11,6 +11,7 @@ body {
   color: white;
   height: 100%;
   overflow-x: hidden;
+  overflow-x: clip; /* clip (not hidden) keeps position: sticky working */
 }
 
 /* =========================
@@ -346,3 +347,501 @@ input[type="range"] {
   font-size: 1.05rem;
   line-height: 1.6;
 }
+
+/* =========================
+   LAYOUT POLISH
+========================= */
+.sidebar {
+  z-index: 40; /* no overflow here: it would clip the toggle button */
+}
+
+.sidebar .back-link {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.85rem;
+}
+
+.section {
+  min-height: auto;
+  padding: 70px 0 40px;
+}
+
+.content {
+  max-width: 1200px;
+}
+
+/* long equations scroll sideways instead of breaking the page */
+.math,
+.math-center {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+mjx-container[display="true"] {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+}
+
+.section h2 {
+  font-size: 1.4rem;
+  margin: 34px 0 14px;
+  color: #e2e8f0;
+}
+
+.section ul,
+.section ol {
+  color: #cbd5e1;
+  padding-left: 22px;
+  margin: 10px 0 16px;
+}
+
+.section li {
+  margin-bottom: 6px;
+}
+
+.lead {
+  font-size: 1.15rem;
+  line-height: 1.7;
+}
+
+.takeaway {
+  font-weight: bold;
+  text-align: center;
+  color: rgb(153, 255, 127);
+  margin-top: 18px;
+}
+
+.viz-caption {
+  font-weight: bold;
+  text-align: center;
+  color: rgb(127, 255, 232);
+  margin-bottom: 10px;
+}
+
+.viz-row {
+  display: flex;
+  gap: 24px;
+  margin-top: 20px;
+}
+
+.viz-row > div {
+  flex: 1;
+  min-width: 0;
+  min-height: 420px;
+}
+
+.ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 30px;
+  justify-content: center;
+  align-items: flex-end;
+  margin-top: 22px;
+  color: #cbd5e1;
+}
+
+.ctrl-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 180px;
+  font-size: 0.95rem;
+}
+
+.ctrl-row .readout {
+  font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+  color: #38bdf8;
+}
+
+.pill-btn {
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #e2e8f0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.pill-btn:hover,
+.pill-btn.active {
+  background: rgba(56, 189, 248, 0.3);
+}
+
+.page-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 40px 0 60px;
+  padding-top: 26px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.page-nav a,
+.page-nav span {
+  color: #94a3b8;
+  text-decoration: none;
+  padding: 14px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+}
+
+.page-nav a:hover {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.6);
+}
+
+.page-nav .soon {
+  opacity: 0.6;
+}
+
+.refs {
+  font-size: 0.95rem;
+  color: #94a3b8;
+}
+
+/* =========================
+   PHONES & SMALL TABLETS
+========================= */
+@media (max-width: 900px) {
+  .sidebar {
+    width: 260px;
+    transform: translateX(-260px);
+    background: rgba(2, 6, 23, 0.96);
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+    box-shadow: 0 0 60px rgba(0, 0, 0, 0.7);
+  }
+
+  .sidebar.collapsed {
+    transform: translateX(-260px);
+  }
+
+  /* the button hangs just outside the drawer's right edge,
+     so it stays visible when the drawer is closed */
+  .toggle-btn {
+    top: 12px;
+    right: -54px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .content,
+  .content.collapsed,
+  .content.expanded {
+    margin-left: 0;
+    width: 100%;
+    padding: 64px 18px 30px;
+  }
+
+  .section {
+    padding: 40px 0 20px;
+  }
+
+  .section h1 {
+    font-size: 1.7rem;
+  }
+
+  .section p,
+  .lead,
+  .section p[style] {
+    font-size: 1rem !important;
+  }
+
+  .viz-container,
+  .viz-row {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  #plot2d,
+  #loss3d,
+  .viz-row > div {
+    min-height: 340px;
+  }
+
+  #projection3D {
+    height: 420px !important;
+  }
+
+  .viz-box {
+    padding: 14px;
+  }
+
+  .diagram-container img {
+    width: 100%;
+  }
+
+  .page-nav {
+    flex-direction: column;
+  }
+}
+
+/* =========================================================
+   COLOUR SYSTEM — one job per colour
+   blue  = interactive · green = key takeaway
+   amber = note / bridge · red = warning only
+========================================================= */
+:root {
+  --bg: #020617;
+  --panel: #0b1220;
+  --text: #cbd5e1;
+  --muted: #94a3b8;
+  --heading: #f8fafc;
+
+  --blue: #38bdf8;
+  --blue-soft: rgba(56, 189, 248, 0.07);
+  --blue-line: rgba(56, 189, 248, 0.35);
+
+  --green: #4ade80;
+  --green-soft: rgba(74, 222, 128, 0.06);
+  --green-line: rgba(74, 222, 128, 0.45);
+
+  --amber: #fbbf24;
+  --amber-soft: rgba(251, 191, 36, 0.07);
+
+  --red: #f87171;
+  --red-soft: rgba(239, 68, 68, 0.1);
+}
+
+* {
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+}
+
+code {
+  font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  color: var(--blue);
+  background: rgba(148, 163, 184, 0.1);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.section h1 {
+  letter-spacing: -0.02em;
+  color: var(--heading);
+}
+
+.section h2 {
+  letter-spacing: -0.01em;
+}
+
+/* interactive playground = blue */
+.viz-box {
+  border: 1px solid var(--blue-line);
+  background: var(--blue-soft);
+  box-shadow: none;
+}
+
+.viz-box:hover {
+  box-shadow: 0 0 30px rgba(56, 189, 248, 0.12);
+}
+
+/* key idea = soft green, left accent instead of neon frame */
+.viz-box.important-box {
+  border: 1px solid rgba(74, 222, 128, 0.18);
+  border-left: 4px solid var(--green);
+  background: var(--green-soft);
+  box-shadow: none;
+  padding-bottom: 14px;
+}
+
+.viz-box.important-box:hover {
+  box-shadow: 0 0 30px rgba(74, 222, 128, 0.08);
+}
+
+.notation h2 {
+  margin-top: 0;
+}
+
+/* warning = red, and only warnings */
+.warning-box {
+  background: var(--red-soft);
+  border: none;
+  border-left: 4px solid #ef4444;
+  color: #fecaca;
+  padding: 14px 18px;
+  font-size: 1rem;
+}
+
+/* text roles */
+.viz-caption {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.viz-caption.below {
+  margin-top: 16px;
+  margin-bottom: 0;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.takeaway {
+  color: var(--green);
+  font-weight: 600;
+  margin: 22px auto;
+  max-width: 760px;
+}
+
+.takeaway.goal {
+  font-size: 1.15rem;
+  margin-bottom: 36px;
+}
+
+.bridge {
+  background: var(--amber-soft);
+  border-left: 4px solid var(--amber);
+  color: #fde68a !important;
+  padding: 14px 18px;
+  border-radius: 8px;
+  margin: 28px 0 10px;
+  line-height: 1.7;
+}
+
+/* controls pick up the accent */
+input[type="range"] {
+  accent-color: var(--blue);
+}
+
+.sidebar a.active {
+  color: var(--blue);
+}
+
+/* inline model diagram */
+.lr-diagram {
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  padding: 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+/* colour roles must beat the generic `.section p` text colour */
+.section .takeaway {
+  color: var(--green);
+}
+
+.section .viz-caption {
+  color: var(--blue);
+}
+
+.section .viz-caption.below {
+  color: var(--muted);
+}
+
+.section .bridge {
+  color: #fde68a;
+}
+
+.section .warning-box {
+  color: #fecaca;
+}
+
+/* animated diagram */
+.anim-wrap {
+  flex-direction: column;
+  align-items: center;
+}
+
+.anim-wrap .viz-caption {
+  margin-top: 14px;
+  min-height: 1.6em;
+  max-width: 720px;
+}
+
+.anim-wrap .anim-ctrls {
+  margin-top: 6px;
+}
+
+.anim-wrap .viz-caption.below {
+  max-width: 720px;
+}
+
+/* =========================
+   KEY-POINT STICKY NOTES
+========================= */
+.key-note {
+  background: rgba(251, 191, 36, 0.07);
+  border: 1px solid rgba(251, 191, 36, 0.22);
+  border-top: 3px solid #fbbf24;
+  border-radius: 10px;
+  padding: 14px 16px 10px;
+  margin: 4px 0 26px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #fde68a;
+}
+
+.key-note-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fbbf24;
+  margin-bottom: 8px;
+}
+
+.section .key-note ul {
+  margin: 0;
+  padding-left: 16px;
+  color: #fde68a;
+}
+
+.section .key-note li {
+  margin-bottom: 7px;
+}
+
+.key-note mjx-container {
+  font-size: 1em !important;
+  line-height: 1.4 !important;
+}
+
+/* wide screens: note lives in a right-hand column and follows you */
+@media (min-width: 1280px) {
+  .section.has-note {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 230px;
+    column-gap: 36px;
+    align-items: start;
+  }
+
+  .section.has-note > * {
+    grid-column: 1;
+  }
+
+  .section.has-note > .key-note {
+    grid-column: 2;
+    grid-row: 1 / span 200;
+    position: sticky;
+    top: 80px;
+    margin: 8px 0 0;
+    transform: rotate(0.6deg);
+  }
+}
+
+[data-theme="light"] .key-note {
+  background: #fffbeb;
+  border-color: rgba(217, 119, 6, 0.25);
+  border-top-color: #d97706;
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.08);
+}
+
+[data-theme="light"] .key-note-title {
+  color: #b45309;
+}
+
+[data-theme="light"] .section .key-note ul {
+  color: #78350f;
+}
+
+/* long inline formulas in key notes: shrink to fit instead of overflowing */
+.key-note mjx-container svg { max-width: 100%; height: auto; }
+.key-note li { overflow-wrap: anywhere; }

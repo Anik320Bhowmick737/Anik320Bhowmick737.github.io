@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Probability | AI Notes</title>
+    <meta name="description" content="A probability refresher for machine learning: axioms, conditional probability, Bayes' rule, independence, random variables, expectation and variance, joint distributions, conditional expectation, and the law of large numbers and central limit theorem, with interactive visualizations." />
+    <meta property="og:title" content="Probability: the Language of Uncertainty | AI Beyond the Surface" />
+    <meta property="og:description" content="Bayes' rule, random variables, expectation, covariance, LLN and CLT, with interactive visualizations." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Probability</h2>
+      <a href="#models" class="nav">Probability Models</a>
+      <a href="#bayes" class="nav">Total Probability &amp; Bayes</a>
+      <a href="#independence" class="nav">Independence</a>
+      <a href="#rv" class="nav">Random Variables</a>
+      <a href="#expectation" class="nav">Expectation &amp; Variance</a>
+      <a href="#joint" class="nav">Joint Distributions</a>
+      <a href="#limits" class="nav">Limit Theorems</a>
+      <a href="../index.html#math" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#math">Math Refreshers</a>
+        <span>›</span>
+        <span>Probability</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="models" class="section has-note">
+        <h1>Probability: the Language of Uncertainty</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Sample space \( \Omega \): every possible outcome</li>
+            <li>Three axioms; everything else is derived</li>
+            <li>\( P(A \mid B) = P(A \cap B)/P(B) \): shrink the universe to \( B \)</li>
+            <li>Multiplication rule: \( P(A \cap B) = P(B)\,P(A \mid B) \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Every page on this site is secretly a probability page: noise in
+          linear regression, coin flips in logistic regression, the bootstrap in
+          random forests. This refresher builds that language from the
+          ground up, following Bertsekas &amp; Tsitsiklis's MIT notes.
+        </p>
+        <h2>The ingredients</h2>
+        <p class="lead">
+          A <b>probabilistic model</b> has two parts. The <b>sample space</b> \(
+          \Omega \) is the set of all possible outcomes of an experiment (for two
+          dice, the 36 pairs \( (i, j) \)). An <b>event</b> is any subset of
+          outcomes (for example "the sum is 7"). The <b>probability law</b> \(
+          P \) assigns each event a number, and it must obey three axioms:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Axiom</th><th>Statement</th></tr></thead>
+            <tbody>
+              <tr><td>Nonnegativity</td><td>\( P(A) \ge 0 \) for every event \( A \)</td></tr>
+              <tr><td>Additivity</td><td>if \( A \) and \( B \) are disjoint, \( P(A \cup B) = P(A) + P(B) \) (and likewise for countably many disjoint events)</td></tr>
+              <tr><td>Normalization</td><td>\( P(\Omega) = 1 \)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Everything else follows. Since \( A \) and its complement \( A^c \)
+          are disjoint and together make up \( \Omega \), we get \( P(A^c) = 1 -
+          P(A) \). Splitting \( A \cup B \) into disjoint pieces gives \( P(A
+          \cup B) = P(A) + P(B) - P(A \cap B) \), and hence the <b>union bound</b>
+          \( P(A \cup B) \le P(A) + P(B) \). When all \( n \) outcomes are
+          equally likely (the <b>discrete uniform law</b>), probability is just
+          counting: \( P(A) = |A|/n \).
+        </p>
+
+        <h2>Conditional probability</h2>
+        <p class="lead">
+          Suppose we learn that event \( B \) happened. Outcomes outside \( B
+          \) are now impossible, so \( B \) becomes the new universe. Keep only
+          the part of \( A \) that lies inside \( B \), and rescale so the new
+          universe has probability 1:
+        </p>
+        <div class="math-center">
+          $$ P(A \mid B) = \frac{P(A \cap B)}{P(B)}, \qquad P(B) > 0 $$
+        </div>
+        <p class="lead">
+          Rearranged, this is the <b>multiplication rule</b> \( P(A \cap B) =
+          P(B)\,P(A \mid B) \), which chains: \( P(A_1 \cap A_2 \cap A_3) =
+          P(A_1)\,P(A_2 \mid A_1)\,P(A_3 \mid A_1 \cap A_2) \). That is exactly how
+          a language model scores a sentence, one word at a time.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The 36 equally likely outcomes of two dice. Pick events A and B.
+            Conditioning on B means: look only at B's cells, and ask what
+            fraction of them are also in A.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"
+              ><span class="lbl">event A</span>
+              <button class="pill-btn active" data-deva="sum7">sum = 7</button>
+              <button class="pill-btn" data-deva="sum10">sum ≥ 10</button>
+              <button class="pill-btn" data-deva="dbl">doubles</button></span
+            >
+            <span class="pill-group"
+              ><span class="lbl">event B</span>
+              <button class="pill-btn active" data-devb="first6">first die = 6</button>
+              <button class="pill-btn" data-devb="firstEven">first die even</button>
+              <button class="pill-btn" data-devb="odd">sum is odd</button></span
+            >
+          </div>
+          <div class="viz-row">
+            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0">
+              <div id="diceGrid" style="width: 100%; display: flex; justify-content: center"></div>
+              <p class="viz-caption below" id="diceLegend"></p>
+            </div>
+            <div style="min-height: 0; display: flex; align-items: center">
+              <div class="table-wrap" style="width: 100%">
+                <table class="data-table">
+                  <tbody>
+                    <tr><td>P(A)</td><td class="num readout" id="dPA"></td></tr>
+                    <tr><td>P(B)</td><td class="num readout" id="dPB"></td></tr>
+                    <tr><td>P(A ∩ B)</td><td class="num readout" id="dPAB"></td></tr>
+                    <tr><td>P(A | B) = P(A ∩ B) / P(B)</td><td class="num readout" id="dPAgB"></td></tr>
+                    <tr><td>P(A) · P(B)</td><td class="num readout" id="dPAPB"></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <p class="viz-caption below" id="dIndep"></p>
+        </div>
+        <p class="lead">
+          The default pair is a classic surprise: "sum = 7" and "first die =
+          6" are <b>independent</b>. Knowing the first die is a 6 leaves exactly
+          one way to reach 7 out of six, the same 1/6 chance as before. Change
+          A to "sum ≥ 10" and the first die suddenly matters a lot.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="bayes" class="section has-note">
+        <h1>Total Probability &amp; Bayes' Rule</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Total probability: a weighted average over scenarios</li>
+            <li>Bayes: from \( P(\text{effect} \mid \text{cause}) \) to \( P(\text{cause} \mid \text{effect}) \)</li>
+            <li>Posterior ∝ prior × likelihood</li>
+            <li>Rare causes stay unlikely even after strong evidence</li>
+          </ul>
+        </aside>
+        <h2>Total probability theorem</h2>
+        <p class="lead">
+          Split the sample space into disjoint scenarios \( A_1, \dots, A_n \)
+          (a <b>partition</b>). Any event \( B \) is the union of its disjoint
+          pieces \( A_i \cap B \), so by additivity and the multiplication rule,
+        </p>
+        <div class="math-center">
+          $$ P(B) = \sum_{i=1}^{n} P(A_i \cap B) = \sum_{i=1}^{n} P(A_i)\,P(B \mid
+          A_i) $$
+        </div>
+        <p class="lead">
+          The probability of \( B \) is a <b>weighted average</b> of its
+          probability under each scenario, weighted by how likely each scenario
+          is.
+        </p>
+        <h2>Bayes' rule: reasoning backwards</h2>
+        <p class="lead">
+          Often we know how causes produce effects, \( P(B \mid A_i) \), but
+          we observe the effect and want the cause, \( P(A_i \mid B) \). Write \(
+          P(A_i \cap B) \) both ways, \( P(A_i)\,P(B \mid A_i) = P(B)\,P(A_i
+          \mid B) \), divide by \( P(B) \), and expand \( P(B) \) with total
+          probability:
+        </p>
+        <div class="math-center">
+          $$ P(A_i \mid B) = \frac{P(A_i)\,P(B \mid A_i)}{P(B)} =
+          \frac{P(A_i)\,P(B \mid A_i)}{\sum_{j} P(A_j)\,P(B \mid A_j)} $$
+        </div>
+        <div class="viz-box important-box">
+          <p class="lead">
+            The names to remember: \( P(A_i) \) is the <b>prior</b> (belief
+            before the evidence), \( P(B \mid A_i) \) the <b>likelihood</b> (how
+            well each cause explains the evidence), and \( P(A_i \mid B) \) the
+            <b>posterior</b>. In one line: <b>posterior ∝ prior × likelihood</b>.
+            This is the engine of every Bayesian method on this site, from MAP
+            estimation (ridge = a Gaussian prior) to Naive Bayes and Gaussian
+            processes.
+          </p>
+        </div>
+        <h2>The warning light that cried wolf</h2>
+        <p class="lead">
+          An engine warning light catches 99% of real failures, and falsely
+          lights up on only 2% of healthy flights. Real failures are rare: 1 in
+          1,000 flights. The light comes on. How worried should the crew be?
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Each dot is 10 flights. Most warnings come from the huge pool of
+            healthy flights, not from the tiny pool of real failures. Move the
+            sliders and watch the answer.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >failure rate (prior): <span class="readout" id="byPriorVal"></span>
+              <input type="range" id="byPrior" min="-4" max="-0.3" step="0.01" value="-3"
+            /></label>
+            <label
+              >light catches failures: <span class="readout" id="bySensVal"></span>
+              <input type="range" id="bySens" min="0.5" max="1" step="0.01" value="0.99"
+            /></label>
+            <label
+              >false-alarm rate: <span class="readout" id="byFalseVal"></span>
+              <input type="range" id="byFalse" min="0.001" max="0.2" step="0.001" value="0.02"
+            /></label>
+          </div>
+          <div class="ctrl-row">
+            <span>P(real failure | light on) = <span class="readout" id="byPost"></span></span>
+          </div>
+          <div id="bayesGrid" style="margin-top: 14px"></div>
+          <p class="viz-caption below" id="bayesKey"></p>
+          <p class="viz-caption below" id="byCounts"></p>
+        </div>
+        <div class="math-center">
+          $$ P(F \mid L) = \frac{0.001 \times 0.99}{0.001 \times 0.99 + 0.999
+          \times 0.02} = \frac{0.00099}{0.02097} \approx 0.047 $$
+        </div>
+        <p class="lead">
+          Only about <b>4.7%</b>. The light is accurate, but failures are so
+          rare that false alarms on healthy flights outnumber real failures
+          about 20 to 1. Ignoring the prior is the <b>base-rate fallacy</b>, and
+          it appears everywhere: medical screening, fraud alerts, and any
+          classifier evaluated on rare classes (the reason precision matters on
+          imbalanced data).
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="independence" class="section has-note">
+        <h1>Independence</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( P(A \cap B) = P(A)P(B) \), i.e. \( P(A \mid B) = P(A) \)</li>
+            <li>Disjoint is not independent (it is the opposite)</li>
+            <li>Conditional independence: independence within each scenario</li>
+            <li>Neither one implies the other</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          \( A \) and \( B \) are <b>independent</b> if learning one tells you
+          nothing about the other, \( P(A \mid B) = P(A) \). Multiplying by \(
+          P(B) \) gives the symmetric definition, which also works when \( P(B)
+          = 0 \):
+        </p>
+        <div class="math-center">
+          $$ P(A \cap B) = P(A)\,P(B) $$
+        </div>
+        <ul class="lead">
+          <li>
+            <b>Disjoint events are not independent.</b> If \( A \) and \( B \)
+            cannot happen together and both have positive probability, then
+            learning \( B \) tells you \( A \) did <i>not</i> happen. Try
+            "doubles" and "sum is odd" in the dice figure.
+          </li>
+          <li>
+            For several events, independence means the product rule holds for
+            <i>every</i> subcollection. Checking pairs alone is not enough.
+          </li>
+        </ul>
+        <h2>Conditional independence</h2>
+        <p class="lead">
+          \( A \) and \( B \) are <b>conditionally independent given \( C \)</b>
+          if
+        </p>
+        <div class="math-center">
+          $$ P(A \cap B \mid C) = P(A \mid C)\,P(B \mid C) $$
+        </div>
+        <p class="lead">
+          This is a different property, and neither version implies the other.
+          Two flights from the same airport are delayed more often together
+          than independence would predict, because both depend on the weather.
+          Given the weather, though, their delays may be independent. That is
+          exactly the assumption behind <b>Naive Bayes</b> (features independent
+          given the class) and behind the arrows of causal graphs.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="rv" class="section has-note">
+        <h1>Random Variables: PMF, PDF &amp; CDF</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A random variable is a function from outcomes to numbers</li>
+            <li>Discrete: PMF \( p_X(x) = P(X = x) \)</li>
+            <li>Continuous: probability = area under the PDF \( f_X \)</li>
+            <li>CDF \( F_X(x) = P(X \le x) \) works for both</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A <b>random variable</b> \( X \) is not random and not a variable. It
+          is a function that attaches a number to each outcome: the sum of two
+          dice, the number of delayed flights today, tomorrow's taxi time.
+          Its <b>distribution</b> says how probability spreads over those
+          numbers.
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Discrete</b> \( X \) (countably many values) is described by its
+            <b>probability mass function</b> \( p_X(x) = P(X = x) \), with \(
+            \sum_x p_X(x) = 1 \).
+          </li>
+          <li>
+            <b>Continuous</b> \( X \) is described by a <b>probability density
+            function</b> \( f_X \ge 0 \), and probabilities are <b>areas</b>:
+            \( P(a \le X \le b) = \int_a^b f_X(x)\,dx \), with \( \int f_X = 1 \).
+            Any single value has probability zero, and a density is not a
+            probability: it can exceed 1 (narrow the normal below).
+          </li>
+          <li>
+            The <b>cumulative distribution function</b> \( F_X(x) = P(X \le x)
+            \) works for both kinds. It rises from 0 to 1, \( P(a &lt; X \le b) =
+            F_X(b) - F_X(a) \), and for continuous variables \( f_X = F_X' \).
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Pick a distribution and an interval [a, b]. The same probability
+            appears as an area under the PDF (or a sum of PMF bars) and as a
+            vertical jump of the CDF.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"
+              ><span class="lbl">distribution</span>
+              <button class="pill-btn" data-rv="binomial">Binomial</button>
+              <button class="pill-btn" data-rv="exponential">Exponential</button>
+              <button class="pill-btn active" data-rv="normal">Normal</button></span
+            >
+          </div>
+          <div class="ctrl-row">
+            <label id="rvP1Wrap"
+              ><span id="rvP1Name"></span>: <span class="readout" id="rvP1Val"></span>
+              <input type="range" id="rvP1"
+            /></label>
+            <label id="rvP2Wrap"
+              ><span id="rvP2Name"></span>: <span class="readout" id="rvP2Val"></span>
+              <input type="range" id="rvP2"
+            /></label>
+            <label
+              >a = <span class="readout" id="rvAVal"></span>
+              <input type="range" id="rvA"
+            /></label>
+            <label
+              >b = <span class="readout" id="rvBVal"></span>
+              <input type="range" id="rvB"
+            /></label>
+          </div>
+          <div class="viz-row">
+            <div id="rvPdf"></div>
+            <div id="rvCdf"></div>
+          </div>
+          <div class="ctrl-row">
+            <span>P(a ≤ X ≤ b) = <span class="readout" id="rvProb"></span></span>
+            <span>mean = <span class="readout" id="rvMean"></span></span>
+            <span>variance = <span class="readout" id="rvVar"></span></span>
+          </div>
+        </div>
+        <p class="lead">
+          These three are only a preview. The full catalogue (Bernoulli,
+          binomial, Poisson, Gaussian, Beta, Gamma and more), along with how they
+          relate to one another, is on the <a href="../distributions/distributions.html"><b>Distributions</b></a> page.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="expectation" class="section has-note">
+        <h1>Expectation &amp; Variance</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( \mathbb{E}[X] = \sum_x x\,p_X(x) \) or \( \int x f_X(x)\,dx \): the balance point</li>
+            <li>\( \mathbb{E}[g(X)] = \) \( \sum_x g(x)\,p_X(x) \), no need for the distribution of \( g(X) \)</li>
+            <li>Linearity: \( \mathbb{E}[aX + b] = a\mathbb{E}[X] + b \), always</li>
+            <li>\( \mathrm{Var}(X) = \) \( \mathbb{E}[X^2] - (\mathbb{E}[X])^2 \), and \( \mathrm{Var}(aX + b) = a^2\mathrm{Var}(X) \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <b>expectation</b> (mean) is the probability-weighted average of
+          the values, the point where the distribution would balance on a
+          fulcrum:
+        </p>
+        <div class="math-center">
+          $$ \mathbb{E}[X] = \sum_x x\,p_X(x) \qquad\text{or}\qquad
+          \mathbb{E}[X] = \int_{-\infty}^{\infty} x\,f_X(x)\,dx $$
+        </div>
+        <p class="lead">
+          To average a function of \( X \) you do not need its distribution.
+          The <b>expected value rule</b> lets you weight \( g(x) \) by the
+          probabilities of \( X \) directly:
+        </p>
+        <div class="math-center">
+          $$ \mathbb{E}[g(X)] = \sum_x g(x)\,p_X(x) \qquad \big(\text{or }
+          \textstyle\int g(x)\,f_X(x)\,dx\big) $$
+        </div>
+        <p class="lead">
+          With \( g(x) = ax + b \) this gives <b>linearity</b>, \(
+          \mathbb{E}[aX + b] = a\,\mathbb{E}[X] + b \). More generally \(
+          \mathbb{E}[X + Y] = \mathbb{E}[X] + \mathbb{E}[Y] \) for <i>any</i> \(
+          X \) and \( Y \), dependent or not. Linearity is the most-used tool
+          in this whole subject. But beware: \( \mathbb{E}[g(X)] \ne
+          g(\mathbb{E}[X]) \) in general (for example \( \mathbb{E}[X^2] \ne
+          (\mathbb{E}[X])^2 \)).
+        </p>
+        <h2>Variance: the spread around the mean</h2>
+        <p class="lead">
+          The <b>variance</b> is the expected squared distance from the mean,
+          and the standard deviation \( \sigma_X = \sqrt{\mathrm{Var}(X)} \) is
+          back in the units of \( X \). Expanding the square and using
+          linearity gives the handy shortcut:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{Var}(X) = \mathbb{E}\big[(X - \mu)^2\big] =
+          \mathbb{E}[X^2] - 2\mu\,\mathbb{E}[X] + \mu^2 = \mathbb{E}[X^2] -
+          \big(\mathbb{E}[X]\big)^2 $$
+        </div>
+        <p class="lead">
+          Shifting by \( b \) moves the mean but not the spread, and scaling
+          by \( a \) scales the deviations, so \( \mathrm{Var}(aX + b) =
+          a^2\,\mathrm{Var}(X) \). This is why standardizing, \( Z = (X -
+          \mu)/\sigma \), always gives mean 0 and variance 1.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="joint" class="section has-note">
+        <h1>Joint Distributions, Covariance &amp; Conditioning</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Marginals come from summing (integrating) out the other variable</li>
+            <li>\( \mathrm{Var}(X + Y) \) = sum of variances \( +\,2\,\mathrm{Cov}(X, Y) \)</li>
+            <li>Uncorrelated does not mean independent</li>
+            <li>\( \mathbb{E}[Y \mid X] \) is the best predictor of \( Y \) from \( X \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          With two random variables, the <b>joint</b> PMF \( p_{X,Y}(x, y) \)
+          (or PDF \( f_{X,Y} \)) gives the probability of each pair. Two
+          operations get you everything else:
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Marginal:</b> sum out the other variable, \( p_X(x) = \sum_y
+            p_{X,Y}(x, y) \). This is total probability again.
+          </li>
+          <li>
+            <b>Conditional:</b> slice and rescale, \( p_{Y \mid X}(y \mid x) =
+            p_{X,Y}(x, y)/p_X(x) \). This is conditional probability again.
+          </li>
+        </ul>
+        <p class="lead">
+          \( X \) and \( Y \) are <b>independent</b> when the joint factorizes,
+          \( p_{X,Y}(x, y) = p_X(x)\,p_Y(y) \) for all \( x, y \): every slice
+          looks like the marginal.
+        </p>
+        <h2>Covariance and correlation</h2>
+        <div class="math-center">
+          $$ \mathrm{Cov}(X, Y) = \mathbb{E}\big[(X - \mu_X)(Y - \mu_Y)\big] =
+          \mathbb{E}[XY] - \mu_X\mu_Y, \qquad \rho(X, Y) =
+          \frac{\mathrm{Cov}(X, Y)}{\sigma_X\,\sigma_Y} \in [-1, 1] $$
+        </div>
+        <p class="lead">
+          Covariance is positive when \( X \) and \( Y \) tend to sit on the
+          same side of their means. It is exactly what appears when you add
+          variables:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{Var}(X + Y) = \mathrm{Var}(X) + \mathrm{Var}(Y) +
+          2\,\mathrm{Cov}(X, Y) $$
+        </div>
+        <p class="lead">
+          This is the formula behind the random forest page, where correlation
+          between trees put a floor under the variance of their average.
+          Independent variables have zero covariance, but the converse is
+          <b>false</b>: correlation only measures <i>linear</i> dependence. If \(
+          X \) is symmetric around 0 and \( Y = X^2 \), then \( Y \) is completely
+          determined by \( X \), yet \( \mathrm{Cov}(X, X^2) = \mathbb{E}[X^3]
+          = 0 \).
+        </p>
+        <h2>Conditional expectation is the best predictor</h2>
+        <p class="lead">
+          \( \mathbb{E}[Y \mid X = x] \) is the mean of the slice at \( x \).
+          Viewed as a function of \( X \), it is itself a random variable, and
+          two laws connect it back to \( Y \):
+        </p>
+        <div class="math-center">
+          $$ \underbrace{\mathbb{E}\big[\mathbb{E}[Y \mid X]\big] =
+          \mathbb{E}[Y]}_{\text{law of iterated expectations}}, \qquad
+          \underbrace{\mathrm{Var}(Y) = \mathbb{E}\big[\mathrm{Var}(Y \mid X)\big] +
+          \mathrm{Var}\big(\mathbb{E}[Y \mid X]\big)}_{\text{law of conditional
+          variances}} $$
+        </div>
+        <p class="lead">
+          The second law splits the spread of \( Y \) into the part \( X \)
+          cannot explain (noise within each slice) and the part it can (how much
+          the slice means move). Most important for machine learning:
+        </p>
+        <div class="viz-box important-box">
+          <p class="lead">
+            Among <b>all</b> functions \( g \), the mean squared error \(
+            \mathbb{E}\big[(Y - g(X))^2\big] \) is smallest for \( g(x) =
+            \mathbb{E}[Y \mid X = x] \). That is why regression targets the
+            conditional mean, exactly as the linear regression page assumed
+            from its first line. For jointly normal \( X \) and \( Y \), this
+            best predictor happens to be a straight line.
+          </p>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Standardized bivariate normal samples. Set the correlation and slide
+            a vertical slice: the yellow points are the conditional distribution
+            of Y given X ≈ x, and the green line is E[Y | X]. Then switch to
+            Y = X² − 1: correlation near 0, but Y is clearly not independent of X.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"
+              ><span class="lbl">data</span>
+              <button class="pill-btn active" data-jt="normal">Bivariate normal</button>
+              <button class="pill-btn" data-jt="square">Y = X² − 1</button></span
+            >
+            <label id="jtRhoWrap"
+              >correlation ρ: <span class="readout" id="jtRhoVal"></span>
+              <input type="range" id="jtRho" min="-0.95" max="0.95" step="0.05" value="0.7"
+            /></label>
+            <label
+              >slice at x = <span class="readout" id="jtXVal"></span>
+              <input type="range" id="jtX" min="-2" max="2" step="0.05" value="1"
+            /></label>
+          </div>
+          <div class="viz-row">
+            <div id="jointPlot"></div>
+            <div id="jointSlice"></div>
+          </div>
+          <div class="ctrl-row">
+            <span>sample correlation: <span class="readout" id="jtCorr"></span></span>
+            <span>slice: <span class="readout" id="jtCond"></span></span>
+            <span class="readout" id="jtTheory"></span>
+          </div>
+        </div>
+        <p class="lead">
+          For the bivariate normal, each slice is itself normal, centred on \(
+          \rho x \) with variance \( 1 - \rho^2 \). A stronger correlation gives
+          narrower slices: knowing \( X \) explains more of \( Y \), exactly as
+          the law of conditional variances says.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="limits" class="section has-note">
+        <h1>Limit Theorems: Why Averages Work</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Markov: \( P(X \ge a) \le \mathbb{E}[X]/a \) for \( X \ge 0 \)</li>
+            <li>Chebyshev: \( P(|X - \mu| \ge c) \le \sigma^2/c^2 \)</li>
+            <li>Law of large numbers: the sample mean converges to \( \mu \)</li>
+            <li>CLT: sums of many independent terms are approximately normal</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Why can we learn anything from data? Because averages of many
+          independent observations behave predictably, whatever the
+          distribution of a single observation. Two inequalities get us there.
+        </p>
+        <h2>Markov and Chebyshev inequalities</h2>
+        <p class="lead">
+          For a nonnegative \( X \) and any \( a > 0 \), consider \( Y_a \), which
+          equals \( a \) when \( X \ge a \) and 0 otherwise. Then \( Y_a \le X \)
+          always, so \( \mathbb{E}[Y_a] = a\,P(X \ge a) \le \mathbb{E}[X] \):
+        </p>
+        <div class="math-center">
+          $$ P(X \ge a) \le \frac{\mathbb{E}[X]}{a} \qquad
+          \text{(Markov)} $$
+        </div>
+        <p class="lead">
+          Apply Markov to the nonnegative variable \( (X - \mu)^2 \) with \( a =
+          c^2 \):
+        </p>
+        <div class="math-center">
+          $$ P\big(|X - \mu| \ge c\big) = P\big((X - \mu)^2 \ge c^2\big) \le
+          \frac{\mathbb{E}[(X - \mu)^2]}{c^2} = \frac{\sigma^2}{c^2} \qquad
+          \text{(Chebyshev)} $$
+        </div>
+        <p class="lead">
+          Small variance forces the values to stay near the mean, with no
+          assumption about the shape of the distribution. The bounds are often
+          loose, but they hold for every distribution.
+        </p>
+        <h2>The weak law of large numbers</h2>
+        <p class="lead">
+          Let \( X_1, \dots, X_n \) be independent with mean \( \mu \) and
+          variance \( \sigma^2 \), and \( M_n = (X_1 + \dots + X_n)/n \) their
+          sample mean. By linearity \( \mathbb{E}[M_n] = \mu \), and since the
+          terms are independent their variances add:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{Var}(M_n) = \frac{1}{n^2}\sum_{i=1}^{n}\mathrm{Var}(X_i) =
+          \frac{\sigma^2}{n} \;\;\Rightarrow\;\; P\big(|M_n - \mu| \ge
+          \epsilon\big) \le \frac{\sigma^2}{n\,\epsilon^2}
+          \;\xrightarrow{\;n \to \infty\;}\; 0 $$
+        </div>
+        <p class="lead">
+          For any tolerance \( \epsilon \), the sample mean ends up within \(
+          \epsilon \) of \( \mu \) with probability approaching 1. This is why
+          the out-of-bag error, the empirical loss and every Monte Carlo
+          estimate can be trusted with enough data. Notice the rate: the spread
+          shrinks like \( \sigma/\sqrt{n} \), so four times the data halves the
+          error.
+        </p>
+        <h2>The central limit theorem</h2>
+        <p class="lead">
+          The law of large numbers says where the average goes. The CLT says
+          what the remaining fluctuations look like. Standardize the sum:
+        </p>
+        <div class="math-center">
+          $$ Z_n = \frac{X_1 + \dots + X_n - n\mu}{\sigma\sqrt{n}}, \qquad
+          \lim_{n \to \infty} P(Z_n \le z) = \Phi(z) \;\;\text{for every } z $$
+        </div>
+        <p class="lead">
+          where \( \Phi \) is the standard normal CDF. Beyond independence and
+          a finite variance, it requires <b>nothing</b> of the \( X_i \): they
+          can be discrete, skewed, anything. Any quantity made of many small
+          independent effects is approximately normal, which is why Gaussian
+          noise is such a good default and why confidence intervals work.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Draws from <span class="readout" id="cltSrc"></span>. Left (law of
+            large numbers): the running average settles onto μ inside a
+            shrinking ±2σ/√n band. Right (central limit theorem): 3,000
+            standardized sums of n draws. Raise n and watch the histogram become
+            a bell curve.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"
+              ><span class="lbl">draw from</span>
+              <button class="pill-btn" data-src="die">Fair die</button>
+              <button class="pill-btn active" data-src="exp">Exponential</button>
+              <button class="pill-btn" data-src="bern">Rare event</button></span
+            >
+            <label
+              >terms per sum n = <span class="readout" id="cltNVal"></span>
+              <input type="range" id="cltN" min="1" max="60" step="1" value="1"
+            /></label>
+            <button class="pill-btn" id="cltNew">New random draws</button>
+          </div>
+          <div class="viz-row">
+            <div id="llnPlot"></div>
+            <div id="cltPlot"></div>
+          </div>
+        </div>
+        <p class="lead">
+          Notice that the rare event needs a much larger \( n \) than the die:
+          the CLT is a limit, and skewed or lumpy distributions approach it
+          more slowly. A common rule of thumb such as "n ≥ 30" is only a
+          rough guide.
+        </p>
+        <p class="takeaway">
+          Probability is a handful of axioms plus two ideas, conditioning and
+          averaging. Conditioning gives Bayes' rule and the best predictor E[Y |
+          X]; averaging gives the law of large numbers and the central limit
+          theorem. Every model on this site leans on these.
+        </p>
+        <p class="refs">
+          <b>References:</b> Bertsekas &amp; Tsitsiklis, <i>Introduction to
+          Probability</i> (MIT 6.041 lecture notes, freely distributed for
+          instructional use), chapters 1–4 and 7; Hastie, Tibshirani &amp;
+          Friedman, <i>The Elements of Statistical Learning</i>.
+        </p>
+        <nav class="page-nav">
+          <a href="../index.html#math">← Math Refreshers</a>
+          <a href="../distributions/distributions.html">Next: Distributions →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="probability.js"></script>
+  </body>
+</html>

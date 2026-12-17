@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reinforcement Learning | AI Notes</title>
+    <meta name="description" content="Reinforcement learning from first principles: bandits, Markov decision processes, Bellman equations, Q-learning, policy gradients, PPO and RLHF, with interactive visualizations." />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../foundations/style.css" />
+    <link rel="stylesheet" href="../css/theme.css" />
+    <script src="../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  </head>
+
+  <body>
+    <div class="hero">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a>
+        <span>›</span>
+        <span>Reinforcement Learning</span>
+      </div>
+
+      <h1>Reinforcement Learning, learning by doing</h1>
+
+      <p>
+        No labels, only rewards. Start with a row of slot machines and build up to the algorithms that train game-playing agents and align language models.
+      </p>
+    </div>
+
+    <nav class="group-nav">
+      <a href="#bandits">Bandits</a>
+      <a href="#mdp">Foundations</a>
+      <a href="#experience">Model-free</a>
+      <a href="#deeprl">Deep RL</a>
+      <a href="#rlhf">RL + LLMs</a>
+    </nav>
+
+    <section class="group" id="bandits">
+      <h2 class="group-title">Bandits</h2>
+      <p class="group-desc">The core dilemma in its simplest form: explore or exploit?</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Multi-Armed Bandits</h3>
+          <p>ε-greedy, UCB, Thompson sampling &amp; regret</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Contextual Bandits</h3>
+          <p>Choices that depend on features: recommendations &amp; ads</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="mdp">
+      <h2 class="group-title">Foundations</h2>
+      <p class="group-desc">States, actions and consequences that carry forward.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Markov Decision Processes</h3>
+          <p>States, actions, rewards &amp; discounting</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Bellman Equations</h3>
+          <p>Value functions and the recursion at the heart of RL</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Value &amp; Policy Iteration</h3>
+          <p>Solving an MDP when you know the rules</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="experience">
+      <h2 class="group-title">Learning from Experience</h2>
+      <p class="group-desc">When you do not know the rules, learn them by trying.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Monte Carlo Methods</h3>
+          <p>Learning values from complete episodes</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Temporal-Difference Learning</h3>
+          <p>Bootstrapping: learning from one step at a time</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>SARSA &amp; Q-Learning</h3>
+          <p>On-policy vs off-policy control</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="deeprl">
+      <h2 class="group-title">Deep Reinforcement Learning</h2>
+      <p class="group-desc">Neural networks as value functions and policies.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Deep Q-Networks</h3>
+          <p>Experience replay, target networks &amp; Atari</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Policy Gradients</h3>
+          <p>REINFORCE and the log-derivative trick</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Actor-Critic &amp; PPO</h3>
+          <p>Lower-variance gradients and stable updates</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="rlhf">
+      <h2 class="group-title">RL Meets LLMs</h2>
+      <p class="group-desc">How reinforcement learning shapes language models.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>RLHF &amp; DPO</h3>
+          <p>Reward models, PPO for language &amp; direct preference optimization</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+
+    <script src="../foundations/animations.js"></script>
+  </body>
+</html>

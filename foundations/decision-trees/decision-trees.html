@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Decision Trees | AI Notes</title>
+    <meta name="description" content="Decision trees from scratch: greedy splits, regression trees, Gini and entropy, a fully worked ID3 vs C4.5 vs CART example, cost-complexity pruning and why trees lead to random forests, with interactive visualizations." />
+    <meta property="og:title" content="Decision Trees, Fully Worked: ID3 vs C4.5 vs CART | AI Beyond the Surface" />
+    <meta property="og:description" content="Greedy splits, impurity, a by-hand worked example, pruning and instability, with interactive visualizations." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Decision Trees</h2>
+      <a href="#intuition" class="nav">A Game of 20 Questions</a>
+      <a href="#regression" class="nav">Regression Trees</a>
+      <a href="#impurity" class="nav">Classification &amp; Impurity</a>
+      <a href="#worked" class="nav">Worked Example by Hand</a>
+      <a href="#algorithms" class="nav">ID3 vs C4.5 vs CART</a>
+      <a href="#pruning" class="nav">Overfitting &amp; Pruning</a>
+      <a href="#practical" class="nav">Practical Issues</a>
+      <a href="../index.html" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <span>Decision Trees</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="intuition" class="section has-note">
+        <h1>Decision Trees = a Game of 20 Questions</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Each question cuts one region of feature space in two</li>
+            <li>Leaves are rectangles; each predicts one constant</li>
+            <li>\( f(x) = \) \( \sum_m c_m\, \mathbb{1}(x \in R_m) \): a learned basis expansion</li>
+            <li>Built greedily, one best split at a time</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Linear and logistic regression draw one global boundary through the
+          whole feature space. A decision tree does something completely
+          different: it asks a sequence of simple yes/no questions, such as
+          "is visibility below 2 km?", and each answer sends you down a
+          branch until you reach a <b>leaf</b> that holds the prediction.
+        </p>
+        <p class="lead">
+          Geometrically, every question of the form \( x_j \le s \) cuts the
+          current region with a line (a hyperplane) parallel to an axis. After
+          \( M - 1 \) such cuts the feature space is divided into \( M \)
+          rectangles \( R_1, \dots, R_M \), and the model simply predicts a
+          constant in each one:
+        </p>
+        <div class="math-center">
+          $$ f(x) = \sum_{m=1}^{M} c_m\, \mathbb{1}(x \in R_m) $$
+        </div>
+        <div class="viz-box important-box">
+          <p class="lead">
+            Look at that formula next to the basis-expansion section of the
+            linear regression page: it is a linear model in the basis
+            functions \( h_m(x) = \mathbb{1}(x \in R_m) \). The difference is
+            that we no longer choose the basis by hand. <b>The tree learns the
+            basis from the data</b>, and that is where all the difficulty
+            (and power) lies.
+          </p>
+        </div>
+
+        <div class="viz-box">
+          <p class="viz-caption">
+            Watch a tree grow. Each new split (yellow) cuts exactly one region
+            on the left and adds exactly one question to the tree on the right.
+            Region labels R₁, R₂, … match the leaves. Each node shows its
+            counts as delayed / on time.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="growNext">Next split ›</button>
+            <button class="pill-btn" id="growPlay">▶ Play</button>
+            <button class="pill-btn" id="growReset">↺ Reset</button>
+            <span>splits: <span class="readout" id="growK"></span></span>
+            <span>leaves: <span class="readout" id="growLeaves"></span></span>
+            <span>training accuracy: <span class="readout" id="growAcc"></span></span>
+          </div>
+          <p class="viz-caption below" id="growMsg"></p>
+          <div class="viz-row">
+            <div id="growPlot" style="min-height: 440px"></div>
+            <div class="tree-box" id="growTree"></div>
+          </div>
+        </div>
+        <p class="lead">
+          Each split is chosen to make the two new regions as "pure" as
+          possible, and the rest of this page is about what pure means, how the
+          best split is found, and when to stop. Note one thing already: the
+          algorithm is <b>greedy</b>. It picks the best split <i>now</i>,
+          never looking ahead. Finding the truly optimal tree is
+          computationally intractable (the number of possible trees explodes
+          combinatorially), so every practical algorithm grows trees this way.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="regression" class="section has-note">
+        <h1>Regression Trees from Scratch</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Best constant in a leaf = mean of its \( y \)</li>
+            <li>Split \( (j, s) \) minimizing \( \text{RSS}_L + \text{RSS}_R \)</li>
+            <li>Only midpoints between sorted values need checking</li>
+            <li>Sort once and scan: \( O(n \log n) \) per feature</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Start with a numeric target \( y \). Two questions need answering:
+          what should a leaf predict, and where should we cut?
+        </p>
+
+        <h2>Step 1: what does a leaf predict?</h2>
+        <p class="lead">
+          Suppose region \( R_m \) contains \( N_m \) training points, and we
+          predict one constant \( c \) for all of them. Minimize the squared
+          error:
+        </p>
+        <div class="math-center">
+          $$ \frac{d}{dc}\sum_{x_i \in R_m} (y_i - c)^2 = -2\sum_{x_i \in R_m}(y_i
+          - c) = 0 \;\;\Rightarrow\;\; \hat{c}_m = \frac{1}{N_m}\sum_{x_i \in
+          R_m} y_i = \bar{y}_{R_m} $$
+        </div>
+        <p class="lead">
+          The best constant is simply the <b>average of the targets in the
+          leaf</b>. (For classification it will be the majority class.)
+        </p>
+
+        <h2>Step 2: where to cut?</h2>
+        <p class="lead">
+          A split on feature \( j \) at threshold \( s \) creates the two
+          half-spaces
+        </p>
+        <div class="math-center">
+          $$ R_L(j, s) = \{x : x_j \le s\}, \qquad R_R(j, s) = \{x : x_j > s\} $$
+        </div>
+        <p class="lead">
+          Each side predicts its own mean, so the best split solves
+        </p>
+        <div class="math-center">
+          $$ \min_{j,\,s}\; \Big[ \sum_{x_i \in R_L(j,s)} (y_i - \bar{y}_L)^2 +
+          \sum_{x_i \in R_R(j,s)} (y_i - \bar{y}_R)^2 \Big] $$
+        </div>
+        <p class="lead">
+          This looks like a search over infinitely many thresholds, but it is
+          not. Between two neighbouring data values every threshold puts the
+          same points on each side, so only the \( n - 1 \) <b>midpoints
+          between sorted values</b> need checking. Sort each feature once, then
+          sweep from left to right while updating running sums. That makes each
+          RSS an \( O(1) \) update and the whole search \( O(n \log n) \) per
+          feature.
+        </p>
+
+        <div class="viz-box">
+          <p class="viz-caption">
+            Drag the split point. Each side predicts its mean (horizontal
+            lines) and the red sticks are the residuals. Right: the total RSS
+            for every possible split, with the best one starred.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >split point s: <span class="readout" id="scanSVal"></span>
+              <input type="range" id="scanS" min="0.3" max="9.7" step="0.01" value="1.5"
+            /></label>
+            <button class="pill-btn" id="scanBest">Jump to the best split</button>
+          </div>
+          <div class="viz-row">
+            <div id="scanPlot"></div>
+            <div id="scanRSSPlot"></div>
+          </div>
+          <div class="ctrl-row">
+            <span class="readout" id="scanMeans"></span>
+            <span>RSS = <span class="readout" id="scanRSS"></span></span>
+          </div>
+        </div>
+        <p class="lead">
+          This data has three levels, so there are two good cut points, and
+          the RSS curve has two dips. The greedy algorithm takes the deeper one
+          first, then repeats the same search inside each half. That is the
+          whole recursive algorithm: <b>split, then split each child the same
+          way</b>, until a stopping rule says no.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="impurity" class="section has-note">
+        <h1>Classification Trees &amp; Impurity</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Leaf predicts its majority class</li>
+            <li>Misclassification \( 1 - \max_k \hat{p}_k \), Gini \( \sum_k \hat{p}_k(1 - \hat{p}_k) \), entropy \( -\sum_k \hat{p}_k \log_2 \hat{p}_k \)</li>
+            <li>Gain = parent impurity − weighted child impurity</li>
+            <li>Gini and entropy are strictly concave, so they reward any purer split</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For a class label, squared error no longer makes sense. In a node
+          with \( N_m \) points, let \( \hat{p}_{k} \) be the fraction that
+          belongs to class \( k \). The leaf predicts the majority class, and
+          we need a measure of how <b>mixed</b> (impure) the node is. Three
+          are standard:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Measure</th>
+                <th>General formula</th>
+                <th>Two classes, \( p = \hat{p}_1 \)</th>
+                <th>Meaning</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Misclassification error</td>
+                <td>\( 1 - \max_k \hat{p}_k \)</td>
+                <td>\( \min(p, 1 - p) \)</td>
+                <td>fraction the majority vote gets wrong</td>
+              </tr>
+              <tr>
+                <td>Gini index</td>
+                <td>\( \sum_k \hat{p}_k (1 - \hat{p}_k) = 1 - \sum_k \hat{p}_k^2 \)</td>
+                <td>\( 2p(1 - p) \)</td>
+                <td>error rate if you guess at random with the node's proportions</td>
+              </tr>
+              <tr>
+                <td>Entropy</td>
+                <td>\( -\sum_k \hat{p}_k \log_2 \hat{p}_k \)</td>
+                <td>\( -p\log_2 p - (1-p)\log_2(1-p) \)</td>
+                <td>bits needed to encode a random label from the node</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          All three are 0 for a pure node and largest for a 50/50 node. The
+          Gini index has two nice readings: it is the error rate of guessing
+          class \( k \) with probability \( \hat{p}_k \), and it is also the
+          total variance of the 0/1 indicator of each class. So Gini is the
+          classification cousin of RSS.
+        </p>
+
+        <h2>Information gain</h2>
+        <p class="lead">
+          A split sends \( N_L \) points left and \( N_R \) right. Its quality
+          is the drop in impurity, with each child weighted by its size:
+        </p>
+        <div class="math-center">
+          $$ \Delta I = I(\text{parent}) - \Big[\frac{N_L}{N}\,I(\text{left}) +
+          \frac{N_R}{N}\,I(\text{right})\Big] $$
+        </div>
+        <p class="lead">
+          With entropy as \( I \), \( \Delta I \) is called the
+          <b>information gain</b>. The tree picks the split with the largest
+          \( \Delta I \).
+        </p>
+
+        <h2>Why not just use the error rate?</h2>
+        <p class="lead">
+          Misclassification error is what we finally care about, yet trees are
+          grown with Gini or entropy. The reason is geometric. The weighted
+          children's impurity is a point on the <b>chord</b> between the two
+          children on the impurity curve, and the gain is the gap between the
+          curve and that chord at the parent's \( p \).
+        </p>
+        <ul class="lead">
+          <li>
+            Gini and entropy are <b>strictly concave</b> (curved like a dome),
+            so the chord always lies strictly below the curve. Any split that
+            changes the class proportions earns a positive gain.
+          </li>
+          <li>
+            Misclassification error is made of two straight lines. If both
+            children stay on the same side of 50%, the chord lies
+            <i>on</i> the curve and the gain is exactly zero, even for a split
+            that makes one child much purer and sets up a great split below it.
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Pick a measure and a split. Splits A and B both have error rate
+            0.25, but B creates a perfectly pure node. Split C improves purity,
+            yet the error rate sees no gain at all.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"
+              ><span class="lbl">measure</span>
+              <button class="pill-btn" data-imp="mis">Misclassification</button>
+              <button class="pill-btn active" data-imp="gini">Gini</button>
+              <button class="pill-btn" data-imp="ent">Entropy</button></span
+            >
+            <span class="pill-group"
+              ><span class="lbl">split</span>
+              <button class="pill-btn active" data-split="A">A</button>
+              <button class="pill-btn" data-split="B">B</button>
+              <button class="pill-btn" data-split="C">C</button></span
+            >
+          </div>
+          <div id="impPlot" style="min-height: 430px; margin-top: 12px"></div>
+          <div class="ctrl-row">
+            <span class="readout" id="impDesc"></span>
+            <span>gain = <span class="readout" id="impGain"></span></span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Split (counts: class 0, class 1)</th>
+                <th class="num">Misclass. gain</th>
+                <th class="num">Gini gain</th>
+                <th class="num">Entropy gain (bits)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>A: (200, 200) → (150, 50) + (50, 150)</td>
+                <td class="num">0.250</td>
+                <td class="num">0.125</td>
+                <td class="num">0.189</td>
+              </tr>
+              <tr class="win">
+                <td>B: (200, 200) → (100, 200) + (100, 0)</td>
+                <td class="num">0.250</td>
+                <td class="num">0.167</td>
+                <td class="num">0.311</td>
+              </tr>
+              <tr>
+                <td>C: (70, 30) → (40, 5) + (30, 25)</td>
+                <td class="num">0.000</td>
+                <td class="num">0.058</td>
+                <td class="num">0.108</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="takeaway">
+          Grow with Gini or entropy; they almost always pick the same splits.
+          The error rate is better suited to judging and pruning the finished
+          tree.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="worked" class="section has-note">
+        <h1>A Worked Example, Fully by Hand</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>ID3 maximizes information gain, so it picks Gate (0.857)</li>
+            <li>C4.5 maximizes gain ratio, so it picks Weather (0.414)</li>
+            <li>CART maximizes Gini decrease over binary groupings, so it also falls for Gate</li>
+            <li>Many-valued features "memorize": drop IDs, or penalize them</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          This is where most explanations wave their hands, so let's compute
+          every number. Fourteen flights from a small airport; we want to
+          predict whether a flight is <b>delayed</b>. Each row has the
+          weather, the wind, the time of day, and the departure gate.
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>#</th><th>Weather</th><th>Wind</th><th>Time</th><th>Gate</th><th>Delayed?</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td>Fog</td><td>Strong</td><td>Morning</td><td>G1</td><td class="tag-yes">Yes</td></tr>
+              <tr><td>2</td><td>Fog</td><td>Calm</td><td>Evening</td><td>G1</td><td class="tag-yes">Yes</td></tr>
+              <tr><td>3</td><td>Fog</td><td>Strong</td><td>Evening</td><td>G2</td><td class="tag-yes">Yes</td></tr>
+              <tr><td>4</td><td>Fog</td><td>Calm</td><td>Morning</td><td>G2</td><td class="tag-yes">Yes</td></tr>
+              <tr><td>5</td><td>Rain</td><td>Strong</td><td>Evening</td><td>G3</td><td class="tag-yes">Yes</td></tr>
+              <tr><td>6</td><td>Rain</td><td>Strong</td><td>Morning</td><td>G3</td><td class="tag-yes">Yes</td></tr>
+              <tr><td>7</td><td>Rain</td><td>Strong</td><td>Morning</td><td>G4</td><td class="tag-yes">Yes</td></tr>
+              <tr><td>8</td><td>Rain</td><td>Calm</td><td>Evening</td><td>G4</td><td class="tag-no">No</td></tr>
+              <tr><td>9</td><td>Rain</td><td>Calm</td><td>Morning</td><td>G5</td><td class="tag-no">No</td></tr>
+              <tr><td>10</td><td>Clear</td><td>Strong</td><td>Evening</td><td>G5</td><td class="tag-no">No</td></tr>
+              <tr><td>11</td><td>Clear</td><td>Calm</td><td>Morning</td><td>G6</td><td class="tag-no">No</td></tr>
+              <tr><td>12</td><td>Clear</td><td>Calm</td><td>Evening</td><td>G6</td><td class="tag-no">No</td></tr>
+              <tr><td>13</td><td>Clear</td><td>Strong</td><td>Morning</td><td>G7</td><td class="tag-no">No</td></tr>
+              <tr><td>14</td><td>Clear</td><td>Calm</td><td>Evening</td><td>G7</td><td class="tag-no">No</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Step 0: impurity of the root</h2>
+        <p class="lead">
+          7 delayed and 7 on time, a perfect 50/50 split:
+        </p>
+        <div class="math-center">
+          $$ H(\text{root}) = -\tfrac{7}{14}\log_2\tfrac{7}{14} -
+          \tfrac{7}{14}\log_2\tfrac{7}{14} = 1 \text{ bit}, \qquad
+          \text{Gini}(\text{root}) = 1 - (0.5^2 + 0.5^2) = 0.5 $$
+        </div>
+
+        <h2>Step 1: information gain for each feature (ID3)</h2>
+        <p class="lead">
+          Take Weather. It splits the flights three ways: Fog (4 delayed, 0
+          on time), Rain (3, 2) and Clear (0, 5). Fog and Clear are pure, so
+          their entropy is 0. For Rain:
+        </p>
+        <div class="math-center">
+          $$ H(\text{Rain}) = -\tfrac{3}{5}\log_2\tfrac{3}{5} -
+          \tfrac{2}{5}\log_2\tfrac{2}{5} = 0.971 $$
+        </div>
+        <div class="math-center">
+          $$ \text{IG}(\text{Weather}) = 1 - \Big[\tfrac{4}{14}(0) +
+          \tfrac{5}{14}(0.971) + \tfrac{5}{14}(0)\Big] = 1 - 0.347 = 0.653 $$
+        </div>
+        <p class="lead">
+          Doing the same for every feature (counts are delayed / on time):
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Branches</th>
+                <th class="num">Weighted child entropy</th>
+                <th class="num">Information gain</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Weather</td>
+                <td>Fog 4/0 · Rain 3/2 · Clear 0/5</td>
+                <td class="num">0.347</td>
+                <td class="num">0.653</td>
+              </tr>
+              <tr>
+                <td>Wind</td>
+                <td>Strong 5/2 · Calm 2/5</td>
+                <td class="num">0.863</td>
+                <td class="num">0.137</td>
+              </tr>
+              <tr>
+                <td>Time</td>
+                <td>Morning 4/3 · Evening 3/4</td>
+                <td class="num">0.985</td>
+                <td class="num">0.015</td>
+              </tr>
+              <tr class="win">
+                <td>Gate</td>
+                <td>G1 2/0 · G2 2/0 · G3 2/0 · G4 1/1 · G5 0/2 · G6 0/2 · G7 0/2</td>
+                <td class="num">0.143</td>
+                <td class="num">0.857</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          ID3 picks <b>Gate</b>. Six of its seven branches are pure, so it looks
+          like the best question. But gates have nothing to do with delays:
+          with two flights per gate, Gate is closer to a flight ID that
+          <b>memorizes</b> the labels than to a cause. On new flights it would
+          be useless. This is ID3's known weakness: information gain favours
+          features with many values, because more branches means smaller,
+          purer groups by pure chance.
+        </p>
+
+        <h2>Step 2: gain ratio (C4.5)</h2>
+        <p class="lead">
+          C4.5 fixes this by dividing the gain by the <b>split information</b>,
+          the entropy of the branch sizes themselves. It is large when a
+          feature shatters the data into many small branches:
+        </p>
+        <div class="math-center">
+          $$ \text{SplitInfo} = -\sum_{v} \frac{N_v}{N}\log_2\frac{N_v}{N},
+          \qquad \text{GainRatio} = \frac{\text{IG}}{\text{SplitInfo}} $$
+        </div>
+        <div class="math-center">
+          $$ \text{SplitInfo}(\text{Weather}) = -\tfrac{4}{14}\log_2\tfrac{4}{14}
+          - 2\cdot\tfrac{5}{14}\log_2\tfrac{5}{14} = 1.577, \qquad
+          \text{SplitInfo}(\text{Gate}) = \log_2 7 = 2.807 $$
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th class="num">Information gain</th>
+                <th class="num">Split info</th>
+                <th class="num">Gain ratio</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="win"><td>Weather</td><td class="num">0.653</td><td class="num">1.577</td><td class="num">0.414</td></tr>
+              <tr><td>Wind</td><td class="num">0.137</td><td class="num">1.000</td><td class="num">0.137</td></tr>
+              <tr><td>Time</td><td class="num">0.015</td><td class="num">1.000</td><td class="num">0.015</td></tr>
+              <tr><td>Gate</td><td class="num">0.857</td><td class="num">2.807</td><td class="num">0.305</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Now <b>Weather</b> wins. (C4.5 also only considers features whose
+          information gain is at least average, so a feature cannot win just
+          by having a tiny split info. Weather and Gate both qualify here.)
+          Recursing, the Fog and Clear branches are already pure. The Rain
+          branch (3 delayed, 2 on time) splits perfectly on Wind, with a gain
+          ratio of 1.0, which beats Gate's 0.375 inside that branch. The final
+          C4.5 tree:
+        </p>
+        <div class="tree-box" id="flightTree"></div>
+
+        <h2>Step 3: CART's view (binary splits, Gini)</h2>
+        <p class="lead">
+          CART only asks yes/no questions, so for a categorical feature it
+          searches over every way of dividing the categories into two groups
+          and scores each with the weighted Gini. For Weather the best grouping
+          is {Clear} vs {Fog, Rain}:
+        </p>
+        <div class="math-center">
+          $$ \tfrac{5}{14}\cdot\underbrace{0}_{0/5} + \tfrac{9}{14}\cdot
+          \underbrace{2\cdot\tfrac{7}{9}\cdot\tfrac{2}{9}}_{7/2:\;0.346} = 0.222
+          \;\;\Rightarrow\;\; \text{decrease} = 0.5 - 0.222 = 0.278 $$
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Best yes/no grouping</th>
+                <th class="num">Weighted Gini</th>
+                <th class="num">Gini decrease</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Weather</td><td>{Clear} vs {Fog, Rain}</td><td class="num">0.222</td><td class="num">0.278</td></tr>
+              <tr><td>Wind</td><td>{Calm} vs {Strong}</td><td class="num">0.408</td><td class="num">0.092</td></tr>
+              <tr><td>Time</td><td>{Evening} vs {Morning}</td><td class="num">0.490</td><td class="num">0.010</td></tr>
+              <tr class="win"><td>Gate</td><td>{G1, G2, G3} vs {G4 … G7}</td><td class="num">0.125</td><td class="num">0.375</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          CART also falls for Gate, in its own way: with 7 categories it can
+          try \( 2^{6} - 1 = 63 \) groupings, and one of them happens to be
+          nearly pure. More options means more chances to fit noise. CART
+          has no gain-ratio penalty; it relies on pruning and cross-validation
+          to throw such splits away later. Drop the Gate column, as you would
+          any ID-like feature, and CART grows this binary tree:
+        </p>
+        <div class="math-center">
+          $$ \text{Clear?} \to \text{on time};\;\; \text{else Calm wind?}
+          \to \big(\text{Fog?} \to \text{delayed} : \text{on time}\big);\;\;
+          \text{else} \to \text{delayed} $$
+        </div>
+        <p class="lead">
+          It is the same four groups of flights as the C4.5 tree, built from
+          three yes/no questions instead of two multiway ones.
+        </p>
+        <div class="warning-box">
+          The lesson generalizes: <b>features with many distinct values
+          (IDs, zip codes, timestamps, free-text categories) fool every greedy
+          impurity search</b>. Drop identifiers, group rare categories, and
+          let pruning or cross-validation judge the rest.
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="algorithms" class="section has-note">
+        <h1>ID3 vs C4.5 vs CART</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>ID3: information gain, multiway, categorical only, no pruning</li>
+            <li>C4.5: gain ratio, thresholds for numbers, missing values, pruning</li>
+            <li>CART: binary, Gini or RSS, cost-complexity pruning, surrogates</li>
+            <li>scikit-learn uses an optimized CART</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The three classic algorithms share the same skeleton (greedy,
+          top-down, recursive splitting) and differ in the details:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th></th><th>ID3 (Quinlan, 1986)</th><th>C4.5 (Quinlan, 1993)</th><th>CART (Breiman et al., 1984)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><b>Split criterion</b></td><td>Information gain</td><td>Gain ratio</td><td>Gini (classification), squared error (regression)</td></tr>
+              <tr><td><b>Split shape</b></td><td>Multiway: one branch per category</td><td>Multiway for categories, binary thresholds for numbers</td><td>Always binary</td></tr>
+              <tr><td><b>Feature types</b></td><td>Categorical only</td><td>Categorical and numeric</td><td>Categorical and numeric</td></tr>
+              <tr><td><b>Missing values</b></td><td>Not handled</td><td>Spreads a point across branches with fractional weights</td><td>Surrogate splits</td></tr>
+              <tr><td><b>Pruning</b></td><td>None</td><td>Error-based (pessimistic) pruning</td><td>Cost-complexity pruning chosen by cross-validation</td></tr>
+              <tr><td><b>Targets</b></td><td>Classification</td><td>Classification</td><td>Classification and regression</td></tr>
+              <tr><td><b>Many-valued bias</b></td><td>Strong</td><td>Reduced by the gain ratio</td><td>Present; controlled by pruning</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="lead">
+          <li>
+            <b>Why binary?</b> A multiway split chops the data into many
+            small pieces at once, leaving too little data below. Any multiway
+            split can be built from a sequence of binary ones, so CART only
+            ever asks yes/no and lets the data decide how far to go.
+          </li>
+          <li>
+            <b>C5.0</b>, C4.5's successor, is faster and supports boosting;
+            in practice it behaves much like CART.
+          </li>
+          <li>
+            <b>CHAID</b> chooses splits with chi-square significance tests and
+            stops when no split is significant. It is popular in marketing and
+            survey analysis.
+          </li>
+          <li>
+            <b>scikit-learn</b>'s <code>DecisionTreeClassifier</code> and
+            <code>DecisionTreeRegressor</code> implement an optimized CART:
+            binary splits, <code>criterion="gini"</code> or
+            <code>"entropy"</code> (or squared error for regression), and
+            cost-complexity pruning through <code>ccp_alpha</code>. There is
+            no gain ratio, and categorical features are usually encoded first.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="pruning" class="section has-note">
+        <h1>Overfitting &amp; Pruning</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A full tree memorizes: 100% train accuracy, poor test accuracy</li>
+            <li>Stopping early is short-sighted</li>
+            <li>Grow big, then prune: \( C_\alpha(T) = R(T) + \alpha|T| \)</li>
+            <li>Weakest-link pruning plus cross-validation picks \( \alpha \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Keep splitting and every leaf eventually holds a single point: 100%
+          training accuracy and a model that has memorized the noise. Tree
+          size is exactly the complexity dial from the bias–variance section
+          of the linear regression page: few leaves give high bias, many leaves
+          give high variance.
+        </p>
+
+        <h2>Why not just stop early?</h2>
+        <p class="lead">
+          The obvious fix is a stopping rule: stop when the gain is tiny, or at
+          a maximum depth, or when a node gets too small
+          (<code>max_depth</code>, <code>min_samples_leaf</code>,
+          <code>min_impurity_decrease</code>). These help, but stopping on a
+          small gain is <b>short-sighted</b>. A split that looks worthless on
+          its own can enable an excellent split below it. Think of XOR: no
+          single cut helps, but two cuts solve it perfectly. So the standard
+          strategy is the opposite: <b>grow a large tree, then prune it
+          back</b>.
+        </p>
+
+        <h2>Cost-complexity pruning</h2>
+        <p class="lead">
+          For a subtree \( T \) (the big tree with some internal nodes collapsed
+          into leaves), let \( R(T) \) be its training error and \( |T| \) its
+          number of leaves. Penalize size the way ridge penalizes large
+          coefficients:
+        </p>
+        <div class="math-center">
+          $$ C_\alpha(T) = R(T) + \alpha\,|T| $$
+        </div>
+        <p class="lead">
+          At \( \alpha = 0 \) the full tree wins; as \( \alpha \) grows, every
+          leaf has to "pay for itself". For each internal node \( t \),
+          collapsing its branch \( T_t \) into one leaf changes the cost by \(
+          R(t) - R(T_t) - \alpha(|T_t| - 1) \). That is worth doing as soon as
+        </p>
+        <div class="math-center">
+          $$ \alpha \;\ge\; g(t) = \frac{R(t) - R(T_t)}{|T_t| - 1} $$
+        </div>
+        <p class="lead">
+          \( g(t) \) is the error saved per extra leaf. <b>Weakest-link
+          pruning</b> repeatedly collapses the node with the smallest \( g(t)
+          \). This produces a nested sequence of subtrees, from the full tree
+          down to the root, each optimal for a range of \( \alpha \). Finally,
+          pick \( \alpha \) by cross-validation. In scikit-learn,
+          <code>cost_complexity_pruning_path</code> returns the sequence and
+          <code>ccp_alpha</code> applies it.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A full tree on noisy data (15% of labels flipped) has
+            <span class="readout" id="pruneFull"></span> leaves. Slide to prune
+            it weakest link by weakest link: training error rises steadily,
+            while test error first falls and then rises.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >pruning step (α = <span class="readout" id="pruneAVal"></span>)
+              <input type="range" id="pruneA" min="0" max="10" step="1" value="0"
+            /></label>
+            <button class="pill-btn" id="pruneBest">Jump to the best test error</button>
+          </div>
+          <div class="viz-row">
+            <div id="prunePlot"></div>
+            <div id="pruneCurve"></div>
+          </div>
+          <div class="ctrl-row">
+            <span>leaves: <span class="readout" id="pruneLeaves"></span></span>
+            <span>training error: <span class="readout" id="pruneTrain"></span></span>
+            <span>test error: <span class="readout" id="pruneTest"></span></span>
+          </div>
+        </div>
+        <p class="lead">
+          The full tree's islands of colour around single flipped points are
+          pure variance. Pruning removes them, and the test error improves
+          even though the training error gets worse. Here we cheat a little by
+          looking at a test set; in practice you choose \( \alpha \) by
+          cross-validation and never touch the test set.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="practical" class="section has-note">
+        <h1>Practical Issues (and Why Trees Lead to Forests)</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>No feature scaling needed: only the order of values matters</li>
+            <li>Categorical with a 0/1 target: sort categories, then split like a number</li>
+            <li>Missing values: surrogate splits</li>
+            <li>Weak spots: axis-aligned staircases and high variance</li>
+          </ul>
+        </aside>
+
+        <h2>Strengths you get for free</h2>
+        <ul class="lead">
+          <li>
+            <b>No scaling.</b> A split \( x_j \le s \) only depends on the order
+            of the values, so any monotone transform (log, standardization,
+            units) gives the same tree.
+          </li>
+          <li>
+            <b>Interactions are automatic.</b> A split below another split only
+            applies inside that branch, so "strong wind matters only in rain" is
+            learned without creating an interaction feature.
+          </li>
+          <li>
+            <b>Readable.</b> A small tree is a set of if-then rules anyone can
+            check.
+          </li>
+        </ul>
+
+        <h2>Categorical features</h2>
+        <p class="lead">
+          A categorical feature with \( q \) values can be split into two
+          groups in \( 2^{q-1} - 1 \) ways, which quickly becomes impossible to
+          search. There is a beautiful shortcut for a 0/1 target: <b>sort the
+          categories by their fraction of class 1</b> and treat them as an
+          ordered feature. The best binary grouping is always one of the \( q -
+          1 \) cuts in this order, for both Gini and entropy. The same trick
+          works for regression, sorting by the mean of \( y \). In our flight
+          example, sorting Weather by delay rate gives Clear (0%) &lt; Rain (60%)
+          &lt; Fog (100%), and the best grouping {Clear} vs {Rain, Fog} is
+          indeed a cut in that order.
+        </p>
+
+        <h2>Missing values: surrogate splits</h2>
+        <p class="lead">
+          CART handles a missing feature with <b>surrogates</b>. After choosing
+          the primary split, it finds the splits on <i>other</i> features that
+          best mimic how the primary split divided the training data. When a
+          point is missing the primary feature, it is sent down by the first
+          surrogate that is available. This works well when features are
+          correlated, for example using visibility when the fog sensor is
+          offline. For categorical features, a simpler option is to make
+          "missing" its own category.
+        </p>
+
+        <h2>Feature importance, with a caveat</h2>
+        <p class="lead">
+          The usual importance score (<code>feature_importances_</code>) adds
+          up the weighted impurity decrease of every split that uses a feature.
+          It is cheap but biased in the same way as before: features with many
+          distinct values get more chances to split and look more important
+          than they are. <b>Permutation importance</b> on held-out data
+          (shuffle a feature and measure how much the score drops) is more
+          trustworthy.
+        </p>
+
+        <h2>Weak spot 1: everything is a staircase</h2>
+        <p class="lead">
+          Every cut is parallel to an axis. A boundary that is diagonal, like
+          \( x_1 + x_2 = 10 \), which logistic regression captures with a single
+          line, can only be approximated by a staircase of many splits.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The true boundary is the dashed diagonal. Increase the depth and
+            watch the tree build a staircase out of axis-aligned cuts.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >max depth: <span class="readout" id="diagDepthVal"></span>
+              <input type="range" id="diagDepth" min="1" max="8" step="1" value="2"
+            /></label>
+            <span>leaves: <span class="readout" id="diagLeaves"></span></span>
+            <span>training accuracy: <span class="readout" id="diagAcc"></span></span>
+          </div>
+          <div id="diagPlot" style="min-height: 460px; margin-top: 12px"></div>
+        </div>
+
+        <h2>Weak spot 2: high variance</h2>
+        <p class="lead">
+          Because each split is chosen greedily, a small change near the top
+          (a slightly different root threshold, or a different feature)
+          changes everything below it. Trees are <b>unstable</b>: resample the
+          same data and you can get a visibly different tree.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: a depth-4 tree on the original data. Right: the same
+            algorithm on a bootstrap resample (the same 140 points, drawn with
+            replacement). Press resample a few times.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="instResample">Resample the data</button>
+            <span>original root: <span class="readout" id="instRootA"></span></span>
+            <span>resampled root: <span class="readout" id="instRootB"></span></span>
+            <span>predictions that disagree: <span class="readout" id="instDis"></span></span>
+          </div>
+          <div class="viz-row tight">
+            <div id="instA"></div>
+            <div id="instB"></div>
+          </div>
+          <div class="viz-row tight">
+            <div class="tree-box" id="instTreeA"></div>
+            <div class="tree-box" id="instTreeB"></div>
+          </div>
+        </div>
+        <p class="bridge">
+          That instability is a weakness of one tree, but an opportunity for
+          many. If each tree is noisy in a different way, <b>averaging many
+          trees</b> grown on resampled data cancels much of the noise while
+          keeping their flexibility. That is exactly the idea behind bagging
+          and <b>Random Forests</b>, the next page.
+        </p>
+
+        <p class="takeaway">
+          A tree is a learned basis expansion built greedily: choose the split
+          that most reduces impurity, recurse, then prune. Its strengths
+          (no scaling, automatic interactions, readability) and its weaknesses
+          (staircases, high variance) both come from those axis-aligned,
+          greedy cuts.
+        </p>
+
+        <p class="refs">
+          <b>References:</b> Hastie, Tibshirani &amp; Friedman,
+          <i>The Elements of Statistical Learning</i> (2nd ed., freely available
+          from the authors); Breiman, Friedman, Olshen &amp; Stone,
+          <i>Classification and Regression Trees</i> (1984); Quinlan,
+          "Induction of Decision Trees" (1986) and <i>C4.5: Programs for
+          Machine Learning</i> (1993); scikit-learn documentation, Decision
+          Trees.
+        </p>
+
+        <nav class="page-nav">
+          <a href="../logistic-regression/logistic-regression.html">← Logistic Regression</a>
+          <a href="../random-forest/random-forest.html">Next: Random Forest →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="decision-trees.js"></script>
+  </body>
+</html>

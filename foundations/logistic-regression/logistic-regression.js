@@ -1,0 +1,603 @@
+/* =========================================================
+   LOGISTIC REGRESSION: interactive figures
+   Needs Plotly, js/theme.js (PT) and js/article.js (onRetheme)
+========================================================= */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const sig = (z) => (z >= 0 ? 1 / (1 + Math.exp(-z)) : Math.exp(z) / (1 + Math.exp(z)));
+  const C0 = "#38bdf8"; // class 0
+  const C1 = "#f43f5e"; // class 1
+  const fmt = (v, d = 2) => (v < 0 ? "−" : "") + Math.abs(v).toFixed(d);
+
+  /* ---------- small numerics ---------- */
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) {
+    const u = Math.max(r(), 1e-12), v = r();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+  // solve A x = b (Gaussian elimination, partial pivoting)
+  function solve(A, b) {
+    const n = b.length;
+    const M = A.map((row, i) => [...row, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c;
+      for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      [M[c], M[p]] = [M[p], M[c]];
+      for (let r = 0; r < n; r++) {
+        if (r === c) continue;
+        const m = M[r][c] / M[c][c];
+        for (let k = c; k <= n; k++) M[r][k] -= m * M[c][k];
+      }
+    }
+    return M.map((row, i) => row[n] / row[i]);
+  }
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  function loglik(X, y, beta) {
+    return X.reduce((s, x, i) => {
+      const eta = dot(x, beta);
+      // y·η − log(1 + e^η), computed stably
+      const l1p = eta > 0 ? eta + Math.log1p(Math.exp(-eta)) : Math.log1p(Math.exp(eta));
+      return s + y[i] * eta - l1p;
+    }, 0);
+  }
+  // one Newton / IRLS step, optional L2 penalty lam on all but the intercept
+  function newtonStep(X, y, beta, lam = 0) {
+    const d = beta.length;
+    const H = Array.from({ length: d }, () => Array(d).fill(0));
+    const g = Array(d).fill(0);
+    X.forEach((x, i) => {
+      const p = sig(dot(x, beta));
+      const w = Math.max(p * (1 - p), 1e-10);
+      for (let a = 0; a < d; a++) {
+        g[a] += x[a] * (y[i] - p);
+        for (let b = 0; b < d; b++) H[a][b] += w * x[a] * x[b];
+      }
+    });
+    for (let a = 1; a < d; a++) {
+      g[a] -= 2 * lam * beta[a];
+      H[a][a] += 2 * lam;
+    }
+    const step = solve(H, g);
+    return beta.map((b, a) => b + step[a]);
+  }
+  function fitIRLS(X, y, lam = 0, iters = 25) {
+    let beta = Array(X[0].length).fill(0);
+    for (let k = 0; k < iters; k++) beta = newtonStep(X, y, beta, lam);
+    return beta;
+  }
+  function ols1D(xs, ys) {
+    const n = xs.length;
+    const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+    let sxy = 0, sxx = 0;
+    xs.forEach((x, i) => {
+      sxy += (x - mx) * (ys[i] - my);
+      sxx += (x - mx) ** 2;
+    });
+    const m = sxy / sxx;
+    return [my - m * mx, m];
+  }
+
+  const baseLayout = (extra) => {
+    const t = PT();
+    return Object.assign(
+      {
+        paper_bgcolor: t.bg,
+        plot_bgcolor: t.bg,
+        font: { color: t.fg },
+        margin: { l: 50, r: 12, t: 10, b: 42 },
+        legend: { orientation: "h", y: -0.22 },
+      },
+      extra,
+    );
+  };
+  const cfg = { responsive: true, displayModeBar: false };
+
+  // smoothly move a parameter vector from `from` to `to` (ease-in-out)
+  function tween(from, to, dur, onFrame, done) {
+    const t0 = performance.now();
+    let id;
+    function frame(now) {
+      const u = Math.min((now - t0) / dur, 1);
+      const e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+      onFrame(from.map((b, i) => b + (to[i] - b) * e), e);
+      if (u < 1) id = requestAnimationFrame(frame);
+      else if (done) done();
+    }
+    id = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(id);
+  }
+
+  /* ---------- shared 1D data: "hours studied" vs pass/fail ---------- */
+  const DATA1D = (() => {
+    const r = rng(11), xs = [], ys = [];
+    for (let i = 0; i < 34; i++) {
+      const x = 0.5 + (9 * (i + r())) / 34;
+      xs.push(+x.toFixed(2));
+      ys.push(r() < sig(-5 + 1.0 * x) ? 1 : 0);
+    }
+    return { xs, ys };
+  })();
+  const X1D = (xs) => xs.map((x) => [1, x]);
+
+  /* =========================================================
+     1. WHY NOT LINEAR REGRESSION?
+  ========================================================= */
+  (function () {
+    if (!$("lrVsLogit")) return;
+    let extreme = false;
+    const EXTRA = { xs: [16, 17, 18, 19, 20], ys: [1, 1, 1, 1, 1] };
+
+    function draw() {
+      const xs = extreme ? DATA1D.xs.concat(EXTRA.xs) : DATA1D.xs;
+      const ys = extreme ? DATA1D.ys.concat(EXTRA.ys) : DATA1D.ys;
+      const ols = ols1D(xs, ys);
+      const lg = fitIRLS(X1D(xs), ys);
+      const grid = Array.from({ length: 221 }, (_, i) => i * 0.1);
+      const thrOLS = (0.5 - ols[0]) / ols[1];
+      const thrLog = -lg[0] / lg[1];
+      const t = PT();
+
+      Plotly.react(
+        "lrVsLogit",
+        [
+          {
+            x: xs.filter((_, i) => ys[i] === 0), y: ys.filter((v) => v === 0),
+            mode: "markers", name: "fail (y = 0)", marker: { size: 9, color: C0 },
+          },
+          {
+            x: xs.filter((_, i) => ys[i] === 1), y: ys.filter((v) => v === 1),
+            mode: "markers", name: "pass (y = 1)", marker: { size: 9, color: C1 },
+          },
+          {
+            x: grid, y: grid.map((x) => ols[0] + ols[1] * x), mode: "lines",
+            name: "linear regression", line: { color: t.amber, width: 2.5 },
+          },
+          {
+            x: grid, y: grid.map((x) => sig(lg[0] + lg[1] * x)), mode: "lines",
+            name: "logistic regression", line: { color: "#a78bfa", width: 3 },
+          },
+          // ring the original students each model gets wrong
+          ...[
+            [thrOLS, t.amber, 17, "linear gets wrong"],
+            [thrLog, "#a78bfa", 25, "logistic gets wrong"],
+          ].map(([cut, col, size, name]) => {
+            const idx = DATA1D.xs.map((x, i) => i).filter((i) => (DATA1D.xs[i] >= cut ? 1 : 0) !== DATA1D.ys[i]);
+            return {
+              x: idx.map((i) => DATA1D.xs[i]), y: idx.map((i) => DATA1D.ys[i]),
+              mode: "markers", name, hoverinfo: "skip",
+              marker: { symbol: "circle-open", size, color: col, line: { width: 2.5, color: col } },
+            };
+          }),
+          {
+            x: [thrOLS, thrOLS], y: [-0.4, 1.4], mode: "lines", name: "linear: 0.5 cut-off",
+            line: { color: t.amber, dash: "dot", width: 1.5 },
+          },
+          {
+            x: [thrLog, thrLog], y: [-0.4, 1.4], mode: "lines", name: "logistic: 0.5 cut-off",
+            line: { color: "#a78bfa", dash: "dot", width: 1.5 },
+          },
+        ],
+        baseLayout({
+          shapes: [
+            { type: "rect", xref: "paper", x0: 0, x1: 1, y0: 1, y1: 1.4, fillcolor: "rgba(239,68,68,0.08)", line: { width: 0 } },
+            { type: "rect", xref: "paper", x0: 0, x1: 1, y0: -0.4, y1: 0, fillcolor: "rgba(239,68,68,0.08)", line: { width: 0 } },
+          ],
+          xaxis: { title: "hours studied", range: [0, 21], gridcolor: t.grid },
+          yaxis: { title: "P(pass)", range: [-0.4, 1.4], gridcolor: t.grid },
+        }),
+        cfg,
+      );
+      $("lvlThrOLS").textContent = thrOLS.toFixed(2);
+      $("lvlThrLog").textContent = thrLog.toFixed(2);
+      // errors among the original students only
+      const wrong = (cut) => DATA1D.xs.filter((x, i) => (x >= cut ? 1 : 0) !== DATA1D.ys[i]).length;
+      $("lvlMisOLS").textContent = `${wrong(thrOLS)} / ${DATA1D.xs.length}`;
+      $("lvlMisLog").textContent = `${wrong(thrLog)} / ${DATA1D.xs.length}`;
+    }
+    $("lvlExtreme").onclick = () => {
+      extreme = !extreme;
+      $("lvlExtreme").classList.toggle("active", extreme);
+      $("lvlExtreme").textContent = extreme ? "Remove the 5 keen students" : "Add 5 students who studied 16–20 h";
+      draw();
+    };
+    window.onRetheme.push(draw);
+    draw();
+  })();
+
+  /* =========================================================
+     2. ODDS & LOG-ODDS: sigmoid lab
+  ========================================================= */
+  (function () {
+    if (!$("sigProb")) return;
+    const X = X1D(DATA1D.xs), y = DATA1D.ys;
+    const mle = fitIRLS(X, y);
+    const b0 = $("sigB0"), b1 = $("sigB1");
+
+    function draw() {
+      const B = [+b0.value, +b1.value];
+      $("sigB0Val").textContent = fmt(B[0]);
+      $("sigB1Val").textContent = fmt(B[1]);
+      $("sigLL").textContent = fmt(loglik(X, y, B));
+      $("sigOR").textContent = Math.exp(B[1]).toFixed(2);
+      const t = PT();
+      const grid = Array.from({ length: 121 }, (_, i) => i * 0.1);
+      const cut = B[1] !== 0 ? -B[0] / B[1] : null;
+
+      Plotly.react(
+        "sigProb",
+        [
+          {
+            x: DATA1D.xs, y: DATA1D.ys, mode: "markers", name: "data",
+            marker: { size: 8, color: DATA1D.ys.map((v) => (v ? C1 : C0)) },
+          },
+          {
+            x: grid, y: grid.map((x) => sig(B[0] + B[1] * x)), mode: "lines",
+            name: "p(x) = σ(β₀ + β₁x)", line: { color: "#a78bfa", width: 3 },
+          },
+          {
+            x: cut !== null ? [cut, cut] : [], y: [-0.05, 1.05], mode: "lines", name: "p = 0.5",
+            line: { color: t.amber, dash: "dot", width: 1.5 },
+          },
+        ],
+        baseLayout({
+          xaxis: { title: "hours studied (x)", range: [0, 12], gridcolor: t.grid },
+          yaxis: { title: "probability scale", range: [-0.05, 1.05], gridcolor: t.grid },
+        }),
+        cfg,
+      );
+      Plotly.react(
+        "sigLogit",
+        [
+          {
+            x: grid, y: grid.map((x) => B[0] + B[1] * x), mode: "lines",
+            name: "log-odds = β₀ + β₁x", line: { color: "#4ade80", width: 3 },
+          },
+          {
+            x: [0, 12], y: [0, 0], mode: "lines", name: "log-odds = 0  ⇔  p = 0.5",
+            line: { color: t.amber, dash: "dot", width: 1.5 },
+          },
+        ],
+        baseLayout({
+          xaxis: { title: "hours studied (x)", range: [0, 12], gridcolor: t.grid },
+          yaxis: { title: "log-odds scale", range: [-8, 8], gridcolor: t.grid, zerolinecolor: t.zero },
+        }),
+        cfg,
+      );
+    }
+    [b0, b1].forEach((s) => s.addEventListener("input", draw));
+    $("sigFit").onclick = () => {
+      b0.value = mle[0].toFixed(2);
+      b1.value = mle[1].toFixed(2);
+      draw();
+    };
+    window.onRetheme.push(draw);
+    draw();
+  })();
+
+  /* =========================================================
+     3. GEOMETRY: 2D decision boundary
+  ========================================================= */
+  const DATA2D = (() => {
+    const r = rng(5), pts = [], ys = [];
+    for (let i = 0; i < 45; i++) {
+      pts.push([-1.0 + 1.0 * gauss(r), -0.6 + 1.0 * gauss(r)]);
+      ys.push(0);
+      pts.push([1.0 + 1.0 * gauss(r), 0.8 + 1.0 * gauss(r)]);
+      ys.push(1);
+    }
+    return { pts, ys };
+  })();
+
+  (function () {
+    if (!$("bound2d")) return;
+    const X = DATA2D.pts.map((p) => [1, p[0], p[1]]), y = DATA2D.ys;
+    const mle = fitIRLS(X, y);
+    const th = $("bdTheta"), st = $("bdSteep"), of = $("bdOff");
+    const G = Array.from({ length: 61 }, (_, i) => -4 + (8 * i) / 60);
+
+    function beta() {
+      const a = (+th.value * Math.PI) / 180, s = +st.value;
+      return [+of.value, s * Math.cos(a), s * Math.sin(a)];
+    }
+    function draw() {
+      const B = beta(), t = PT();
+      $("bdThetaVal").textContent = `${th.value}°`;
+      $("bdSteepVal").textContent = (+st.value).toFixed(2);
+      $("bdOffVal").textContent = fmt(+of.value);
+      $("bdBeta").textContent = `β₀ = ${fmt(B[0])}, β₁ = ${fmt(B[1])}, β₂ = ${fmt(B[2])}`;
+      $("bdLL").textContent = fmt(loglik(X, y, B));
+      const acc = X.filter((x, i) => (dot(x, B) >= 0 ? 1 : 0) === y[i]).length / X.length;
+      $("bdAcc").textContent = `${(100 * acc).toFixed(0)}%`;
+
+      const Z = G.map((yy) => G.map((xx) => sig(B[0] + B[1] * xx + B[2] * yy)));
+      // boundary line β₀ + β₁x + β₂y = 0
+      let bx = [], by = [];
+      if (Math.abs(B[2]) > 1e-6) {
+        bx = [-4, 4];
+        by = bx.map((x) => -(B[0] + B[1] * x) / B[2]);
+      } else if (Math.abs(B[1]) > 1e-6) {
+        bx = [-B[0] / B[1], -B[0] / B[1]];
+        by = [-4, 4];
+      }
+      // arrow along β, starting on the boundary at the point closest to the origin
+      const nb = Math.max(Math.hypot(B[1], B[2]), 1e-9);
+      const u = [B[1] / nb, B[2] / nb];
+      const base = [(-B[0] * B[1]) / (nb * nb), (-B[0] * B[2]) / (nb * nb)];
+      const arrow = { x0: base[0], y0: base[1], x1: base[0] + 1.3 * u[0], y1: base[1] + 1.3 * u[1] };
+      const mid = t.bg === "#ffffff" ? "rgba(255,255,255,0)" : "rgba(17,24,39,0)";
+      Plotly.react(
+        "bound2d",
+        [
+          {
+            type: "heatmap", x: G, y: G, z: Z, zmin: 0, zmax: 1, showscale: true,
+            colorscale: [[0, "rgba(56,189,248,0.55)"], [0.5, mid], [1, "rgba(244,63,94,0.55)"]],
+            colorbar: { title: { text: "p(class 1)", side: "right" }, thickness: 12, len: 0.8 },
+            hovertemplate: "x₁=%{x:.2f}<br>x₂=%{y:.2f}<br>p=%{z:.2f}<extra></extra>",
+          },
+          {
+            x: DATA2D.pts.filter((_, i) => !y[i]).map((p) => p[0]),
+            y: DATA2D.pts.filter((_, i) => !y[i]).map((p) => p[1]),
+            mode: "markers", name: "class 0", marker: { size: 7, color: C0, line: { color: t.bg, width: 1 } },
+          },
+          {
+            x: DATA2D.pts.filter((_, i) => y[i]).map((p) => p[0]),
+            y: DATA2D.pts.filter((_, i) => y[i]).map((p) => p[1]),
+            mode: "markers", name: "class 1", marker: { size: 7, color: C1, line: { color: t.bg, width: 1 } },
+          },
+          {
+            x: bx, y: by, mode: "lines", name: "boundary: β₀ + βᵀx = 0",
+            line: { color: t.fg, width: 2.5 },
+          },
+          {
+            // shaft only (legend entry); the head is a rotating annotation below
+            x: [arrow.x0, arrow.x1], y: [arrow.y0, arrow.y1], mode: "lines",
+            name: "β (perpendicular to boundary)", line: { color: "#4ade80", width: 3 },
+          },
+        ],
+        baseLayout({
+          xaxis: { title: "x₁", range: [-4, 4], gridcolor: t.grid, zeroline: false },
+          yaxis: { title: "x₂", range: [-4, 4], gridcolor: t.grid, zeroline: false, scaleanchor: "x", scaleratio: 1 },
+          margin: { l: 45, r: 10, t: 10, b: 42 },
+          annotations: [{
+            x: arrow.x1, y: arrow.y1, ax: arrow.x0, ay: arrow.y0,
+            xref: "x", yref: "y", axref: "x", ayref: "y",
+            showarrow: true, arrowhead: 2, arrowsize: 1.2, arrowwidth: 3,
+            arrowcolor: "#4ade80", text: "",
+          }],
+        }),
+        cfg,
+      );
+    }
+    [th, st, of].forEach((s) => s.addEventListener("input", draw));
+    $("bdFit").onclick = () => {
+      let a = (Math.atan2(mle[2], mle[1]) * 180) / Math.PI;
+      if (a < 0) a += 360;
+      th.value = Math.round(a);
+      st.value = Math.hypot(mle[1], mle[2]).toFixed(2);
+      of.value = mle[0].toFixed(2);
+      draw();
+    };
+    window.onRetheme.push(draw);
+    draw();
+  })();
+
+  /* =========================================================
+     4. IRLS: Newton's method, one step at a time
+  ========================================================= */
+  (function () {
+    if (!$("irlsFit")) return;
+    const X = X1D(DATA1D.xs), y = DATA1D.ys;
+    const STEP_MS = 700, PAUSE_MS = 280, MAXSTEPS = 7;
+    let history, playing = false, busy = false, cancel = null;
+
+    function setLabel() {
+      $("irlsPlay").textContent = playing ? "❚❚ Pause" : "▶ Play";
+    }
+    function reset() {
+      if (cancel) cancel();
+      busy = false;
+      playing = false;
+      setLabel();
+      history = [[0, 0]];
+      render(history[0], null);
+    }
+    function step() {
+      if (busy) return;
+      const last = history[history.length - 1];
+      const nb = newtonStep(X, y, last);
+      if (Math.hypot(nb[0] - last[0], nb[1] - last[1]) < 1e-7 || history.length > MAXSTEPS) {
+        playing = false;
+        setLabel();
+        return;
+      }
+      busy = true;
+      cancel = tween(last, nb, STEP_MS, (B, u) => render(B, u), () => {
+        history.push(nb);
+        busy = false;
+        render(nb, null);
+        if (playing) setTimeout(() => playing && step(), PAUSE_MS);
+      });
+    }
+    // B = parameters being shown; u = progress of the current step (null when settled)
+    function render(B, u) {
+      const t = PT();
+      const animating = u !== null;
+      const ghosts = animating ? history : history.slice(0, -1);
+      const k = animating ? history.length : history.length - 1;
+      const grid = Array.from({ length: 121 }, (_, i) => i * 0.1);
+      const tr = [];
+      ghosts.forEach((h, i) => {
+        tr.push({
+          x: grid, y: grid.map((x) => sig(h[0] + h[1] * x)), mode: "lines",
+          line: { color: "rgba(167,139,250,0.3)", width: 1.5 }, hoverinfo: "skip",
+          showlegend: i === 0, name: "earlier iterations",
+        });
+      });
+      const p = X.map((x) => sig(dot(x, B)));
+      tr.push({
+        x: DATA1D.xs, y: DATA1D.ys, mode: "markers", name: "data (size = weight p(1−p))",
+        marker: {
+          size: p.map((pi) => 4 + 56 * pi * (1 - pi)),
+          color: DATA1D.ys.map((v) => (v ? C1 : C0)),
+          line: { color: t.fg, width: 0.5 },
+        },
+      });
+      tr.push({
+        x: grid, y: grid.map((x) => sig(B[0] + B[1] * x)), mode: "lines",
+        name: `iteration ${k}`, line: { color: "#a78bfa", width: 3 },
+      });
+      Plotly.react(
+        "irlsFit", tr,
+        baseLayout({
+          xaxis: { title: "hours studied (x)", range: [0, 12], gridcolor: t.grid },
+          yaxis: { title: "p(x)", range: [-0.08, 1.08], gridcolor: t.grid },
+        }),
+        cfg,
+      );
+      const xsLL = history.map((_, i) => i);
+      const ysLL = history.map((h) => loglik(X, y, h));
+      if (animating) {
+        xsLL.push(history.length - 1 + u);
+        ysLL.push(loglik(X, y, B));
+      }
+      Plotly.react(
+        "irlsLL",
+        [{
+          x: xsLL, y: ysLL, mode: "lines+markers", name: "log-likelihood ℓ(β)",
+          line: { color: "#4ade80", width: 2.5 },
+          marker: { size: xsLL.map((x) => (Number.isInteger(x) ? 8 : 0)) },
+        }],
+        baseLayout({
+          xaxis: { title: "iteration", dtick: 1, range: [-0.3, MAXSTEPS - 0.7], gridcolor: t.grid },
+          yaxis: { title: "ℓ(β)", range: [-25, -10], gridcolor: t.grid },
+        }),
+        cfg,
+      );
+      $("irlsIter").textContent = k;
+      $("irlsBeta").textContent = `β₀ = ${fmt(B[0], 3)}, β₁ = ${fmt(B[1], 3)}`;
+      $("irlsLLv").textContent = fmt(loglik(X, y, B), 4);
+    }
+    $("irlsStep").onclick = () => {
+      playing = false;
+      setLabel();
+      step();
+    };
+    $("irlsReset").onclick = reset;
+    $("irlsPlay").onclick = () => {
+      if (playing) {
+        playing = false; // the current step finishes, then it stops
+        setLabel();
+        return;
+      }
+      if (history.length > MAXSTEPS - 1 && !busy) reset();
+      playing = true;
+      setLabel();
+      step();
+    };
+    window.onRetheme.push(() => render(history[history.length - 1], null));
+    reset();
+  })();
+
+  /* =========================================================
+     5. PERFECT SEPARATION: the MLE runs away
+  ========================================================= */
+  (function () {
+    if (!$("sepFit")) return;
+    const xs = [1, 1.6, 2.2, 2.9, 3.4, 4.0, 6.0, 6.5, 7.1, 7.8, 8.4, 9.0];
+    const ys = xs.map((x) => (x > 5 ? 1 : 0));
+    const X = X1D(xs);
+    let beta, it, hist, lam = 0;
+
+    const MAXIT = 25, STEP_MS = 320;
+    let playing = false, cancel = null;
+    function reset() {
+      if (cancel) cancel();
+      playing = false;
+      beta = [0, 0];
+      it = 0;
+      hist = [[0, 0]];
+      stop();
+      draw();
+    }
+    function stop() {
+      playing = false;
+      $("sepPlay").textContent = "▶ Run Newton / IRLS";
+    }
+    function tick() {
+      if (!playing) return;
+      if (it >= MAXIT) return stop();
+      const from = beta.slice(), to = newtonStep(X, ys, beta, lam);
+      cancel = tween(from, to, STEP_MS, (B, u) => {
+        beta = B;
+        draw(it + u);
+      }, () => {
+        beta = to;
+        it++;
+        hist.push([it, beta[1]]);
+        draw();
+        tick();
+      });
+    }
+    function draw(partialIt) {
+      const t = PT();
+      const grid = Array.from({ length: 201 }, (_, i) => i * 0.05);
+      const path = partialIt === undefined ? hist : hist.concat([[partialIt, beta[1]]]);
+      Plotly.react(
+        "sepFit",
+        [
+          { x: xs, y: ys, mode: "markers", name: "data", marker: { size: 10, color: ys.map((v) => (v ? C1 : C0)) } },
+          {
+            x: grid, y: grid.map((x) => sig(beta[0] + beta[1] * x)), mode: "lines",
+            name: "fitted p(x)", line: { color: "#a78bfa", width: 3 },
+          },
+        ],
+        baseLayout({
+          xaxis: { title: "x", range: [0, 10], gridcolor: t.grid },
+          yaxis: { title: "p(x)", range: [-0.08, 1.08], gridcolor: t.grid },
+        }),
+        cfg,
+      );
+      Plotly.react(
+        "sepPath",
+        [{
+          x: path.map((h) => h[0]), y: path.map((h) => h[1]), mode: "lines+markers", name: "slope β₁",
+          line: { color: t.amber, width: 2.5 },
+          marker: { size: path.map((h) => (Number.isInteger(h[0]) ? 6 : 0)) },
+        }],
+        baseLayout({
+          xaxis: { title: "Newton / IRLS iteration", range: [-0.5, MAXIT + 0.5], gridcolor: t.grid },
+          yaxis: { title: "β₁", range: [0, 22], gridcolor: t.grid },
+        }),
+        cfg,
+      );
+      $("sepB1").textContent = fmt(beta[1]);
+      $("sepLL").textContent = fmt(loglik(X, ys, beta), 4);
+      $("sepIt").textContent = it;
+    }
+    $("sepPlay").onclick = () => {
+      if (playing) return stop(); // finishes the current step, then stops
+      if (it >= MAXIT) reset();
+      playing = true;
+      $("sepPlay").textContent = "❚❚ Pause";
+      tick();
+    };
+    $("sepReset").onclick = reset;
+    $("sepRidge").onclick = () => {
+      lam = lam ? 0 : 0.05;
+      $("sepRidge").classList.toggle("active", !!lam);
+      $("sepRidge").textContent = lam ? "L2 penalty: on (λ = 0.05)" : "L2 penalty: off";
+      reset();
+    };
+    window.onRetheme.push(draw);
+    reset();
+  })();
+})();

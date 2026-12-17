@@ -8,8 +8,9 @@
 body {
   background: #020617;
   color: white;
-  height: 100vh;
-  overflow: hidden;
+  min-height: 100vh;
+  overflow-x: hidden;
+  padding: 60px 0;
 
   display: flex;
   flex-direction: column;
@@ -42,11 +43,11 @@ body {
 /* GRID */
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(240px, 1fr));
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
   gap: 22px;
 
   width: 80%;
-  max-width: 900px;
+  max-width: 1050px;
 }
 
 /* CARD */
@@ -117,6 +118,7 @@ body {
 
 .breadcrumb {
   display: flex;
+  justify-content: center;
   align-items: center;
   gap: 8px;
 
@@ -138,4 +140,166 @@ body {
 
 .breadcrumb span {
   color: #475569;
+}
+
+/* NUMBER + COMING SOON */
+.num {
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  color: #475569;
+  margin-bottom: 10px;
+}
+
+.badge {
+  display: inline-block;
+  margin-bottom: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.card.soon {
+  cursor: default;
+}
+
+.card.soon h3,
+.card.soon p {
+  opacity: 0.55;
+}
+
+.card.soon:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* TABLETS */
+@media (max-width: 1000px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(200px, 1fr));
+  }
+}
+
+/* PHONES */
+@media (max-width: 640px) {
+  body {
+    padding: 36px 0;
+    justify-content: flex-start;
+  }
+
+  .hero {
+    padding: 0 20px;
+    margin-bottom: 26px;
+  }
+
+  .hero h1 {
+    font-size: 1.8rem;
+  }
+
+
+  .grid {
+    grid-template-columns: 1fr;
+    width: 90%;
+    gap: 14px;
+  }
+
+  .card {
+    padding: 20px;
+  }
+}
+
+/* TYPE */
+* {
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+}
+
+h1 {
+  letter-spacing: -0.02em;
+}
+
+/* =========================
+   GROUPED LAYOUT
+========================= */
+.group-nav {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0 0 10px;
+}
+
+.group-nav a {
+  color: #94a3b8;
+  text-decoration: none;
+  font-size: 0.9rem;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: 0.2s;
+}
+
+.group-nav a:hover {
+  color: #38bdf8;
+  border-color: rgba(56, 189, 248, 0.6);
+}
+
+.group {
+  width: 80%;
+  max-width: 1050px;
+  margin-top: 46px;
+  scroll-margin-top: 30px;
+}
+
+.group .grid {
+  width: 100%;
+  max-width: none;
+}
+
+.group-title {
+  font-size: 1.6rem;
+  letter-spacing: -0.01em;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.group-desc {
+  color: #94a3b8;
+  margin: 10px 0 4px;
+  line-height: 1.6;
+}
+
+.subgroup {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #38bdf8;
+  margin: 24px 0 12px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (max-width: 640px) {
+  .group {
+    width: 90%;
+    margin-top: 34px;
+  }
+
+  .group-title {
+    font-size: 1.35rem;
+  }
+}
+
+/* start hidden; animations.js reveals them on scroll */
+.group-nav,
+.group-title,
+.group-desc,
+.subgroup,
+.site-footer {
+  opacity: 0;
+  transform: translateY(16px);
 }

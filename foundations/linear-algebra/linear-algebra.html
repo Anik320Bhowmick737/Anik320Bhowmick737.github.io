@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Linear Algebra | AI Notes</title>
+    <meta name="description" content="Linear algebra for machine learning: dot products and norms, matrices as transformations, the four fundamental subspaces, projections and least squares, eigenvalues, positive definite matrices, the SVD and conditioning, with interactive animations." />
+    <meta property="og:title" content="Linear Algebra for Machine Learning | AI Beyond the Surface" />
+    <meta property="og:description" content="Matrices as transformations, least squares as projection, eigenvectors, the SVD and conditioning, with interactive animations." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Linear Algebra</h2>
+      <a href="#vectors" class="nav">Vectors &amp; Norms</a>
+      <a href="#transform" class="nav">Matrices as Maps</a>
+      <a href="#subspaces" class="nav">Ax = b &amp; Four Subspaces</a>
+      <a href="#projection" class="nav">Projections &amp; Least Squares</a>
+      <a href="#eigen" class="nav">Eigenvalues</a>
+      <a href="#posdef" class="nav">Positive Definite</a>
+      <a href="#svd" class="nav">The SVD</a>
+      <a href="#conditioning" class="nav">Conditioning</a>
+      <a href="../index.html#math" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#math">Math Refreshers</a>
+        <span>›</span>
+        <span>Linear Algebra</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="vectors" class="section has-note">
+        <h1>Linear Algebra for Machine Learning</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Data point = vector; dataset = matrix</li>
+            <li>\( \mathbf{a} \cdot \mathbf{b} = \|\mathbf{a}\|\|\mathbf{b}\|\cos\theta \)</li>
+            <li>Dot product 0 ⇔ perpendicular</li>
+            <li>Norms measure size: \( L_1 \) diamond, \( L_2 \) circle</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Machine learning runs on linear algebra. A data point is a vector, a
+          dataset is a matrix \( X \) with one row per example, a linear model is
+          a matrix–vector product \( X\boldsymbol{\beta} \), and a neural network
+          layer is a matrix followed by a nonlinearity. This page covers the
+          parts ML actually uses, following Gilbert Strang's <i>Linear Algebra
+          and Its Applications</i>, and skips the rest.
+        </p>
+        <h2>Vectors and the dot product</h2>
+        <p class="lead">
+          The dot product \( \mathbf{a} \cdot \mathbf{b} = \mathbf{a}^\top\mathbf{b} =
+          \sum_i a_i b_i \) is the single most used operation in ML: every
+          neuron, every linear prediction and every attention score is one.
+          Geometrically,
+        </p>
+        <div class="math-center">
+          $$ \mathbf{a} \cdot \mathbf{b} = \|\mathbf{a}\|\,\|\mathbf{b}\|\cos\theta,
+          \qquad \text{so}\qquad \cos\theta = \frac{\mathbf{a}\cdot\mathbf{b}}{\|\mathbf{a}\|\,\|\mathbf{b}\|} $$
+        </div>
+        <p class="lead">
+          It is positive when the vectors point the same general way, zero when
+          they are <b>perpendicular</b> (orthogonal), and negative when they
+          oppose. Divided by the lengths, it becomes the <b>cosine
+          similarity</b> used to compare word embeddings and documents. The
+          <b>projection</b> of \( \mathbf{b} \) onto the line through \(
+          \mathbf{a} \) is \( \frac{\mathbf{a}^\top\mathbf{b}}{\mathbf{a}^\top\mathbf{a}}\,\mathbf{a}
+          \), and what is left over, \( \mathbf{b} \) minus its projection, is
+          perpendicular to \( \mathbf{a} \). That one fact powers least squares
+          later on this page.
+        </p>
+        <h2>Norms: ways to measure size</h2>
+        <div class="math-center">
+          $$ \|\mathbf{x}\|_1 = \sum_i |x_i|, \qquad \|\mathbf{x}\|_2 = \sqrt{\sum_i
+          x_i^2}, \qquad \|\mathbf{x}\|_\infty = \max_i |x_i|, \qquad
+          \|\mathbf{x}\|_p = \Big(\sum_i |x_i|^p\Big)^{1/p} $$
+        </div>
+        <p class="lead">
+          The "unit ball" of all vectors with norm 1 has a different shape for
+          each \( p \). The \( L_1 \) ball is a diamond with sharp corners on the
+          axes, which is exactly why lasso (an \( L_1 \) penalty) produces zero
+          coefficients while ridge (\( L_2 \), a round ball) only shrinks them.
+          The linear regression page shows the same corners in its
+          regularization picture.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: two vectors, the projection of b onto a (green) and the
+            perpendicular leftover. Spin b to watch the dot product change
+            sign. Right: the unit ball for different p.
+          </p>
+          <div class="ctrl-row">
+            <label>a: angle <span class="readout" id="vaAngVal"></span>
+              <input type="range" id="vaAng" min="0" max="359" step="1" value="20" /></label>
+            <label>length <span class="readout" id="vaLenVal"></span>
+              <input type="range" id="vaLen" min="0.5" max="3" step="0.1" value="2.8" /></label>
+            <label>b: angle <span class="readout" id="vbAngVal"></span>
+              <input type="range" id="vbAng" min="0" max="359" step="1" value="70" /></label>
+            <label>length <span class="readout" id="vbLenVal"></span>
+              <input type="range" id="vbLen" min="0.5" max="3" step="0.1" value="2.2" /></label>
+            <button class="pill-btn" id="vSpin">▶ Spin b around</button>
+          </div>
+          <div class="viz-row">
+            <div id="vecPlot"></div>
+            <div id="normPlot"></div>
+          </div>
+          <div class="ctrl-row">
+            <span>a · b = <span class="readout" id="vDot"></span></span>
+            <span>cos θ = <span class="readout" id="vCos"></span></span>
+            <span>θ = <span class="readout" id="vAngle"></span></span>
+            <span>projection of b onto a = <span class="readout" id="vProj"></span></span>
+            <span class="readout" id="vSign"></span>
+          </div>
+          <div class="ctrl-row">
+            <label>norm p = <span class="readout" id="pNormVal"></span>
+              <input type="range" id="pNorm" min="0" max="7" step="1" value="3" /></label>
+            <span class="readout" id="bNorms"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="transform" class="section has-note">
+        <h1>Matrices as Transformations</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( A\mathbf{x} \) = combination of the columns of \( A \)</li>
+            <li>Column \( j \) = where \( \mathbf{e}_j \) lands</li>
+            <li>Grid lines stay straight and evenly spaced</li>
+            <li>\( |\det A| \) = area scaling; \( \det A = 0 \) flattens space</li>
+            <li>\( AB \) = do \( B \) first, then \( A \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          There are two ways to read the product \( A\mathbf{x} \). The
+          <b>row picture</b> takes a dot product of each row with \(
+          \mathbf{x} \). The <b>column picture</b>, which Strang emphasises
+          throughout, says \( A\mathbf{x} \) is a combination of the columns:
+        </p>
+        <div class="math-center">
+          $$ \begin{bmatrix} a &amp; b \\ c &amp; d \end{bmatrix}\begin{bmatrix} x_1 \\
+          x_2 \end{bmatrix} = x_1\begin{bmatrix} a \\ c \end{bmatrix} +
+          x_2\begin{bmatrix} b \\ d \end{bmatrix} $$
+        </div>
+        <p class="lead">
+          Plug in \( \mathbf{x} = \mathbf{e}_1 = (1, 0) \) and you get the first
+          column. So a matrix is completely described by <b>where it sends the
+          basis vectors</b>, and every other vector follows along. This makes \(
+          A \) a <b>linear transformation</b>: lines stay lines, the origin stays
+          put, and evenly spaced grid lines stay evenly spaced.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Pick a matrix and watch the plane warp into its new shape. The green
+            and amber arrows are the columns of A; the green square shows how
+            areas scale; the letter F shows whether orientation is kept.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">matrix</span>
+              <button class="pill-btn" data-mx="rotate">rotate</button>
+              <button class="pill-btn active" data-mx="shear">shear</button>
+              <button class="pill-btn" data-mx="stretch">stretch</button>
+              <button class="pill-btn" data-mx="reflect">reflect</button>
+              <button class="pill-btn" data-mx="general">general</button>
+              <button class="pill-btn" data-mx="singular">singular</button></span>
+            <button class="pill-btn" id="gridPlay">▶ Replay</button>
+          </div>
+          <div class="ctrl-row">
+            <span>A = [[</span>
+            <label><span class="readout" id="mAVal"></span><input type="range" id="mA" min="-2" max="2" step="0.1" /></label>
+            <label><span class="readout" id="mBVal"></span><input type="range" id="mB" min="-2" max="2" step="0.1" /></label>
+            <span>], [</span>
+            <label><span class="readout" id="mCVal"></span><input type="range" id="mC" min="-2" max="2" step="0.1" /></label>
+            <label><span class="readout" id="mDVal"></span><input type="range" id="mD" min="-2" max="2" step="0.1" /></label>
+            <span>]]: <span class="readout" id="mName"></span></span>
+          </div>
+          <div id="gridPlot" style="min-height: 480px"></div>
+          <p class="viz-caption below">det A = <span class="readout" id="mDet"></span></p>
+          <p class="viz-caption below"><span class="readout" id="mCols"></span></p>
+        </div>
+        <h2>Determinant, inverse and composition</h2>
+        <ul class="lead">
+          <li>
+            The <b>determinant</b> is the factor by which \( A \) scales areas
+            (volumes in higher dimensions). A negative sign means orientation
+            flips, like a mirror. A determinant of zero means space is
+            squashed onto a lower dimension, so information is lost and \( A \)
+            has <b>no inverse</b>: you cannot un-flatten a line back into a
+            plane.
+          </li>
+          <li>
+            The <b>inverse</b> \( A^{-1} \) undoes \( A \), when it exists. In
+            practice we almost never compute it: solving \( A\mathbf{x} =
+            \mathbf{b} \) directly by elimination is faster and more accurate.
+          </li>
+          <li>
+            A <b>product</b> \( AB \) applies \( B \) first and then \( A \),
+            which is why order matters (\( AB \ne BA \) in general). A deep
+            network without nonlinearities collapses into one big matrix
+            product, which is still just a linear map. The nonlinearities are
+            what make depth useful.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="subspaces" class="section has-note">
+        <h1>Ax = b, Rank &amp; the Four Fundamental Subspaces</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( A\mathbf{x} = \mathbf{b} \) solvable ⇔ \( \mathbf{b} \in C(A) \)</li>
+            <li>Rank \( r \) = number of independent columns</li>
+            <li>Solutions differ by nullspace vectors</li>
+            <li>Row space ⟂ nullspace; column space ⟂ left nullspace</li>
+            <li>Dimensions: \( r,\ n - r,\ r,\ m - r \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          By the column picture, \( A\mathbf{x} = \mathbf{b} \) asks: is \(
+          \mathbf{b} \) some combination of the columns? The set of all such
+          combinations is the <b>column space</b> \( C(A) \), so the system is
+          solvable exactly when \( \mathbf{b} \) lies in it. The number of
+          independent columns is the <b>rank</b> \( r \). For an \( m \times n \)
+          matrix, Strang organises everything around four subspaces:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Subspace</th><th>What it contains</th><th>Lives in</th><th>Dimension</th></tr></thead>
+            <tbody>
+              <tr><td>column space \( C(A) \)</td><td>every reachable \( A\mathbf{x} \)</td><td>\( \mathbb{R}^m \)</td><td>\( r \)</td></tr>
+              <tr><td>nullspace \( N(A) \)</td><td>every \( \mathbf{x} \) with \( A\mathbf{x} = \mathbf{0} \)</td><td>\( \mathbb{R}^n \)</td><td>\( n - r \)</td></tr>
+              <tr><td>row space \( C(A^\top) \)</td><td>combinations of the rows</td><td>\( \mathbb{R}^n \)</td><td>\( r \)</td></tr>
+              <tr><td>left nullspace \( N(A^\top) \)</td><td>every \( \mathbf{y} \) with \( A^\top\mathbf{y} = \mathbf{0} \)</td><td>\( \mathbb{R}^m \)</td><td>\( m - r \)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          This is the <b>fundamental theorem of linear algebra</b>, and its
+          second half is about angles: the row space is perpendicular to the
+          nullspace (each row dotted with any \( \mathbf{x} \) in \( N(A) \) gives
+          0, since that is what \( A\mathbf{x} = \mathbf{0} \) says), and the column space is perpendicular to
+          the left nullspace. So every input splits into a row-space part,
+          which \( A \) carries one-to-one onto the column space, and a
+          nullspace part, which \( A \) sends to zero.
+        </p>
+        <ul class="lead">
+          <li>
+            If \( A\mathbf{x}_p = \mathbf{b} \), then so does \( \mathbf{x}_p +
+            \mathbf{x}_n \) for any \( \mathbf{x}_n \in N(A) \). A nonzero
+            nullspace means infinitely many solutions. In ML this is the
+            situation with more features than examples (\( n &gt; m \)): many
+            coefficient vectors fit the training data perfectly, and
+            regularization picks one.
+          </li>
+          <li>
+            If \( \mathbf{b} \) is not in the column space (typical when \( m &gt;
+            n \): more equations than unknowns), there is no exact solution. The
+            best we can do is reach the closest point in \( C(A) \), and the
+            leftover error lands in the left nullspace. That is least squares.
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Input space on the left, output space on the right. With the rank-1
+            matrix, A squashes the plane onto a line: only b on the green column
+            space can be reached. Move b (or play) and watch the solution set
+            appear and disappear.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">A</span>
+              <button class="pill-btn active" data-ss="rank1">[[1, 2], [3, 6]] (rank 1)</button>
+              <button class="pill-btn" data-ss="invertible">[[2, 1], [1, 3]] (rank 2)</button></span>
+            <label>b₁ = <span class="readout" id="ssB1Val"></span>
+              <input type="range" id="ssB1" min="-6" max="6" step="0.1" value="2" /></label>
+            <label>b₂ = <span class="readout" id="ssB2Val"></span>
+              <input type="range" id="ssB2" min="-6" max="6" step="0.1" value="4" /></label>
+            <button class="pill-btn" id="ssPlay">▶ Move b around a circle</button>
+          </div>
+          <div class="viz-row">
+            <div id="ssIn"></div>
+            <div id="ssOut"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="ssText"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="projection" class="section has-note">
+        <h1>Orthogonality, Projections &amp; Least Squares</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Best \( \hat{\mathbf{x}} \): error \( \mathbf{e} \perp \) every column</li>
+            <li>Normal equations \( A^\top A\hat{\mathbf{x}} = A^\top\mathbf{b} \)</li>
+            <li>Projection \( P = A(A^\top A)^{-1}A^\top \)</li>
+            <li>Gram–Schmidt gives \( A = QR \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          When \( A\mathbf{x} = \mathbf{b} \) has no solution, choose \(
+          \hat{\mathbf{x}} \) so that \( \mathbf{p} = A\hat{\mathbf{x}} \) is the point
+          of the column space closest to \( \mathbf{b} \). The shortest path from
+          a point to a plane is perpendicular to it, so the error \( \mathbf{e} =
+          \mathbf{b} - A\hat{\mathbf{x}} \) must be perpendicular to every column of
+          \( A \):
+        </p>
+        <div class="math-center">
+          $$ A^\top(\mathbf{b} - A\hat{\mathbf{x}}) = \mathbf{0} \quad\Longrightarrow\quad
+          A^\top A\,\hat{\mathbf{x}} = A^\top\mathbf{b}, \qquad \mathbf{p} =
+          A(A^\top A)^{-1}A^\top\,\mathbf{b} = P\mathbf{b} $$
+        </div>
+        <p class="lead">
+          These are the <b>normal equations</b>, reached with no calculus at
+          all, and \( P \) is the projection matrix, the "hat matrix" of the
+          linear regression page. Projecting twice changes nothing, so \( P^2 = P
+          \). Fitting a straight line \( C + Dt \) through three points is
+          exactly this picture: the columns of \( A \) are \( (1, 1, 1) \) and \(
+          (t_1, t_2, t_3) \), and \( \mathbf{b} \) holds the observed heights.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The same least-squares fit seen in two spaces. Left (drag to
+            rotate): b in 3-D, its projection p onto the green column-space
+            plane, and the perpendicular error e. Right: the familiar picture of
+            a line through three data points; the vertical errors are the three
+            components of e. Change the data and both update.
+          </p>
+          <div class="ctrl-row">
+            <label>b₁ (height at t = 0) = <span class="readout" id="pjB1Val"></span>
+              <input type="range" id="pjB1" min="-0.5" max="4" step="0.1" value="1" /></label>
+            <label>b₂ (at t = 1) = <span class="readout" id="pjB2Val"></span>
+              <input type="range" id="pjB2" min="-0.5" max="4" step="0.1" value="3" /></label>
+            <label>b₃ (at t = 2) = <span class="readout" id="pjB3Val"></span>
+              <input type="range" id="pjB3" min="-0.5" max="4" step="0.1" value="2.5" /></label>
+            <button class="pill-btn" id="pjPlay">▶ Drop b onto the plane</button>
+          </div>
+          <div class="viz-row">
+            <div id="projPlot"></div>
+            <div id="projFit"></div>
+          </div>
+          <div class="ctrl-row">
+            <span class="readout" id="pjX"></span>
+            <span class="readout" id="pjE"></span>
+            <span>error ⟂ columns: <span class="readout" id="pjOrth"></span></span>
+          </div>
+        </div>
+        <h2>Orthonormal bases, Gram–Schmidt and QR</h2>
+        <p class="lead">
+          Everything simplifies when the columns are <b>orthonormal</b> (unit
+          length, mutually perpendicular). Collect them in \( Q \): then \(
+          Q^\top Q = I \), the normal equations become \( \hat{\mathbf{x}} =
+          Q^\top\mathbf{b} \), and the projection is \( QQ^\top\mathbf{b} \): no
+          inverse needed. <b>Gram–Schmidt</b> makes any independent columns
+          orthonormal: take each column, subtract its projections onto the
+          ones already done, and normalise. Recording the steps gives \( A = QR
+          \) with \( R \) upper triangular, and least squares becomes \(
+          R\hat{\mathbf{x}} = Q^\top\mathbf{b} \), solved by back-substitution. This
+          is how good software fits linear regression, because it avoids
+          forming \( A^\top A \) (see the last section for why).
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="eigen" class="section has-note">
+        <h1>Eigenvalues &amp; Eigenvectors</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( A\mathbf{x} = \lambda\mathbf{x} \): A only stretches \( \mathbf{x} \)</li>
+            <li>\( \lambda \) solves \( \det(A - \lambda I) = 0 \)</li>
+            <li>\( A = S\Lambda S^{-1} \), so \( A^k = S\Lambda^k S^{-1} \)</li>
+            <li>Largest \( |\lambda| \) dominates \( A^k\mathbf{x} \)</li>
+            <li>Markov matrices: \( \lambda = 1 \) gives the steady state</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Most vectors get turned by \( A \). A few special directions only get
+          stretched (or flipped):
+        </p>
+        <div class="math-center">
+          $$ A\mathbf{x} = \lambda\mathbf{x} \quad\Longleftrightarrow\quad (A -
+          \lambda I)\mathbf{x} = \mathbf{0} \quad\Longrightarrow\quad \det(A -
+          \lambda I) = 0 $$
+        </div>
+        <p class="lead">
+          A nonzero \( \mathbf{x} \) in the nullspace of \( A - \lambda I \) exists
+          only when that matrix is singular, which gives a polynomial equation
+          for the <b>eigenvalues</b> \( \lambda \). Two quick checks: the
+          eigenvalues add up to the trace (the diagonal sum), and they multiply to
+          the determinant.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: x travels around the unit circle while Ax (amber) follows
+            along the purple ellipse. Most of the time Ax points somewhere
+            else. When the two line up, x has hit an eigenvector. Right: power
+            iteration, repeatedly applying A from your starting x.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">A</span>
+              <button class="pill-btn active" data-eg="sym">[[2, 1], [1, 2]]</button>
+              <button class="pill-btn" data-eg="upper">[[1, 1], [0, 2]]</button>
+              <button class="pill-btn" data-eg="markov">Markov [[.9, .2], [.1, .8]]</button>
+              <button class="pill-btn" data-eg="rotation">rotation</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label>angle of x = <span class="readout" id="egTVal"></span>
+              <input type="range" id="egT" min="0" max="360" step="1" value="0" /></label>
+            <button class="pill-btn" id="egPlay">▶ Sweep x around the circle</button>
+            <button class="pill-btn" id="powRun">▶ Power iteration from this x</button>
+          </div>
+          <div class="viz-row">
+            <div id="eigPlot"></div>
+            <div id="powPlot"></div>
+          </div>
+          <div class="ctrl-row">
+            <span class="readout" id="egEig"></span>
+            <span id="egNow"></span>
+          </div>
+        </div>
+        <h2>Diagonalisation and powers</h2>
+        <p class="lead">
+          With \( n \) independent eigenvectors as the columns of \( S \) and the
+          eigenvalues on the diagonal of \( \Lambda \), \( AS = S\Lambda \), so
+        </p>
+        <div class="math-center">
+          $$ A = S\Lambda S^{-1}, \qquad A^k = S\Lambda^k S^{-1}, \qquad A^k\mathbf{x}_0
+          = c_1\lambda_1^k\mathbf{x}_1 + \dots + c_n\lambda_n^k\mathbf{x}_n $$
+        </div>
+        <p class="lead">
+          In the eigenvector basis, \( A \) just scales each coordinate. Repeated
+          multiplication makes the term with the largest \( |\lambda| \) dominate,
+          at a rate set by \( |\lambda_2/\lambda_1| \). That is <b>power
+          iteration</b>, and it explains a lot:
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Markov chains and PageRank.</b> A Markov matrix (columns of
+            probabilities) always has \( \lambda = 1 \), and its eigenvector is the
+            steady state. Try the Markov preset: from any start, the iterates
+            settle on the direction \( (2, 1) \), the long-run split of 2/3 and
+            1/3. PageRank is this computation on the web's link graph.
+          </li>
+          <li>
+            <b>Exploding and vanishing gradients.</b> Backpropagation through
+            many layers multiplies by similar matrices again and again, so
+            eigenvalues above 1 blow up and below 1 die out. This is why RNNs
+            were hard to train.
+          </li>
+          <li>
+            <b>Rotations have no real eigenvectors</b>: every direction turns. The
+            eigenvalues come out complex, \( \cos\theta \pm i\sin\theta \).
+          </li>
+        </ul>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="posdef" class="section has-note">
+        <h1>Symmetric &amp; Positive Definite Matrices</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Symmetric: real \( \lambda \), orthogonal eigenvectors</li>
+            <li>\( A = Q\Lambda Q^\top \) (spectral theorem)</li>
+            <li>Positive definite: \( \mathbf{x}^\top A\mathbf{x} &gt; 0 \), all \( \lambda &gt; 0 \)</li>
+            <li>Bowl ⇔ convex ⇔ unique minimum</li>
+            <li>\( \lambda_{\max}/\lambda_{\min} \) sets how fast gradient descent goes</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Covariance matrices, kernel matrices, Hessians and \( A^\top A \) are
+          all <b>symmetric</b>, and symmetric matrices are the best-behaved of
+          all. The <b>spectral theorem</b>: a real symmetric matrix has real
+          eigenvalues and perpendicular eigenvectors, so it can be written
+        </p>
+        <div class="math-center">
+          $$ A = Q\Lambda Q^\top = \lambda_1\mathbf{q}_1\mathbf{q}_1^\top + \dots +
+          \lambda_n\mathbf{q}_n\mathbf{q}_n^\top $$
+        </div>
+        <p class="lead">
+          a rotation into the eigenvector axes, a stretch along each axis, and
+          a rotation back. It is the multivariate Gaussian's ellipse from the
+          Distributions page, and PCA is this decomposition applied to a
+          covariance matrix.
+        </p>
+        <h2>Positive definite: bowls</h2>
+        <p class="lead">
+          A symmetric \( A \) is <b>positive definite</b> if \( \mathbf{x}^\top
+          A\mathbf{x} &gt; 0 \) for every \( \mathbf{x} \ne \mathbf{0} \). Writing \(
+          \mathbf{x} \) in the eigenvector basis, \( \mathbf{x}^\top A\mathbf{x} =
+          \sum_i \lambda_i y_i^2 \), so this holds exactly when every eigenvalue is
+          positive. The quadratic \( f(\mathbf{x}) = \mathbf{x}^\top A\mathbf{x} \)
+          is then a <b>bowl</b> with one minimum, its level sets are ellipses with
+          axes along the eigenvectors, and in 2-D the quick test is \( a &gt; 0 \)
+          and \( ac - b^2 &gt; 0 \) for \( A = \left[\begin{smallmatrix} a &amp; b \\ b
+          &amp; c \end{smallmatrix}\right] \).
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Convexity:</b> a function is convex where its Hessian (the
+            matrix of second derivatives) is positive semidefinite. The least
+            squares loss has Hessian \( 2X^\top X \), which is always
+            semidefinite: \( \mathbf{x}^\top X^\top X\mathbf{x} = \|X\mathbf{x}\|^2 \ge 0
+            \).
+          </li>
+          <li>
+            <b>Saddles:</b> one positive and one negative eigenvalue give a
+            saddle. In the very high-dimensional losses of deep learning,
+            most critical points tend to be saddles rather than bad local
+            minima.
+          </li>
+          <li>
+            <b>Every covariance matrix</b> is positive semidefinite, since \(
+            \mathbf{w}^\top\Sigma\mathbf{w} = \mathrm{Var}(\mathbf{w}^\top\mathbf{x})
+            \ge 0 \).
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Contours and surface of xᵀAx. The arrows are the eigenvectors.
+            Run gradient descent: on a round bowl it heads straight in, on a
+            long thin bowl (large λmax/λmin) it zigzags and crawls, and on a
+            saddle it runs away.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">shape</span>
+              <button class="pill-btn active" data-qf="pd">positive definite</button>
+              <button class="pill-btn" data-qf="ill">long thin bowl</button>
+              <button class="pill-btn" data-qf="psd">semidefinite</button>
+              <button class="pill-btn" data-qf="indef">saddle</button></span>
+            <button class="pill-btn" id="qfGD">▶ Run gradient descent</button>
+          </div>
+          <div class="ctrl-row">
+            <label>a = <span class="readout" id="qfAVal"></span><input type="range" id="qfA" min="-2" max="5" step="0.05" value="2" /></label>
+            <label>b = <span class="readout" id="qfBVal"></span><input type="range" id="qfB" min="-2" max="2" step="0.05" value="0.8" /></label>
+            <label>c = <span class="readout" id="qfCVal"></span><input type="range" id="qfC" min="-2" max="5" step="0.05" value="1" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="qfPlot"></div>
+            <div id="qfSurf"></div>
+          </div>
+          <div class="ctrl-row">
+            <span class="readout" id="qfKind"></span>
+          </div>
+          <div class="ctrl-row">
+            <span class="readout" id="qfEig"></span>
+            <span>gradient descent: <span class="readout" id="qfGDout">press run</span></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="svd" class="section has-note">
+        <h1>The Singular Value Decomposition</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Every matrix: \( A = U\Sigma V^\top \)</li>
+            <li>Rotate, stretch, rotate</li>
+            <li>\( A\mathbf{v}_i = \sigma_i\mathbf{u}_i \)</li>
+            <li>\( \sigma_i^2 \) = eigenvalues of \( A^\top A \)</li>
+            <li>Best rank-k approximation: keep the top k terms</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Eigenvectors need a square matrix, and only symmetric ones give a
+          perpendicular set. The SVD works for <b>every</b> matrix, of any
+          shape:
+        </p>
+        <div class="math-center">
+          $$ A = U\Sigma V^\top = \sigma_1\mathbf{u}_1\mathbf{v}_1^\top + \sigma_2
+          \mathbf{u}_2\mathbf{v}_2^\top + \dots + \sigma_r\mathbf{u}_r\mathbf{v}_r^\top,
+          \qquad \sigma_1 \ge \sigma_2 \ge \dots \ge \sigma_r &gt; 0 $$
+        </div>
+        <p class="lead">
+          \( V \) and \( U \) have orthonormal columns and \( \Sigma \) is
+          diagonal. The <b>right singular vectors</b> \( \mathbf{v}_i \) are
+          perpendicular inputs that \( A \) maps to perpendicular outputs, \(
+          A\mathbf{v}_i = \sigma_i\mathbf{u}_i \). They come from the symmetric
+          matrices \( A^\top A = V\Sigma^2V^\top \) and \( AA^\top =
+          U\Sigma^2U^\top \). Geometrically, every matrix is a <b>rotation, then
+          a stretch along the axes, then another rotation</b>, so it turns a
+          circle into an ellipse with half-axes \( \sigma_1, \sigma_2 \). The SVD
+          also hands you orthonormal bases for all four fundamental subspaces at
+          once.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A = UΣVᵀ, one factor at a time. Play it, or scrub the stage slider.
+            The green and amber arrows start as v₁ and v₂ and end as σ₁u₁ and
+            σ₂u₂: perpendicular in, perpendicular out.
+          </p>
+          <div class="ctrl-row">
+            <span>A = [[</span>
+            <label><span class="readout" id="svAVal"></span><input type="range" id="svA" min="-2" max="2" step="0.1" value="1.5" /></label>
+            <label><span class="readout" id="svBVal"></span><input type="range" id="svB" min="-2" max="2" step="0.1" value="1" /></label>
+            <span>], [</span>
+            <label><span class="readout" id="svCVal"></span><input type="range" id="svC" min="-2" max="2" step="0.1" value="-0.3" /></label>
+            <label><span class="readout" id="svDVal"></span><input type="range" id="svD" min="-2" max="2" step="0.1" value="1.2" /></label>
+            <span>]]</span>
+          </div>
+          <div class="ctrl-row">
+            <label>stage <input type="range" id="svStage" min="0" max="3" step="0.01" value="0" /></label>
+            <button class="pill-btn" id="svPlay">▶ Play Vᵀ, then Σ, then U</button>
+            <span class="readout" id="svStageVal"></span>
+          </div>
+          <div id="svdPlot" style="min-height: 460px"></div>
+          <div class="ctrl-row">
+            <span class="readout" id="svSig"></span>
+            <span class="readout" id="svVecs"></span>
+          </div>
+        </div>
+        <h2>Low-rank approximation</h2>
+        <p class="lead">
+          The sum form says \( A \) is a stack of rank-one layers, ordered by
+          importance. Keeping only the first \( k \) gives \( A_k \), and the
+          <b>Eckart–Young theorem</b> says no rank-\( k \) matrix is closer to \(
+          A \):
+        </p>
+        <div class="math-center">
+          $$ \min_{\mathrm{rank}(B) \le k} \|A - B\|_F = \|A - A_k\|_F =
+          \sqrt{\sigma_{k+1}^2 + \dots + \sigma_r^2} $$
+        </div>
+        <p class="lead">
+          This one result is behind PCA (the top singular vectors of the
+          centred data matrix are the principal components), latent semantic
+          analysis, matrix-factorisation recommenders, image compression, and
+          LoRA fine-tuning of large language models, which learns weight updates
+          as a product of two thin matrices.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A 320 × 151 grayscale photo of an A320neo touching down is a matrix. Its SVD is computed live
+            in your browser. Keep k singular values and rebuild the image; the
+            right panel shows how fast the singular values fall.
+          </p>
+          <div class="ctrl-row">
+            <label>rank k = <span class="readout" id="imgKVal"></span>
+              <input type="range" id="imgK" min="1" max="60" step="1" value="5" /></label>
+            <button class="pill-btn" id="imgPlay">▶ Play k = 1 → 50</button>
+          </div>
+          <div class="viz-row">
+            <div id="imgPlot"></div>
+            <div id="specPlot"></div>
+          </div>
+          <div class="ctrl-row">
+            <span>storage: <span class="readout" id="imgStore"></span></span>
+            <span>relative error ‖A − A_k‖_F / ‖A‖_F = <span class="readout" id="imgErr"></span></span>
+          </div>
+        </div>
+        <h2>The pseudoinverse</h2>
+        <p class="lead">
+          Inverting each stretch that is not zero gives the <b>pseudoinverse</b>
+          \( A^+ = V\Sigma^+U^\top \), with \( \Sigma^+ \) holding \( 1/\sigma_i \).
+          The vector \( \mathbf{x}^+ = A^+\mathbf{b} \) is the least-squares
+          solution, and when there are many it is the one with the smallest
+          norm, the row-space solution from the four-subspaces picture. It is
+          what <code>numpy.linalg.lstsq</code> returns.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="conditioning" class="section has-note">
+        <h1>Conditioning: When Small Errors Become Big</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Condition number \( \kappa = \sigma_{\max}/\sigma_{\min} \)</li>
+            <li>Relative error in \( \mathbf{x} \) up to \( \kappa \) × that in \( \mathbf{b} \)</li>
+            <li>\( \kappa(A^\top A) = \kappa(A)^2 \): avoid it</li>
+            <li>Ridge adds \( \lambda \) to every \( \sigma^2 \): stabler</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Solving \( A\mathbf{x} = \mathbf{b} \) undoes each stretch \( \sigma_i \),
+          so a direction that \( A \) squashes (tiny \( \sigma \)) gets blown
+          back up, noise included. The <b>condition number</b> measures the
+          worst case:
+        </p>
+        <div class="math-center">
+          $$ \kappa(A) = \|A\|\,\|A^{-1}\| = \frac{\sigma_{\max}}{\sigma_{\min}},
+          \qquad \frac{\|\delta\mathbf{x}\|}{\|\mathbf{x}\|} \le
+          \kappa(A)\,\frac{\|\delta\mathbf{b}\|}{\|\mathbf{b}\|} $$
+        </div>
+        <p class="lead">
+          Two nearly parallel lines are the picture: they still cross at one
+          point, but nudging either one moves that point a long way. In
+          regression this is <b>multicollinearity</b>: two almost identical
+          features make the coefficients wildly unstable, even when the
+          predictions are fine.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Two equations whose lines meet at (1, 1). Each amber dot is the
+            solution after adding small noise to b. Make the lines more
+            parallel (smaller ε) and the solutions scatter along the lines;
+            then add ridge and watch them pull together, at the price of a
+            small bias.
+          </p>
+          <div class="ctrl-row">
+            <label>ε (how different the lines are) = <span class="readout" id="cdEpsVal"></span>
+              <input type="range" id="cdEps" min="-2" max="0" step="0.05" value="-0.5" /></label>
+            <label>ridge λ = <span class="readout" id="cdLamVal"></span>
+              <input type="range" id="cdLam" min="0" max="0.5" step="0.005" value="0" /></label>
+          </div>
+          <div id="condPlot" style="min-height: 460px"></div>
+          <div class="ctrl-row">
+            <span>condition number κ(A) = <span class="readout" id="cdKappa"></span></span>
+            <span>spread of solutions: <span class="readout" id="cdSpread"></span></span>
+            <span>average solution: <span class="readout" id="cdBias"></span></span>
+          </div>
+        </div>
+        <ul class="lead">
+          <li>
+            <b>Don't form \( A^\top A \) if you can avoid it.</b> Its singular
+            values are the squares of those of \( A \), so \( \kappa(A^\top A) =
+            \kappa(A)^2 \): a merely awkward problem becomes a hopeless one. QR or
+            the SVD work with \( A \) directly.
+          </li>
+          <li>
+            <b>Ridge regression is a conditioning fix.</b> Solving \( (A^\top A +
+            \lambda I)\mathbf{x} = A^\top\mathbf{b} \) turns every \( \sigma_i^2 \) into
+            \( \sigma_i^2 + \lambda \), so the smallest ones can no longer be
+            near zero. This is the bias–variance trade from the linear
+            regression page, now seen through singular values.
+          </li>
+          <li>
+            <b>Feature scaling helps</b> for the same reason: wildly different
+            column scales inflate \( \kappa \), which also makes gradient descent
+            zigzag (the long thin bowl above).
+          </li>
+        </ul>
+        <p class="takeaway">
+          Four ideas carry most of machine learning's linear algebra. Ax is a
+          combination of columns; least squares is a perpendicular projection
+          onto the column space; symmetric matrices are rotations and stretches
+          (eigenvectors); and every matrix is rotate–stretch–rotate (the SVD),
+          whose top terms give the best low-rank approximation and whose
+          smallest terms decide how stable a solution is.
+        </p>
+        <p class="refs">
+          <b>References:</b> Gilbert Strang, <i>Linear Algebra and Its
+          Applications</i>; Hastie, Tibshirani &amp; Friedman, <i>The Elements of
+          Statistical Learning</i> (for ridge, the SVD and PCA in regression).
+        </p>
+        <nav class="page-nav">
+          <a href="../index.html#math">← Math Refreshers</a>
+          <span class="soon">Next: Matrix Calculus (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="linalg.js"></script>
+  </body>
+</html>

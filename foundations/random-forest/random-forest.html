@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Random Forest | AI Notes</title>
+    <meta name="description" content="Random forests from first principles: the bootstrap, bagging, why correlation between trees limits averaging, random feature selection, out-of-bag error, variable importance and when forests fail, with interactive visualizations." />
+    <meta property="og:title" content="Random Forest = Many Noisy Trees, One Good Answer | AI Beyond the Surface" />
+    <meta property="og:description" content="Bootstrap, bagging, decorrelation, out-of-bag error and importance, with interactive visualizations." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Random Forest</h2>
+      <a href="#intro" class="nav">Many Noisy Trees</a>
+      <a href="#bootstrap" class="nav">The Bootstrap</a>
+      <a href="#bagging" class="nav">Bagging</a>
+      <a href="#decorrelation" class="nav">Decorrelating the Trees</a>
+      <a href="#oob" class="nav">Out-of-Bag Error</a>
+      <a href="#importance" class="nav">Variable Importance</a>
+      <a href="#tuning" class="nav">Tuning &amp; Practice</a>
+      <a href="#limits" class="nav">When It Breaks</a>
+      <a href="../index.html" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <span>Random Forest</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="intro" class="section has-note">
+        <h1>Random Forest = Many Noisy Trees, One Good Answer</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>One deep tree: low bias, high variance</li>
+            <li>Averaging many trees keeps the bias and cuts the variance</li>
+            <li>Two sources of randomness: bootstrap rows, random features at each split</li>
+            <li>Little tuning, a free validation estimate, hard to beat out of the box</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The decision tree page ended on a problem: resample the data a
+          little and you get a noticeably different tree. A deep tree has
+          <b>low bias</b> (it can follow almost any shape) but <b>high
+          variance</b> (it follows the noise too). Each tree is wrong, but
+          wrong in a different way each time.
+        </p>
+        <p class="lead">
+          That is exactly the situation where averaging works. Ask one
+          passenger to guess the cruising altitude and the answer can be far
+          off; average the guesses of a whole cabin and the individual errors
+          cancel. A random forest does the same with trees, in three steps:
+        </p>
+        <ol class="lead">
+          <li>Draw a <b>bootstrap sample</b> of the training data (rows sampled with replacement).</li>
+          <li>Grow a deep tree on it, but at every split only let it consider a <b>random subset of \( m \) features</b>.</li>
+          <li>Repeat \( B \) times and <b>average</b> the trees (majority vote, or the mean of their predictions).</li>
+        </ol>
+        <p class="lead">
+          Each ingredient has a precise job. The bootstrap creates
+          different trees; averaging reduces their variance; and the random
+          feature choice makes the trees <i>less alike</i>, which (as we will
+          derive) is what lets averaging work as well as it does.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="bootstrap" class="section has-note">
+        <h1>The Bootstrap: New Datasets from Old</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Draw \( n \) rows with replacement</li>
+            <li>A given row is left out with probability \( (1 - 1/n)^n \approx 1/e \)</li>
+            <li>So each sample contains about 63.2% of the distinct rows</li>
+            <li>The other 36.8% are "out-of-bag": free test data</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          We only have one training set, so where do many different trees
+          come from? The <b>bootstrap</b> (Efron, 1979) simulates new datasets
+          by drawing \( n \) rows from the original \( n \) <b>with
+          replacement</b>. Some rows appear twice or three times, and some not
+          at all.
+        </p>
+        <h2>How much of the data does one sample contain?</h2>
+        <p class="lead">
+          On each draw a particular row is missed with probability \( 1 -
+          \tfrac{1}{n} \). The draws are independent, so it is missed by all
+          \( n \) of them with probability
+        </p>
+        <div class="math-center">
+          $$ P(\text{row } i \text{ never drawn}) = \Big(1 - \frac{1}{n}\Big)^{n}
+          \;\xrightarrow{\;n \to \infty\;}\; e^{-1} \approx 0.368 $$
+        </div>
+        <p class="lead">
+          (The limit is the definition of \( e \): \( (1 + x/n)^n \to e^x \),
+          here with \( x = -1 \).) So every bootstrap sample contains about
+          <b>63.2%</b> of the distinct rows, and leaves about <b>36.8%</b> out.
+          Those left-out rows are called <b>out-of-bag</b>, and they will turn
+          out to be very useful.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Twenty data points. Draw a bootstrap sample: bars show how many
+            copies of each point were drawn; × marks the points left out
+            (out-of-bag). Then draw a thousand samples and watch the share of
+            distinct points settle near 63%.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="bsDraw">Draw one sample</button>
+            <button class="pill-btn" id="bsMany">Draw 1,000 samples</button>
+            <button class="pill-btn" id="bsReset">↺ Reset</button>
+            <span>distinct points: <span class="readout" id="bsUnique"></span></span>
+            <span>out-of-bag: <span class="readout" id="bsOOB"></span></span>
+            <span>average share so far: <span class="readout" id="bsMean"></span></span>
+          </div>
+          <div class="viz-row">
+            <div id="bsPlot"></div>
+            <div id="bsHist"></div>
+          </div>
+        </div>
+        <p class="lead">
+          With only 20 points the exact value is \( 1 - (19/20)^{20} = 0.642
+          \), a little above the limit of 0.632.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="bagging" class="section has-note">
+        <h1>Bagging: Bootstrap Aggregating</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( \hat{f}_{\text{bag}}(x) = \) \( \frac{1}{B}\sum_b \hat{f}^{*b}(x) \)</li>
+            <li>Trees are identically distributed, so averaging leaves the bias unchanged</li>
+            <li>All the gain comes from lower variance</li>
+            <li>Helps unstable learners (trees) a lot, stable ones (linear) barely</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Bagging</b> (Breiman, 1996) fits a model to each of \( B \)
+          bootstrap samples and averages them:
+        </p>
+        <div class="math-center">
+          $$ \hat{f}_{\text{bag}}(x) = \frac{1}{B}\sum_{b=1}^{B} \hat{f}^{*b}(x) $$
+        </div>
+        <p class="lead">
+          For classification, each tree votes and the majority wins
+          (scikit-learn averages the trees' class probabilities instead, which
+          behaves almost identically).
+        </p>
+        <h2>What averaging can and cannot fix</h2>
+        <p class="lead">
+          The bootstrap trees are <b>identically distributed</b>: each is
+          produced by the same random recipe. Two consequences follow
+          directly.
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Bias is untouched.</b> The expectation of an average of
+            identically distributed variables equals the expectation of any
+            one of them: \( \mathbb{E}[\hat{f}_{\text{bag}}(x)] =
+            \mathbb{E}[\hat{f}^{*1}(x)] \). If one tree is systematically off,
+            so is the average. That is why bagging uses <b>deep</b> trees, whose
+            bias is already low.
+          </li>
+          <li>
+            <b>Variance goes down.</b> Averaging cancels the random part of
+            each tree's error. How much it goes down is the subject of the
+            next section.
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Noisy flight-delay data (10% of labels flipped, so no model can
+            beat 10% error). Compare one tree, bagging and a random forest, and
+            slide the number of trees. Colour shows the share of trees voting
+            "delayed".
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"
+              ><span class="lbl">model</span>
+              <button class="pill-btn" data-fm="tree">Single tree</button>
+              <button class="pill-btn active" data-fm="bag">Bagging</button>
+              <button class="pill-btn" data-fm="rf">Random forest (m = 1)</button></span
+            >
+            <label
+              >trees B: <span class="readout" id="forestBVal"></span>
+              <input type="range" id="forestB" min="1" max="200" step="1" value="1"
+            /></label>
+            <span>test error: <span class="readout" id="forestErr"></span></span>
+          </div>
+          <div class="viz-row">
+            <div id="forestPlot" style="min-height: 440px"></div>
+            <div id="forestCurve" style="min-height: 440px"></div>
+          </div>
+        </div>
+        <p class="lead">
+          One tree draws jagged islands around noisy points and gets 22.7% of
+          new flights wrong. As trees are added the islands dissolve into a
+          smooth vote, and the error falls to 15.2% for bagging and 13.8% for
+          the random forest. Note what does <i>not</i> happen: adding trees
+          never makes the test error climb back up.
+        </p>
+        <div class="warning-box">
+          Bagging only helps <b>unstable</b> learners, where small data changes
+          cause big model changes. Bag a linear regression and every bootstrap
+          fit is nearly the same line, so the average is too. For the sample
+          mean, two bootstrap means are about 50% correlated, and averaging
+          them changes almost nothing.
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="decorrelation" class="section has-note">
+        <h1>Decorrelating the Trees: the Random Forest Idea</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( \mathrm{Var}(\text{average}) = \) \( \rho\sigma^2 + \frac{1 - \rho}{B}\sigma^2 \)</li>
+            <li>More trees kill the second term; correlation \( \rho \) sets a floor</li>
+            <li>Random forest: consider only \( m \) random features per split</li>
+            <li>Smaller \( m \): lower \( \rho \) but weaker trees, so tune it</li>
+          </ul>
+        </aside>
+        <h2>The variance of an average of correlated trees</h2>
+        <p class="lead">
+          Let \( T_1, \dots, T_B \) be the trees' predictions at some point \( x
+          \), each with variance \( \sigma^2 \), and any two with correlation \(
+          \rho \), so \( \mathrm{Cov}(T_b, T_{b'}) = \rho\sigma^2 \). The
+          variance of a sum is the sum of all the covariances: \( B \) variance
+          terms and \( B(B-1) \) cross terms.
+        </p>
+        <div class="math-center">
+          $$ \mathrm{Var}\Big(\frac{1}{B}\sum_{b=1}^{B}T_b\Big) =
+          \frac{1}{B^2}\Big[B\sigma^2 + B(B-1)\rho\sigma^2\Big] = \rho\sigma^2 +
+          \frac{1 - \rho}{B}\sigma^2 $$
+        </div>
+        <ul class="lead">
+          <li>
+            If the trees were independent (\( \rho = 0 \)), the variance would
+            fall like \( \sigma^2/B \), all the way to zero.
+          </li>
+          <li>
+            They are not. They are grown on overlapping samples of the same
+            data, so \( \rho > 0 \). Adding trees removes only the second term.
+            The first term, \( \rho\sigma^2 \), is a <b>floor</b> that no number of
+            trees can break.
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Slide the correlation between trees. More trees push the variance
+            down towards the floor ρσ², never below it.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >correlation ρ: <span class="readout" id="varRhoVal"></span>
+              <input type="range" id="varRho" min="0" max="1" step="0.01" value="0.3"
+            /></label>
+            <span>floor with infinitely many trees: <span class="readout" id="varFloor"></span> × σ²</span>
+          </div>
+          <div id="varPlot" style="min-height: 380px; margin-top: 10px"></div>
+        </div>
+        <h2>So make the trees less alike</h2>
+        <p class="lead">
+          Why are bagged trees correlated? Imagine one strong feature, say
+          visibility for delays. Almost every bootstrap sample will pick it for
+          the root split, so the trees all start the same way and end up
+          similar. Breiman's fix (2001) is simple:
+        </p>
+        <div class="viz-box important-box">
+          <p class="lead">
+            <b>At every split, choose \( m \le p \) features at random, and let
+            the tree pick the best split among those only.</b> The strong
+            feature is simply not available at some splits, so other features
+            get a chance and the trees diversify. With \( m = p \), this is
+            plain bagging.
+          </p>
+        </div>
+        <p class="lead">
+          The recommended defaults are \( m = \lfloor\sqrt{p}\rfloor \) with
+          leaves down to a single point for classification, and \( m =
+          \lfloor p/3 \rfloor \) with at least 5 points per leaf for
+          regression. But \( m \) is a genuine trade-off: a smaller \( m \)
+          lowers \( \rho \), and it also makes each tree weaker (larger \(
+          \sigma^2 \) and more bias). It should be tuned.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A real experiment on a classic benchmark (Friedman #1: 10 inputs,
+            only 5 of them matter). For each m, grow pairs of trees on 100
+            fresh training sets to measure ρ and σ², then fit a 100-tree forest.
+            It takes a couple of seconds.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="corrRun">▶ Run the experiment</button>
+            <span class="readout" id="corrStatus"></span>
+          </div>
+          <div class="viz-row">
+            <div id="corrPlot"></div>
+            <div id="corrMse"></div>
+          </div>
+        </div>
+        <p class="lead">
+          The trade-off is visible in the numbers. As \( m \) grows from 1 to
+          10, the correlation between trees rises from about 0.05 to 0.14,
+          while each tree gets better (its error drops from about 24 to 14).
+          The forest balances the two and does best in between, around \( m = 7
+          \) here (forest error 5.9 vs 6.3 for bagging). On this problem a
+          large \( m \) is favoured because half the features are pure noise:
+          with \( m = 1 \), most splits are forced onto a useless feature.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="oob" class="section has-note">
+        <h1>Out-of-Bag Error: Cross-Validation for Free</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Each row is out-of-bag for about 37% of the trees</li>
+            <li>Predict each row using only those trees</li>
+            <li>The OOB error is close to N-fold cross-validation</li>
+            <li>Watch it stabilize to know when you have enough trees</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Every tree was trained without about 36.8% of the rows. So for each
+          training row \( i \), there is a set of trees that <b>never saw it</b>.
+          Predict row \( i \) using only those trees:
+        </p>
+        <div class="math-center">
+          $$ \hat{f}_{\text{oob}}(x_i) = \frac{1}{|\{b : i \notin Z^{*b}\}|}
+          \sum_{b\,:\, i \notin Z^{*b}} \hat{f}^{*b}(x_i) $$
+        </div>
+        <p class="lead">
+          Averaging the error of these predictions over all rows gives the
+          <b>out-of-bag (OOB) error</b>. Every prediction is made by a model that
+          did not train on that row, so it is an honest estimate of the test
+          error, and it is almost identical to \( N \)-fold cross-validation.
+          It comes from the training data alone, at no extra cost: the forest
+          is fitted and validated in a single pass.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The random forest from above. The out-of-bag error, computed from
+            the 300 training points only, tracks the error on 2,000 fresh
+            test points.
+          </p>
+          <div id="oobPlot" style="min-height: 380px"></div>
+          <div class="ctrl-row">
+            <span>OOB error with 200 trees: <span class="readout" id="oobFinal"></span></span>
+            <span>test error: <span class="readout" id="testFinal"></span></span>
+          </div>
+        </div>
+        <p class="lead">
+          With few trees the OOB curve is too pessimistic, because each row is
+          predicted by only a handful of trees (about \( B/e \)). Once it levels
+          off, adding more trees will not help, which is a practical way to
+          choose \( B \). In scikit-learn, set <code>oob_score=True</code>.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="importance" class="section has-note">
+        <h1>Variable Importance: Two Answers, One Trap</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Impurity importance (MDI): total impurity removed by a feature's splits</li>
+            <li>Permutation importance: how much error rises when the feature is shuffled</li>
+            <li>MDI is biased towards features with many distinct values</li>
+            <li>Neither measure is causal</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A forest of hundreds of trees cannot be read like one tree, so we
+          summarize which features it relies on. There are two standard ways.
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Mean decrease in impurity (MDI).</b> Every split reduces the
+            impurity (Gini or variance) by some amount. Add up those reductions
+            for each feature over all splits and all trees, then normalize. It
+            is free to compute, and it is scikit-learn's
+            <code>feature_importances_</code>.
+          </li>
+          <li>
+            <b>Permutation importance.</b> For each tree, take its out-of-bag
+            rows, randomly shuffle one feature's values among them (which
+            breaks that feature's link to the target), and measure how much the
+            error rises. A feature the model truly uses causes a big rise; an
+            irrelevant one causes none.
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Delays driven by visibility and crosswind. Two extra features are
+            pure noise: a flight number with 1,000 distinct values, and a
+            weekend flag with only 2. Same forest, two importance measures.
+          </p>
+          <div class="viz-row">
+            <div id="impMDI" style="min-height: 280px"></div>
+            <div id="impPerm" style="min-height: 280px"></div>
+          </div>
+        </div>
+        <p class="lead">
+          Both measures agree that visibility matters most. But MDI gives the
+          meaningless flight number 7.7% of the importance, nearly eight times
+          the weekend flag, though both are pure noise. Why? A feature with many
+          distinct values offers hundreds of possible thresholds, and deep in a
+          tree one of them will always happen to separate a few noisy points.
+          Those small, accidental impurity reductions add up. Permutation
+          importance is measured on out-of-bag data, where accidents do not
+          repeat, so it correctly scores both noise features at about zero.
+        </p>
+        <div class="warning-box">
+          Two more cautions. Correlated features <b>share</b> importance: if
+          two features carry the same information, each looks half as
+          important as it really is (and permuting one barely hurts, since the
+          other covers for it). And importance is never causal: it says what
+          the model uses, not what would happen if you changed the feature.
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="tuning" class="section has-note">
+        <h1>Tuning &amp; Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>More trees never hurt accuracy, only time</li>
+            <li>\( m \) (<code>max_features</code>) is the main knob</li>
+            <li>Leaf size and depth control how much each tree overfits</li>
+            <li>No scaling needed; trains in parallel</li>
+          </ul>
+        </aside>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Parameter (scikit-learn)</th><th>What it does</th><th>Guidance</th></tr></thead>
+            <tbody>
+              <tr><td><code>n_estimators</code> (B)</td><td>number of trees</td><td>more is never worse, only slower; stop when the OOB error flattens (often a few hundred)</td></tr>
+              <tr><td><code>max_features</code> (m)</td><td>features tried per split</td><td>the main knob: start at \( \sqrt{p} \) (classification) or \( p/3 \) (regression), then tune</td></tr>
+              <tr><td><code>min_samples_leaf</code>, <code>max_depth</code></td><td>how deep each tree grows</td><td>deep trees are the default; larger leaves help on very noisy data</td></tr>
+              <tr><td><code>max_samples</code></td><td>bootstrap sample size</td><td>smaller samples give more diverse, faster trees</td></tr>
+              <tr><td><code>class_weight</code></td><td>reweights classes</td><td>use for imbalanced problems</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h2>"Random forests cannot overfit"?</h2>
+        <p class="lead">
+          Half true. Adding trees cannot cause overfitting: as \( B \to \infty
+          \) the forest converges to a fixed limit, the expected tree, and the
+          test error just settles (as in the curves above). But that limit
+          itself can overfit if the individual trees do, for example very deep
+          trees on very noisy data. That variance is controlled by the leaf
+          size and depth, not by the number of trees.
+        </p>
+        <h2>Variants and other views</h2>
+        <ul class="lead">
+          <li>
+            <b>Extremely randomized trees</b> (<code>ExtraTreesClassifier</code>)
+            go one step further and also pick the split <i>thresholds</i> at
+            random. That gives even less correlated trees, often similar
+            accuracy, and faster training.
+          </li>
+          <li>
+            <b>An adaptive nearest-neighbour method.</b> A forest's prediction
+            at \( x \) is a weighted average of training targets, with weights
+            set by how often each training point shares a leaf with \( x \). It
+            is like k-NN, except the forest learns which directions count as
+            "close" and ignores irrelevant ones.
+          </li>
+          <li>
+            <b>Proximities.</b> Counting how often two points land in the same
+            leaf gives a similarity matrix, useful for spotting outliers or
+            clusters as the forest sees them.
+          </li>
+        </ul>
+        <p class="lead">
+          Practical perks: trees need no feature scaling, the \( B \) trees
+          are independent so training runs in parallel (<code>n_jobs=-1</code>),
+          and the defaults are good enough that a random forest is the classic
+          strong baseline for tabular data.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="limits" class="section has-note">
+        <h1>When It Breaks</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Averaging cannot remove bias</li>
+            <li>No extrapolation: predictions stay within the training targets</li>
+            <li>Many irrelevant features plus a small \( m \) hurt</li>
+            <li>You lose the single tree's readability</li>
+          </ul>
+        </aside>
+        <h2>It cannot extrapolate</h2>
+        <p class="lead">
+          Every prediction is an average of leaf values, and every leaf value
+          is an average of training targets. So a forest can never predict
+          outside the range of targets it was trained on. Beyond the data it
+          goes flat.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A simple rising trend, trained only on x between 0 and 6. Linear
+            regression continues the trend; the forest freezes at the edge of
+            the data (<span class="readout" id="extraAt9"></span> at x = 9).
+          </p>
+          <div id="extraPlot" style="min-height: 400px"></div>
+        </div>
+        <p class="lead">
+          This matters for anything that grows over time (prices, demand,
+          traffic): a forest trained on past values cannot predict a new
+          record high. Model the trend separately, or use a model that can
+          extrapolate.
+        </p>
+        <h2>Other weak spots</h2>
+        <ul class="lead">
+          <li>
+            <b>Bias stays.</b> Averaging only fights variance. If every tree
+            misses the same structure, for example a smooth additive effect that
+            trees approximate with staircases, so does the forest.
+          </li>
+          <li>
+            <b>Many noise features.</b> When only a few of many features matter
+            and \( m \) is small, most splits are offered only useless
+            features, as the Friedman experiment showed. Increase \( m \) or
+            remove noise features.
+          </li>
+          <li>
+            <b>Size and opacity.</b> Hundreds of deep trees take memory and
+            time to predict, and you lose the readable if-then rules of a single
+            tree.
+          </li>
+        </ul>
+        <p class="bridge">
+          A random forest reduces variance: it grows deep, low-bias trees
+          <b>independently</b> and averages them. <b>Boosting</b> does the
+          opposite: it grows small, high-bias trees <b>one after another</b>,
+          each fixing the mistakes of the ones before, so that the sum reduces
+          bias. Same building block, opposite strategy, and it is the next
+          page.
+        </p>
+        <p class="takeaway">
+          Bootstrap the rows, randomize the features, average the trees. The
+          bootstrap and averaging reduce variance, randomizing features lowers
+          the correlation floor ρσ², and the out-of-bag rows give a free
+          estimate of how well it all works.
+        </p>
+        <p class="refs">
+          <b>References:</b> Hastie, Tibshirani &amp; Friedman,
+          <i>The Elements of Statistical Learning</i> (2nd ed., freely available
+          from the authors); Breiman, "Bagging Predictors" (1996) and "Random
+          Forests" (2001); Efron, "Bootstrap Methods: Another Look at the
+          Jackknife" (1979); Geurts, Ernst &amp; Wehenkel, "Extremely Randomized
+          Trees" (2006); scikit-learn documentation, Ensembles.
+        </p>
+        <nav class="page-nav">
+          <a href="../decision-trees/decision-trees.html">← Decision Trees</a>
+          <span class="soon">Next: Boosting (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="rf-engine.js"></script>
+    <script src="rf.js"></script>
+  </body>
+</html>

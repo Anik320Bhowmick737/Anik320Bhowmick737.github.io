@@ -1,0 +1,8 @@
+# Reference books: copyrighted, never publish
+*.pdf
+
+# macOS clutter
+.DS_Store
+
+# local scratch file
+test-html.html

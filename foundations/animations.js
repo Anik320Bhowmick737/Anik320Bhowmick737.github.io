@@ -24,16 +24,43 @@ window.addEventListener("DOMContentLoaded", () => {
     "-=0.4",
   );
 
-  tl.to({}, { duration: 0.25 });
-
-  tl.to(".card", {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    stagger: 0.12,
-    duration: 0.8,
-    ease: "power3.out",
-  });
+  // -------------------------
+  // SCROLL REVEAL: headings and cards fade in as they enter the view,
+  // in reading order, once the hero animation has finished
+  // -------------------------
+  const items = Array.from(
+    document.querySelectorAll(".group-nav, .group-title, .group-desc, .subgroup, .card, .site-footer"),
+  );
+  let queue = [];
+  let scheduled = false;
+  function flush() {
+    scheduled = false;
+    const batch = queue.sort((a, b) => items.indexOf(a) - items.indexOf(b));
+    queue = [];
+    gsap.to(batch, {
+      opacity: 1,
+      y: 0,
+      scale: 1,
+      duration: 0.7,
+      stagger: 0.08,
+      ease: "power3.out",
+    });
+  }
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        io.unobserve(e.target);
+        queue.push(e.target);
+      });
+      if (queue.length && !scheduled) {
+        scheduled = true;
+        requestAnimationFrame(flush);
+      }
+    },
+    { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
+  );
+  tl.eventCallback("onComplete", () => items.forEach((el) => io.observe(el)));
 
   // -------------------------
   // MAGNETIC + GLOW EFFECT

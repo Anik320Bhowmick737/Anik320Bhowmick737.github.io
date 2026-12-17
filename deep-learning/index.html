@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deep Learning | AI Notes</title>
+    <meta name="description" content="Deep learning from first principles: backpropagation, optimizers, CNNs, RNNs, Transformers, generative models and large language models, with interactive visualizations." />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../foundations/style.css" />
+    <link rel="stylesheet" href="../css/theme.css" />
+    <script src="../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  </head>
+
+  <body>
+    <div class="hero">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a>
+        <span>›</span>
+        <span>Deep Learning</span>
+      </div>
+
+      <h1>Deep Learning, from one neuron to LLMs</h1>
+
+      <p>
+        Start from a single neuron (it is logistic regression) and build up to the transformers behind modern language models, one animated idea at a time.
+      </p>
+    </div>
+
+    <nav class="group-nav">
+      <a href="#nn-foundations">Foundations</a>
+      <a href="#training">Training</a>
+      <a href="#architectures">Architectures</a>
+      <a href="#representation">Representations</a>
+      <a href="#generative">Generative</a>
+      <a href="#llms">LLMs</a>
+    </nav>
+
+    <section class="group" id="nn-foundations">
+      <h2 class="group-title">Neural Network Foundations</h2>
+      <p class="group-desc">Everything a network does, built from one neuron, the chain rule and a good initialization.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>From Perceptron to MLP</h3>
+          <p>Stacking neurons, non-linearity &amp; universal approximation</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Activation Functions</h3>
+          <p>Sigmoid, tanh, ReLU, GELU &amp; why the choice matters</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Backpropagation</h3>
+          <p>Computational graphs, the chain rule &amp; autodiff, animated</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Losses &amp; Output Layers</h3>
+          <p>Cross-entropy, softmax &amp; matching the loss to the task</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Initialization</h3>
+          <p>Vanishing &amp; exploding gradients, Xavier &amp; He init</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="training">
+      <h2 class="group-title">Training &amp; Optimization</h2>
+      <p class="group-desc">How networks actually learn, and how to keep them learning well.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Optimizers</h3>
+          <p>SGD, momentum, Nesterov, RMSProp, Adam &amp; AdamW, racing on one landscape</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Learning-Rate Schedules</h3>
+          <p>Step, cosine, warmup &amp; why the schedule matters as much as the optimizer</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Normalization</h3>
+          <p>BatchNorm, LayerNorm &amp; what they do to the loss landscape</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Regularization</h3>
+          <p>Dropout, weight decay, early stopping &amp; augmentation</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="architectures">
+      <h2 class="group-title">Architectures</h2>
+      <p class="group-desc">The shapes that encode what we know about the data: images, sequences, graphs.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Convolutional Networks</h3>
+          <p>Convolution, pooling, receptive fields &amp; ResNets</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>RNNs, LSTMs &amp; GRUs</h3>
+          <p>Backprop through time &amp; how gates fix vanishing gradients</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Attention &amp; Transformers</h3>
+          <p>Self-attention, multi-head attention &amp; positional encodings</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Graph Neural Networks</h3>
+          <p>Message passing on graphs</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="representation">
+      <h2 class="group-title">Representation Learning</h2>
+      <p class="group-desc">Learning good features without labels.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Self-Supervised &amp; Contrastive Learning</h3>
+          <p>SimCLR, CLIP &amp; learning from the data itself</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="generative">
+      <h2 class="group-title">Generative Models</h2>
+      <p class="group-desc">Models that create: images, text and more.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Autoencoders &amp; VAEs</h3>
+          <p>Compression, latent spaces &amp; the ELBO</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>GANs</h3>
+          <p>A generator and a critic, trained against each other</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Diffusion Models</h3>
+          <p>Noise to image, one denoising step at a time</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="llms">
+      <h2 class="group-title">Large Language Models</h2>
+      <p class="group-desc">How modern language models are built, trained, aligned and served.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Tokenization &amp; Embeddings</h3>
+          <p>BPE, word vectors &amp; meaning as geometry</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>The GPT Architecture</h3>
+          <p>Next-token prediction with a decoder-only transformer</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Pretraining, Fine-Tuning &amp; RLHF</h3>
+          <p>From raw text to a helpful assistant: SFT, RLHF &amp; DPO</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Inference &amp; Sampling</h3>
+          <p>Temperature, top-p, beam search &amp; the KV cache</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>LoRA, PEFT &amp; RAG</h3>
+          <p>Adapting and grounding models cheaply</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Scaling Laws</h3>
+          <p>How loss falls with data, parameters &amp; compute</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+
+    <script src="../foundations/animations.js"></script>
+  </body>
+</html>

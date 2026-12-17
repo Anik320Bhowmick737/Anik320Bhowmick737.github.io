@@ -2,9 +2,16 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Foundations | AI Notes</title>
+    <meta name="description" content="Machine learning derived from first principles, grouped into supervised learning (linear models, trees and ensembles), unsupervised learning (clustering, dimensionality reduction, density estimation), Bayesian methods and math refreshers." />
 
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="../css/theme.css" />
+    <script src="../js/theme.js"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
   </head>
@@ -27,28 +34,248 @@
       </p>
     </div>
 
-    <!-- GRID -->
-    <div class="grid">
-      <a href="linear-algebra.html" class="card">
-        <h3>Linear Algebra</h3>
-        <p>Vectors, transformations, geometry behind ML</p>
-      </a>
+    <nav class="group-nav">
+      <a href="#supervised">Supervised</a>
+      <a href="#unsupervised">Unsupervised</a>
+      <a href="#timeseries">Time series</a>
+      <a href="#bayesian">Bayesian</a>
+      <a href="#math">Math refreshers</a>
+    </nav>
 
-      <a href="linear-regression/linear-regression.html" class="card">
-        <h3>Linear Regression</h3>
-        <p>Fitting lines, error minimization, intuition</p>
-      </a>
+    <section class="group" id="supervised">
+      <h2 class="group-title">Supervised Learning</h2>
+      <p class="group-desc">Learn a mapping from inputs to a known target: a number (regression) or a label (classification).</p>
+      <h3 class="subgroup">Linear models</h3>
+      <div class="grid">
+        <a href="linear-regression/linear-regression.html" class="card">
+          <h3>Linear Regression</h3>
+          <p>Projection, the hat matrix, likelihood, bias–variance &amp; regularization</p>
+        </a>
+        <a href="logistic-regression/logistic-regression.html" class="card">
+          <h3>Logistic Regression</h3>
+          <p>Log-odds, cross-entropy, decision boundaries &amp; IRLS</p>
+        </a>
+        <a href="svm/svm.html" class="card">
+          <h3>Support Vector Machines</h3>
+          <p>Margins, primal &amp; dual, KKT, kernels, SMO &amp; SVR</p>
+        </a>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Perceptron</h3>
+          <p>The first learning machine, its convergence proof &amp; the bridge to neural nets</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Generalized Linear Models</h3>
+          <p>Exponential family, link functions, Poisson &amp; one framework for all</p>
+        </div>
+      </div>
+      <h3 class="subgroup">Probabilistic (generative) classifiers</h3>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Discriminant Analysis</h3>
+          <p>LDA &amp; QDA via Bayes' rule, plus Fisher's projection</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Naive Bayes</h3>
+          <p>Conditional independence, smoothing &amp; why it works for text</p>
+        </div>
+      </div>
+      <h3 class="subgroup">Instance-based</h3>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>k-Nearest Neighbours</h3>
+          <p>Voting neighbours, choosing k &amp; the curse of dimensionality</p>
+        </div>
+      </div>
+      <h3 class="subgroup">Trees &amp; ensembles</h3>
+      <div class="grid">
+        <a href="decision-trees/decision-trees.html" class="card">
+          <h3>Decision Trees</h3>
+          <p>Greedy splits, impurity, ID3 vs C4.5 vs CART &amp; pruning</p>
+        </a>
+        <a href="random-forest/random-forest.html" class="card">
+          <h3>Random Forest</h3>
+          <p>Bootstrap, bagging, decorrelated trees, out-of-bag error &amp; importance</p>
+        </a>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Boosting</h3>
+          <p>Additive models, AdaBoost &amp; gradient boosting</p>
+        </div>
+      </div>
+    </section>
 
-      <a href="logistic-regression.html" class="card">
-        <h3>Logistic Regression</h3>
-        <p>Probabilities from linear models</p>
-      </a>
+    <section class="group" id="unsupervised">
+      <h2 class="group-title">Unsupervised Learning</h2>
+      <p class="group-desc">No target at all: find structure in the inputs themselves, such as groups or a simpler description.</p>
+      <h3 class="subgroup">Clustering</h3>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>K-Means</h3>
+          <p>Lloyd's algorithm, inertia &amp; choosing k</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Gaussian Mixtures &amp; EM</h3>
+          <p>Soft clustering, the EM algorithm &amp; K-means as a special case</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Hierarchical Clustering</h3>
+          <p>Linkage, dendrograms &amp; where to cut</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>DBSCAN</h3>
+          <p>Density, core points &amp; clusters of any shape</p>
+        </div>
+      </div>
+      <h3 class="subgroup">Dimensionality reduction</h3>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>PCA</h3>
+          <p>Variance, eigenvectors &amp; the SVD</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>t-SNE</h3>
+          <p>Neighbour probabilities &amp; the crowding problem</p>
+        </div>
+      </div>
+      <h3 class="subgroup">Density estimation</h3>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Kernel Density Estimation</h3>
+          <p>Bumps on every point, bandwidth &amp; anomaly detection</p>
+        </div>
+      </div>
+      <h3 class="subgroup">Other structure</h3>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Recommender Systems</h3>
+          <p>Collaborative filtering &amp; matrix factorization via the SVD</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Anomaly Detection</h3>
+          <p>Isolation forests, one-class SVM &amp; density-based outliers</p>
+        </div>
+      </div>
+    </section>
 
-      <a href="decision-tree.html" class="card">
-        <h3>Decision Trees</h3>
-        <p>Splitting logic and entropy intuition</p>
-      </a>
-    </div>
+    <section class="group" id="timeseries">
+      <h2 class="group-title">Time Series</h2>
+      <p class="group-desc">Data where order matters: today depends on yesterday. Model the dependence, then forecast.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Time Series Basics</h3>
+          <p>Stationarity, autocorrelation, trend &amp; seasonality</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>ARIMA &amp; Exponential Smoothing</h3>
+          <p>Classical forecasting models and how to choose between them</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Kalman Filter &amp; State-Space Models</h3>
+          <p>The Apollo-era estimator: tracking hidden states through noise</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="bayesian">
+      <h2 class="group-title">Bayesian &amp; Probabilistic Methods</h2>
+      <p class="group-desc">Instead of one best model, keep a whole distribution over models, so every prediction comes with its uncertainty.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Bayesian Linear Regression</h3>
+          <p>Posterior over weights, predictive error bars &amp; ridge as its MAP</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Gaussian Processes</h3>
+          <p>A prior over functions: kernels meet Bayes, and Bayesian optimization</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>MCMC</h3>
+          <p>Sampling posteriors with Metropolis–Hastings &amp; Gibbs</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Variational Inference</h3>
+          <p>Posteriors by optimization: the ELBO &amp; the road to VAEs</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Hidden Markov Models</h3>
+          <p>Hidden states, forward–backward, Viterbi &amp; EM for sequences</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" id="math">
+      <h2 class="group-title">Math Refreshers</h2>
+      <p class="group-desc">The tools the other pages lean on, when you want a quick refresher.</p>
+      <div class="grid">
+        <a href="linear-algebra/linear-algebra.html" class="card">
+          <h3>Linear Algebra</h3>
+          <p>Matrices as maps, projections &amp; least squares, eigenvalues, SVD, conditioning</p>
+        </a>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Matrix Calculus</h3>
+          <p>Gradients, Jacobians, Hessians, key identities &amp; the chain rule</p>
+        </div>
+        <a href="probability/probability.html" class="card">
+          <h3>Probability</h3>
+          <p>Axioms, Bayes' rule, random variables, expectation, covariance, LLN &amp; CLT</p>
+        </a>
+        <a href="distributions/distributions.html" class="card">
+          <h3>Distributions</h3>
+          <p>Bernoulli to multivariate Gaussian, Beta &amp; Gamma, and the exponential family</p>
+        </a>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Statistics &amp; Bayesian Inference</h3>
+          <p>Estimators, MLE vs MAP, priors &amp; posteriors, conjugacy, intervals, tests &amp; the bootstrap</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Information Theory</h3>
+          <p>Entropy, cross-entropy, KL divergence &amp; mutual information</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Optimization</h3>
+          <p>Convexity, gradient descent, Newton's method, Lagrange multipliers &amp; KKT</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <span class="badge">Coming soon</span>
+          <h3>Learning Theory</h3>
+          <p>Why models generalize: VC dimension, PAC bounds &amp; the bias–variance view</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
 
     <script src="animations.js"></script>
   </body>

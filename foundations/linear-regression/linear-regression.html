@@ -2,9 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Linear Regression | AI Notes</title>
+    <meta name="description" content="Linear regression is projection, not curve fitting. The math behind OLS, the hat matrix, the Gaussian likelihood view and ridge/lasso, with interactive visualizations." />
+    <meta property="og:title" content="Linear Regression = Projection | AI Beyond the Surface" />
+    <meta property="og:description" content="The math behind OLS, the hat matrix, maximum likelihood and ridge/lasso, with interactive visualizations." />
+    <meta property="og:type" content="article" />
 
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="linear-regression.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
@@ -34,13 +44,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
-    <script>
-      // Run your app AFTER page load (NOT inside MathJax)
-      window.addEventListener("load", () => {
-        initObservers();
-      });
-    </script>
-    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
   </head>
 
@@ -57,7 +60,9 @@
       <a href="#geometry" class="nav">Geometry</a>
       <a href="#hmatrix" class="nav">Hat Matrix Deep Dive</a>
       <a href="#probabilistic" class="nav">Probabilistic View</a>
+      <a href="#basis" class="nav">Basis Expansion &amp; Bias–Variance</a>
       <a href="#regularized" class="nav">Regularized Regression</a>
+      <a href="../index.html" class="nav back-link">← All Foundations</a>
     </aside>
 
     <!-- CONTENT -->
@@ -105,8 +110,16 @@
         </p>
       </section>
 
-      <section id="intuition" class="section">
+      <section id="intuition" class="section has-note">
         <h1>Intuition</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Prediction \( \hat{y} \) is a weighted sum of the inputs</li>
+            <li>Error \( e = y - \hat{y} \) is a signal, not a failure</li>
+            <li>Every line \( (m, c) \) is a point on a loss landscape: the best line is its lowest point</li>
+          </ul>
+        </aside>
 
         <p style="font-size: 1.15rem; line-height: 1.7">
           Linear regression tries to explain a relationship between inputs and
@@ -115,22 +128,111 @@
           the true output y.
         </p>
 
-        <p
-          style="
-            font-weight: bold;
-            text-align: center;
-            color: aquamarine;
-            margin-bottom: 40px;
-          "
-        >
+        <p class="takeaway goal">
           The goal is to make ŷ as close as possible to y for all data points
           !!!
         </p>
-        <div class="diagram-container">
-          <img
-            src="linear_regression_model_diagram.svg"
-            alt="Linear Model Diagram"
-          />
+        <div class="diagram-container anim-wrap">
+          <svg
+            class="lr-diagram"
+            id="lrAnim"
+            viewBox="0 0 720 300"
+            role="img"
+            aria-label="Animated linear model: inputs are multiplied by weights and summed into a prediction y-hat, compared with the true y to get an error, and the error flows back to update the weights."
+          >
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+                markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0,0 L10,5 L0,10 z" fill="#64748b" />
+              </marker>
+              <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="3" result="b" />
+                <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+            </defs>
+
+            <!-- weight edges (width follows |β|) -->
+            <g stroke="#a78bfa" opacity="0.8">
+              <line id="ed0" x1="112" y1="50" x2="296" y2="150" stroke-width="1.6" />
+              <line id="ed1" x1="112" y1="110" x2="295" y2="153" stroke-width="1.6" />
+              <line id="ed2" x1="112" y1="170" x2="295" y2="158" stroke-width="1.6" />
+              <line id="ed3" x1="112" y1="260" x2="297" y2="164" stroke-width="1.6" />
+            </g>
+            <g fill="#c4b5fd" font-size="13.5" stroke="#0f172a" stroke-width="5" stroke-linejoin="round" paint-order="stroke">
+              <text id="bt0" x="168" y="80">β₀</text>
+              <text id="bt1" x="168" y="114">β₁</text>
+              <text id="bt2" x="168" y="150">β₂</text>
+              <text id="bt3" x="168" y="230">βₚ</text>
+            </g>
+
+            <!-- inputs -->
+            <g font-size="17" text-anchor="middle" dominant-baseline="central">
+              <circle cx="90" cy="50" r="22" fill="rgba(148,163,184,0.12)" stroke="#64748b" stroke-width="1.5" />
+              <text x="90" y="50" fill="#cbd5e1">1</text>
+              <circle cx="90" cy="110" r="22" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.5" />
+              <text x="90" y="110" fill="#e2e8f0" font-style="italic">x₁</text>
+              <circle cx="90" cy="170" r="22" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.5" />
+              <text x="90" y="170" fill="#e2e8f0" font-style="italic">x₂</text>
+              <text x="90" y="215" fill="#64748b">⋮</text>
+              <circle cx="90" cy="260" r="22" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.5" />
+              <text x="90" y="260" fill="#e2e8f0" font-style="italic">xₚ</text>
+            </g>
+            <g font-size="12.5" fill="#7dd3fc" text-anchor="end" dominant-baseline="central">
+              <text x="62" y="110">2.0</text>
+              <text x="62" y="170">−1.0</text>
+              <text x="62" y="260">0.5</text>
+            </g>
+
+            <!-- sum node -->
+            <circle id="sumNode" cx="332" cy="156" r="36" fill="rgba(167,139,250,0.14)" stroke="#a78bfa" stroke-width="2" />
+            <text x="332" y="157" font-size="30" fill="#ede9fe" text-anchor="middle" dominant-baseline="central">Σ</text>
+
+            <!-- to prediction -->
+            <line x1="368" y1="156" x2="438" y2="156" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)" />
+            <circle id="yhatNode" cx="468" cy="156" r="27" fill="rgba(74,222,128,0.12)" stroke="#4ade80" stroke-width="2" />
+            <text x="468" y="157" font-size="20" fill="#dcfce7" font-style="italic" text-anchor="middle" dominant-baseline="central">ŷ</text>
+            <text id="yhatVal" x="468" y="228" font-size="13.5" fill="#86efac" text-anchor="middle">ŷ = —</text>
+
+            <!-- true y and error -->
+            <circle cx="630" cy="62" r="24" fill="rgba(148,163,184,0.12)" stroke="#cbd5e1" stroke-width="1.5" />
+            <text x="630" y="63" font-size="19" fill="#f8fafc" font-style="italic" text-anchor="middle" dominant-baseline="central">y</text>
+            <text x="662" y="63" font-size="12.5" fill="#cbd5e1" dominant-baseline="central">3.0</text>
+            <line x1="630" y1="86" x2="630" y2="128" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="495" y1="156" x2="574" y2="156" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)" />
+            <rect id="errBox" x="578" y="132" width="104" height="48" rx="10" fill="rgba(239,68,68,0.12)" stroke="#f87171" stroke-width="1.6" />
+            <text x="630" y="157" font-size="16" fill="#fecaca" text-anchor="middle" dominant-baseline="central"><tspan font-style="italic">e</tspan> = <tspan font-style="italic">y</tspan> − <tspan font-style="italic">ŷ</tspan></text>
+            <text id="errVal" x="630" y="228" font-size="13.5" fill="#fca5a5" text-anchor="middle">e = —</text>
+
+            <!-- error bar -->
+            <rect x="578" y="244" width="104" height="7" rx="3.5" fill="rgba(148,163,184,0.18)" />
+            <rect id="errBar" x="578" y="244" width="104" height="7" rx="3.5" fill="#f87171" />
+            <text id="stepVal" x="630" y="272" font-size="12" fill="#94a3b8" text-anchor="middle">step 0</text>
+
+            <!-- captions -->
+            <g font-size="12.5" fill="#94a3b8" text-anchor="middle" letter-spacing="0.04em">
+              <text x="90" y="296">INPUTS</text>
+              <text x="200" y="26">WEIGHTS</text>
+              <text x="332" y="214">LINEAR COMBINATION</text>
+              <text x="468" y="206">PREDICTION</text>
+              <text x="630" y="22">TRUE VALUE</text>
+              <text x="630" y="206">ERROR</text>
+            </g>
+            <text x="332" y="262" font-size="15" fill="#cbd5e1" text-anchor="middle" font-style="italic">ŷ = β₀ + β₁x₁ + ⋯ + βₚxₚ</text>
+
+            <!-- moving signals are drawn here -->
+            <g id="pulses" filter="url(#glow)"></g>
+          </svg>
+          <p class="viz-caption" id="animPhase">Press play to watch the model learn.</p>
+          <div class="ctrl-row anim-ctrls">
+            <button class="pill-btn" id="animPlay">▶ Play</button>
+            <button class="pill-btn" id="animStep">Step ›</button>
+            <button class="pill-btn" id="animReset">↺ Reset</button>
+          </div>
+          <p class="viz-caption below">
+            One training example, learned by gradient descent:
+            \( \beta_j \leftarrow \beta_j + \eta\, e\, x_j \). This is the iterative view; the
+            closed form we derive below jumps straight to the best weights.
+          </p>
         </div>
         <p style="font-size: 1.15rem; line-height: 1.7">
           So in short, the model tries to learn a function that best aligns
@@ -149,14 +251,7 @@
         </p>
         <!-- 2D SIM -->
         <div class="viz-box">
-          <p
-            style="
-              font-weight: bold;
-              text-align: center;
-              color: rgb(127, 255, 232);
-              margin-bottom: 10px;
-            "
-          >
+          <p class="viz-caption">
             Move the slider m and c to see how the line changes and how the
             error changes. Try to find the line that minimizes the error !!!
           </p>
@@ -193,15 +288,7 @@
             </div>
           </div>
         </div>
-        <p
-          style="
-            margin-top: 3vh;
-            font-weight: bold;
-            text-align: center;
-            color: rgb(153, 255, 127);
-            margin-bottom: 10px;
-          "
-        >
+        <p class="bridge">
           The next obvious question is: how do we find this best line
           mathematically and how we generalize this to higher dimensions? We
           will answer this question in the next sections, but the key intuition
@@ -209,8 +296,17 @@
           using calculus to minimize the total error.
         </p>
       </section>
-      <section id="formulation" class="section">
+      <section id="formulation" class="section has-note">
         <h1>Formulation</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( \mathbf{y} = \mathbf{X}\boldsymbol{\beta} + \boldsymbol{\varepsilon},\; \mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{X}] = 0 \)</li>
+            <li>Loss: \( \|\mathbf{y} - \mathbf{X}\boldsymbol{\beta}\|^2 \)</li>
+            <li>\( \hat{\boldsymbol{\beta}} = (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{y} \)</li>
+            <li>Needs linearly independent columns</li>
+          </ul>
+        </aside>
         <div class="viz-box important-box">
           <section class="notation">
             <h2>Notation</h2>
@@ -242,7 +338,7 @@
                 <b>Model function for a single sample:</b> \( f(\mathbf{x}) \)
               </li>
               <li>
-                <b>Model function for all samples:</b> \( \mathbf{f(X)} \)
+                <b>Model function for all samples:</b> \( f(\mathbf{X}) \)
               </li>
             </ul>
 
@@ -266,7 +362,7 @@
           that on average, the noise does not systematically bias our
           predictions in any direction:
         </p>
-        <div style="text-align: center">
+        <div class="math-center">
           $$ \mathbb{E}[\boldsymbol{\varepsilon} \mid \mathbf{X}] = 0 $$
         </div>
         <p style="font-size: 1.15rem; line-height: 1.7">
@@ -275,7 +371,7 @@
         </p>
         <div class="math-center">
           $$\mathbb{E}[\mathbf{y} \mid \mathbf{X}] = \mathbb{E}[(f\mathbf{(X)} +
-          \boldsymbol{\varepsilon}) \mid \mathbf{X}] \;\Rightarrow\;
+          \boldsymbol{\varepsilon}) \mid \mathbf{X}] \;=\;
           \mathbb{E}[f\mathbf{(X)} \mid \mathbf{X}] +
           \mathbb{E}[\boldsymbol{\varepsilon} \mid \mathbf{X}]$$
         </div>
@@ -309,10 +405,10 @@
         </div>
         <p style="font-size: 1.15rem; line-height: 1.7">
           Now because the model is linear we can approximate the
-          \(f\mathbf{(x)}\) for a sample as as:
+          \(f\mathbf{(x)}\) for a sample as:
         </p>
         <div class="math-center">
-          $$ f(\mathbf{x}) \approx x_{0} + \sum_{i=1}^{p} x_{i} \beta_{i} $$
+          $$ f(\mathbf{x}) \approx \beta_{0} + \sum_{i=1}^{p} x_{i} \beta_{i} $$
         </div>
         <p style="font-size: 1.15rem; line-height: 1.7">
           For all the n data points we can write the vector of predictions as:
@@ -476,22 +572,23 @@
         </div>
         <div class="viz-box important-box">
           <div id="residualPlot" style="height: 450px"></div>
-          <p
-            style="
-              margin-top: 3vh;
-              font-weight: bold;
-              text-align: center;
-              color: rgb(153, 255, 127);
-              margin-bottom: 10px;
-            "
-          >
+          <p class="viz-caption below">
             Residuals visualized in the 2D.
           </p>
         </div>
       </section>
 
-      <section id="geometry" class="section">
+      <section id="geometry" class="section has-note">
         <h1>Geometry</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( \hat{\mathbf{y}} \) must lie in the column space of \( \mathbf{X} \)</li>
+            <li>Residual is orthogonal to it: \( \mathbf{X}^T(\mathbf{y} - \hat{\mathbf{y}}) = 0 \)</li>
+            <li>So \( \hat{\mathbf{y}} \) is the closest reachable point to \( \mathbf{y} \)</li>
+            <li>\( \hat{\mathbf{y}} = \mathbf{H}\mathbf{y} \)</li>
+          </ul>
+        </aside>
         <p style="font-size: 1.15rem; line-height: 1.7">
           Now the time has come to understand why Linear Regression is actually
           a projection. Recall the model prediction is given by \(
@@ -540,15 +637,7 @@
         </p>
         <div class="viz-box important-box">
           <div id="projection3D" style="width: 100%; height: 600px"></div>
-          <p
-            style="
-              margin-top: 3vh;
-              font-weight: bold;
-              text-align: center;
-              color: rgb(153, 255, 127);
-              margin-bottom: 10px;
-            "
-          >
+          <p class="viz-caption below">
             Visualization of the projection in 3D. The plane represents the
             column space of X.
           </p>
@@ -576,8 +665,17 @@
         </p>
       </section>
 
-      <section id="hmatrix" class="section">
+      <section id="hmatrix" class="section has-note">
         <h1>Hat Matrix Deep Dive</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( \mathbf{H} = \mathbf{X}(\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T \)</li>
+            <li>Symmetric and idempotent: \( \mathbf{H}^2 = \mathbf{H} \)</li>
+            <li>\( \mathbf{H}\mathbf{X} = \mathbf{X} \); \( h_{ii} \) is the leverage</li>
+            <li>\( \mathrm{trace}(\mathbf{H}) = p+1 \), eigenvalues are 0 or 1</li>
+          </ul>
+        </aside>
         <p style="font-size: 1.15rem; line-height: 1.7">
           As we have introduced in the previous section, the Hat Matrix \(
           \mathbf{H} \) is a fundamental concept in linear regression that
@@ -609,11 +707,11 @@
           </li>
         </ul>
         <div class="math">
-          $$ \text{Let's left/ right muliply}\;\ \mathbf{H}\;\ \text{with}\;\
-          \mathbf{H}:\;\ \mathbf{H}\times \mathbf{H} =
-          \left(\mathbf{X}(\mathbf{X}^T \mathbf{X})^{-1}\mathbf{X}^T\right)
-          \times \left(\mathbf{X}(\mathbf{X}^T
-          \mathbf{X})^{-1}\mathbf{X}^T\right) = \mathbf{H} $$
+          $$ \begin{aligned} \mathbf{H}^2 = \mathbf{H}\,\mathbf{H} &=
+          \mathbf{X}(\mathbf{X}^T\mathbf{X})^{-1}\,\underbrace{\mathbf{X}^T
+          \mathbf{X}\,(\mathbf{X}^T\mathbf{X})^{-1}}_{=\;\mathbf{I}}\,
+          \mathbf{X}^T \\ &= \mathbf{X}(\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T
+          \;=\; \mathbf{H} \end{aligned} $$
         </div>
         <div class="math">
           $$ \text{So long story short its an idempotent matrix}\;\:
@@ -758,31 +856,758 @@
         </ul>
       </section>
 
-      <section id="probabilistic" class="section">
+      <section id="probabilistic" class="section has-note">
         <h1>Probabilistic View</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Gaussian noise ⇒ MLE = least squares</li>
+            <li>Unbiased noise estimate: \( \hat{\sigma}^2 = \text{RSS}/(n-p-1) \)</li>
+            <li>\( \hat{\boldsymbol{\beta}} \sim \mathcal{N}(\boldsymbol{\beta}, \sigma^2(\mathbf{X}^T\mathbf{X})^{-1}) \)</li>
+            <li>Collinearity ⇒ exploding variance</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          So far, squared error was a <i>choice</i>: we picked it because it
+          punishes big mistakes and gives a smooth, convex loss. But why
+          squares and not absolute values or fourth powers? The probabilistic
+          view gives a deeper answer: least squares is exactly what you get
+          once you assume the noise is Gaussian.
+        </p>
 
-        <div class="math">
-          $$ \varepsilon \sim \mathcal{N}(0, \sigma^2 I) $$
+        <h2>Step 1: Put a distribution on the noise</h2>
+        <p class="lead">
+          Assume the errors are independent and identically distributed
+          Gaussian noise with zero mean and constant variance:
+        </p>
+        <div class="math-center">
+          $$ \boldsymbol{\varepsilon} \sim \mathcal{N}(\mathbf{0}, \sigma^2
+          \mathbf{I}) \;\;\Rightarrow\;\; \mathbf{y} \mid \mathbf{X} \sim
+          \mathcal{N}(\mathbf{X}\boldsymbol{\beta}, \sigma^2 \mathbf{I}) $$
+        </div>
+        <p class="lead">
+          This is our earlier idea of an imprecise machine, made precise. For
+          every input \( \mathbf{x}_i \), the machine outputs \(
+          \mathbf{x}_i^T\boldsymbol{\beta} \) and then adds a random wobble
+          drawn from a bell curve. So each observation has the density:
+        </p>
+        <div class="math-center">
+          $$ p(y_i \mid \mathbf{x}_i;\, \boldsymbol{\beta}, \sigma^2) =
+          \frac{1}{\sqrt{2\pi\sigma^2}} \exp\!\left( -\frac{(y_i -
+          \mathbf{x}_i^T\boldsymbol{\beta})^2}{2\sigma^2} \right) $$
         </div>
 
-        <p>OLS becomes Maximum Likelihood Estimation under this assumption.</p>
+        <h2>Step 2: Write the likelihood</h2>
+        <p class="lead">
+          The likelihood asks: <i>if the parameters were
+          \( \boldsymbol{\beta}, \sigma^2 \), how probable is the data we
+          actually observed?</i> Because the observations are independent, we
+          multiply the densities. Products are awkward to optimize, so we
+          take logs:
+        </p>
+        <div class="math-center">
+          $$ \ell(\boldsymbol{\beta}, \sigma^2) = \sum_{i=1}^{n} \log p(y_i
+          \mid \mathbf{x}_i) = -\frac{n}{2}\log(2\pi\sigma^2) \;-\;
+          \frac{1}{2\sigma^2}\,\underbrace{\|\mathbf{y} -
+          \mathbf{X}\boldsymbol{\beta}\|^2}_{\text{RSS}(\boldsymbol{\beta})}
+          $$
+        </div>
+
+        <div class="viz-box important-box">
+          <p class="lead">
+            Look at the right-hand side. The first term does not depend on \(
+            \boldsymbol{\beta} \) at all. The second term is the residual sum
+            of squares with a minus sign in front. So
+            <b>maximizing the likelihood over \( \boldsymbol{\beta} \) is
+            exactly the same as minimizing the squared error</b>:
+          </p>
+          <div class="math-center">
+            $$ \hat{\boldsymbol{\beta}}_{\text{MLE}} =
+            \arg\max_{\boldsymbol{\beta}}\, \ell(\boldsymbol{\beta}, \sigma^2)
+            = \arg\min_{\boldsymbol{\beta}}\, \|\mathbf{y} -
+            \mathbf{X}\boldsymbol{\beta}\|^2 = (\mathbf{X}^T\mathbf{X})^{-1}
+            \mathbf{X}^T\mathbf{y} $$
+          </div>
+          <p class="lead">
+            Squared error was never arbitrary: it is the loss that Gaussian
+            noise implies. (Laplace-distributed noise would give you absolute
+            error instead, which is the idea behind robust regression.)
+          </p>
+        </div>
+
+        <div class="viz-box">
+          <p class="viz-caption">
+            Each data point sits inside its own bell curve, centred on the
+            line. The likelihood is the product of the heights where the
+            points land. Move the line or change σ and watch the
+            log-likelihood. It peaks at the least-squares line.
+          </p>
+          <div id="likelihoodPlot" style="min-height: 440px"></div>
+          <div class="ctrl-row">
+            <label
+              >slope m: <span class="readout" id="lkMVal"></span>
+              <input type="range" id="lkM" min="0" max="2" step="0.01" value="0.4"
+            /></label>
+            <label
+              >intercept c: <span class="readout" id="lkCVal"></span>
+              <input type="range" id="lkC" min="-2" max="4" step="0.01" value="2.5"
+            /></label>
+            <label
+              >noise σ: <span class="readout" id="lkSVal"></span>
+              <input type="range" id="lkS" min="0.2" max="2.5" step="0.01" value="1.2"
+            /></label>
+            <button class="pill-btn" id="lkMle">Jump to the MLE</button>
+          </div>
+          <div class="ctrl-row">
+            <span>log-likelihood ℓ = <span class="readout" id="lkLL"></span></span>
+            <span>RSS = <span class="readout" id="lkRSS"></span></span>
+          </div>
+        </div>
+
+        <h2>Step 3: The noise variance and a callback to the hat matrix</h2>
+        <p class="lead">
+          Setting \( \partial \ell / \partial \sigma^2 = 0 \) gives the maximum
+          likelihood estimate of the noise variance:
+        </p>
+        <div class="math-center">
+          $$ -\frac{n}{2\sigma^2} + \frac{\text{RSS}}{2\sigma^4} = 0
+          \;\;\Rightarrow\;\; \hat{\sigma}^2_{\text{MLE}} =
+          \frac{\text{RSS}}{n} = \frac{1}{n}\|\mathbf{y} -
+          \hat{\mathbf{y}}\|^2 $$
+        </div>
+        <p class="lead">
+          This estimate is biased: on average it is too small. The hat matrix
+          tells us exactly by how much. The residual vector is \( \mathbf{e} =
+          (\mathbf{I} - \mathbf{H})\mathbf{y} \), and since \(
+          \mathbf{H}\mathbf{X} = \mathbf{X} \), the signal part cancels:
+        </p>
+        <div class="math-center">
+          $$ \mathbf{e} = (\mathbf{I} - \mathbf{H})(\mathbf{X}\boldsymbol{\beta}
+          + \boldsymbol{\varepsilon}) = (\mathbf{I} -
+          \mathbf{H})\boldsymbol{\varepsilon} $$
+        </div>
+        <p class="lead">
+          \( \mathbf{I} - \mathbf{H} \) is also symmetric and idempotent (it
+          projects onto the space orthogonal to the column space), so:
+        </p>
+        <div class="math-center">
+          $$ \mathbb{E}[\text{RSS}] =
+          \mathbb{E}\!\left[\boldsymbol{\varepsilon}^T(\mathbf{I} -
+          \mathbf{H})\boldsymbol{\varepsilon}\right] = \sigma^2\,
+          \mathrm{trace}(\mathbf{I} - \mathbf{H}) = \sigma^2\,(n - p - 1) $$
+        </div>
+        <div class="math-center">
+          $$ \Rightarrow\;\; \hat{\sigma}^2 = \frac{\text{RSS}}{n - p - 1}
+          \;\;\text{is unbiased.} $$
+        </div>
+        <p class="takeaway">
+          We "lose" p + 1 degrees of freedom, exactly trace(H). The residual
+          can only live in the (n − p − 1)-dimensional space that is
+          orthogonal to the column space.
+        </p>
+
+        <h2>Step 4: How uncertain is \( \hat{\boldsymbol{\beta}} \)?</h2>
+        <p class="lead">
+          Substitute \( \mathbf{y} = \mathbf{X}\boldsymbol{\beta} +
+          \boldsymbol{\varepsilon} \) into the closed-form solution:
+        </p>
+        <div class="math-center">
+          $$ \hat{\boldsymbol{\beta}} =
+          (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T(\mathbf{X}\boldsymbol{\beta}
+          + \boldsymbol{\varepsilon}) = \boldsymbol{\beta} +
+          (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\boldsymbol{\varepsilon} $$
+        </div>
+        <p class="lead">
+          \( \hat{\boldsymbol{\beta}} \) is the true \( \boldsymbol{\beta} \)
+          plus a linear transformation of Gaussian noise, so it is Gaussian
+          too:
+        </p>
+        <div class="math-center">
+          $$ \hat{\boldsymbol{\beta}} \sim \mathcal{N}\!\left(\boldsymbol{\beta},\;
+          \sigma^2(\mathbf{X}^T\mathbf{X})^{-1}\right) $$
+        </div>
+        <ul class="lead">
+          <li>
+            <b>Unbiased:</b> on average, OLS recovers the true coefficients.
+          </li>
+          <li>
+            <b>Confidence intervals and t-tests</b> for each \( \beta_j \)
+            come straight from this distribution. This is the
+            <code>statsmodels</code> regression summary table.
+          </li>
+          <li>
+            <b>Gauss–Markov:</b> even without normality (just zero-mean,
+            uncorrelated, equal-variance noise), OLS has the smallest variance
+            among all linear unbiased estimators. That makes it the BLUE.
+          </li>
+        </ul>
+        <div class="warning-box">
+          Look at the variance term \( \sigma^2(\mathbf{X}^T\mathbf{X})^{-1}
+          \). If features are nearly collinear, \( \mathbf{X}^T\mathbf{X} \)
+          is nearly singular, its inverse blows up, and the coefficients
+          swing wildly from one sample to the next. Unbiased, but useless.
+          This is the multicollinearity problem from earlier, now with a
+          formula, and it is exactly what regularization fixes.
+        </div>
       </section>
-      <section id="regularized" class="section">
+      <section id="basis" class="section has-note">
+        <h1>Basis Expansion &amp; the Bias–Variance Tradeoff</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>"Linear" means linear in \( \boldsymbol{\beta} \), not in \( x \)</li>
+            <li>New features \( h_m(x) \) mean a new column space; all the projection maths still holds</li>
+            <li>Error = noise + bias² + variance</li>
+            <li>Each extra feature adds \( \sigma^2/N \) of average variance, because \( \mathrm{trace}(\mathbf{H}) \) grows</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In the introduction we claimed that many non-linear methods are
+          built by transforming the inputs and then applying exactly the same
+          linear machinery. Here is that idea in action. The key observation
+          is that "linear regression" means linear in the
+          <b>parameters</b> \( \boldsymbol{\beta} \), not in the input \( x
+          \).
+        </p>
+
+        <h2>Linear in β, not in x</h2>
+        <p class="lead">
+          Replace the raw inputs by a set of transformations \( h_m(x) \),
+          called <b>basis functions</b>, and model:
+        </p>
+        <div class="math-center">
+          $$ f(x) = \sum_{m=1}^{M} \beta_m\, h_m(x) $$
+        </div>
+        <p class="lead">
+          The simplest choice is a polynomial, \( h(x) = (1, x, x^2, \dots, x^d)
+          \). The model \( \beta_0 + \beta_1 x + \dots + \beta_d x^d \) is a
+          curve in \( x \), but it is still a weighted sum of columns, so the
+          design matrix simply gets new columns:
+        </p>
+        <div class="math-center">
+          $$ \mathbf{X} = \begin{bmatrix} 1 & x_1 & x_1^2 & \cdots & x_1^d \\ 1
+          & x_2 & x_2^2 & \cdots & x_2^d \\ \vdots & \vdots & \vdots & \ddots &
+          \vdots \\ 1 & x_n & x_n^2 & \cdots & x_n^d \end{bmatrix}
+          \;\;\Rightarrow\;\; \hat{\boldsymbol{\beta}} =
+          (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{y},\quad
+          \hat{\mathbf{y}} = \mathbf{H}\mathbf{y} $$
+        </div>
+        <div class="viz-box important-box">
+          <p class="lead">
+            Nothing in the derivation changes. The fit is still the
+            orthogonal projection of \( \mathbf{y} \) onto the column space of
+            \( \mathbf{X} \); we have only chosen a <b>bigger, curvier column
+            space</b>. The same trick gives interactions (\( x_j x_k \)), logs,
+            splines and, taken to the extreme, kernel methods.
+          </p>
+        </div>
+        <div class="warning-box">
+          Two practical cautions. Polynomial terms multiply quickly in many
+          dimensions (all degree-2 terms of \( p \) features alone gives about
+          \( p^2/2 \) columns). High powers such as \( x^9 \) and \( x^{10} \)
+          are also nearly collinear, so rescale \( x \) to \( [-1, 1] \) or use
+          orthogonal polynomials.
+        </div>
+
+        <h2>So should we just use a very high degree?</h2>
+        <p class="lead">
+          More columns means a bigger column space, which means a smaller
+          training error, always. But the goal is to predict <i>new</i> data.
+          Try it below: the data come from a smooth curve plus noise. Raise the
+          degree and watch training error keep falling while test error turns
+          back up. Switch on "20 training sets" to see <i>why</i>.
+        </p>
+
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: one training set (dots), the true function (dashed) and the
+            polynomial fit. Right: errors averaged over 60 training sets, split
+            into bias² and variance. Then add a little ridge penalty λ.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >degree d: <span class="readout" id="bvDegVal"></span>
+              <input type="range" id="bvDeg" min="0" max="12" step="1" value="3"
+            /></label>
+            <label
+              >ridge log₁₀ λ: <span class="readout" id="bvLamVal"></span>
+              <input type="range" id="bvLam" min="-7" max="1" step="0.1" value="-7"
+            /></label>
+            <button class="pill-btn" id="bvGhost">Show 20 training sets</button>
+            <button class="pill-btn" id="bvNew">New sample</button>
+          </div>
+          <div class="viz-row">
+            <div id="bvFit"></div>
+            <div id="bvCurve"></div>
+          </div>
+          <div class="ctrl-row">
+            <span>train MSE = <span class="readout" id="bvTrain"></span></span>
+            <span>test MSE = <span class="readout" id="bvTest"></span></span>
+            <span>bias² = <span class="readout" id="bvBias"></span></span>
+            <span>variance = <span class="readout" id="bvVar"></span></span>
+          </div>
+        </div>
+
+        <h2>The bias–variance decomposition</h2>
+        <p class="lead">
+          Fix a new input \( x_0 \). Its output is \( Y = f(x_0) + \varepsilon \)
+          with \( \mathbb{E}[\varepsilon] = 0 \) and \( \mathrm{Var}(\varepsilon) =
+          \sigma^2 \). Our prediction \( \hat{f}(x_0) \) depends on the random
+          training set, so it is a random variable too. Expectations below are
+          over both the training set and the new noise, and the new noise \(
+          \varepsilon \) is <b>independent</b> of the training set. To keep the
+          notation light, write
+        </p>
+        <div class="math-center">
+          $$ f = f(x_0), \qquad \hat{f} = \hat{f}(x_0), \qquad \bar{f} =
+          \mathbb{E}[\hat{f}] \;\;(\text{the average fit over training sets}) $$
+        </div>
+
+        <p class="lead">
+          <b>Step 1: separate the noise.</b> Substitute \( Y = f + \varepsilon \)
+          and expand the square:
+        </p>
+        <div class="math-center">
+          $$ \mathbb{E}\big[(Y - \hat{f})^2\big] = \mathbb{E}\big[(\varepsilon + f
+          - \hat{f})^2\big] = \underbrace{\mathbb{E}[\varepsilon^2]}_{\sigma^2} +
+          2\,\underbrace{\mathbb{E}\big[\varepsilon\,(f - \hat{f})\big]}_{=\,
+          \mathbb{E}[\varepsilon]\,\mathbb{E}[f - \hat{f}]\, =\, 0} +
+          \mathbb{E}\big[(f - \hat{f})^2\big] $$
+        </div>
+        <p class="lead">
+          The cross term vanishes because \( \varepsilon \) is independent of \(
+          \hat{f} \) (so the expectation factorises) and has mean zero.
+        </p>
+
+        <p class="lead">
+          <b>Step 2: split what is left around the average fit.</b> Add and
+          subtract \( \bar{f} \):
+        </p>
+        <div class="math-center">
+          $$ \mathbb{E}\big[(f - \hat{f})^2\big] = \mathbb{E}\big[(f - \bar{f} +
+          \bar{f} - \hat{f})^2\big] = (f - \bar{f})^2 + 2\,(f -
+          \bar{f})\,\underbrace{\mathbb{E}\big[\bar{f} - \hat{f}\big]}_{=\,\bar{f}
+          - \bar{f}\, =\, 0} + \mathbb{E}\big[(\hat{f} - \bar{f})^2\big] $$
+        </div>
+        <p class="lead">
+          Here \( f - \bar{f} \) is a constant (not random), so it comes out of
+          the expectation, and what remains has mean zero by the definition of
+          \( \bar{f} \).
+        </p>
+
+        <p class="lead"><b>Putting both steps together:</b></p>
+        <div class="math-center">
+          $$ \mathbb{E}\big[(Y - \hat{f}(x_0))^2\big] =
+          \underbrace{\sigma^2}_{\text{irreducible}} +
+          \underbrace{\big(\mathbb{E}\hat{f}(x_0) -
+          f(x_0)\big)^2}_{\text{bias}^2} + \underbrace{\mathbb{E}\big[(\hat{f}(x_0)
+          - \mathbb{E}\hat{f}(x_0))^2\big]}_{\text{variance}} $$
+        </div>
+        <p class="takeaway">
+          The same trick works twice: add and subtract a mean, then the cross
+          term dies because something has zero mean. It is the same move as
+          the orthogonality in least squares, where the residual has no
+          component along the fit.
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Bias</b>: how far the <i>average</i> fit is from the truth. A
+            straight line cannot bend to follow a sine wave, however much data
+            you give it.
+          </li>
+          <li>
+            <b>Variance</b>: how much the fit jumps around from one training
+            set to another. A degree-12 polynomial chases the noise, so every
+            training set gives a very different curve (switch on the 20
+            training sets above).
+          </li>
+          <li>
+            <b>Noise</b> \( \sigma^2 \) is the floor that no model can beat.
+          </li>
+        </ul>
+
+        <h2>The hat matrix tells us the price of each feature</h2>
+        <p class="lead">
+          For least squares we can compute the variance term exactly. Since \(
+          \hat{\mathbf{y}} = \mathbf{H}\mathbf{y} \) and \(
+          \mathrm{Cov}(\mathbf{y}) = \sigma^2\mathbf{I} \), using the symmetry
+          and idempotence of \( \mathbf{H} \):
+        </p>
+        <div class="math-center">
+          $$ \mathrm{Cov}(\hat{\mathbf{y}}) = \mathbf{H}\,(\sigma^2
+          \mathbf{I})\,\mathbf{H}^T = \sigma^2 \mathbf{H} \;\;\Rightarrow\;\;
+          \frac{1}{N}\sum_{i=1}^{N} \mathrm{Var}(\hat{y}_i) =
+          \frac{\sigma^2}{N}\,\mathrm{trace}(\mathbf{H}) = \frac{\sigma^2\,
+          (d+1)}{N} $$
+        </div>
+        <p class="takeaway">
+          Every basis function you add raises the average variance of the fit
+          by exactly σ²/N, whether or not it helps. That is trace(H) = number
+          of parameters, from the hat matrix section, doing real work.
+        </p>
+        <p class="bridge">
+          So we face a dilemma: a rich basis is needed for low bias, but every
+          extra column costs variance. Dropping columns one by one is crude.
+          The next section keeps the rich basis and instead <b>shrinks</b> the
+          coefficients, turning that integer "number of parameters" into a
+          smooth dial. Try a small ridge λ on the degree-12 fit above to see it
+          tame the wiggles.
+        </p>
+      </section>
+
+      <section id="regularized" class="section has-note">
         <h1>Regularized Regression</h1>
-
-        <p>
-          To prevent overfitting, we can add a penalty term to the loss function
-          that discourages large coefficients.
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Ridge: \( (\mathbf{X}^T\mathbf{X} + \lambda\mathbf{I})^{-1}\mathbf{X}^T\mathbf{y} \), shrinks but never zeroes</li>
+            <li>Lasso: soft-thresholds, so exact zeros mean feature selection</li>
+            <li>Elastic net = ridge + lasso: sparse, and keeps correlated features together</li>
+            <li>Penalty = prior: Gaussian ↔ ridge, Laplace ↔ lasso</li>
+            <li>Standardize features; pick λ by cross-validation</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          OLS is unbiased, but we have now seen its weak spot twice: when
+          features are correlated, or when there are more features than
+          samples (\( p > n \)), \( \mathbf{X}^T\mathbf{X} \) is singular or
+          close to it and the variance explodes; and a rich basis buys low
+          bias only by paying \( \sigma^2/N \) of variance per feature. Regularization makes a
+          deliberate trade: <b>accept a little bias to buy a large drop in
+          variance</b>. We do this by penalizing large coefficients.
         </p>
-
-        <div class="math">
-          $$ \hat{\beta} = \arg\min_\beta ||y - X\beta||^2 + \lambda R(\beta) $$
+        <div class="math-center">
+          $$ \hat{\boldsymbol{\beta}} = \arg\min_{\boldsymbol{\beta}}\;
+          \|\mathbf{y} - \mathbf{X}\boldsymbol{\beta}\|^2 + \lambda\,
+          R(\boldsymbol{\beta}), \qquad \lambda \ge 0 $$
+        </div>
+        <div class="viz-box important-box">
+          <p class="lead">
+            <b>Two practical rules before we start.</b> (1) The intercept \(
+            \beta_0 \) is <i>not</i> penalized, because we shrink the slopes
+            and not the overall level of \( y \). Centering \( \mathbf{X} \)
+            and \( \mathbf{y} \) removes the intercept from the problem, and
+            we assume that below. (2) <b>Standardize the features.</b> The
+            penalty treats all coefficients equally, so a feature measured in
+            rupees and one measured in lakhs would otherwise be penalized very
+            differently.
+          </p>
         </div>
 
-        <p>
-          Common choices for R(β) include L2 norm (Ridge) and L1 norm (Lasso).
+        <h2>Ridge regression (L2 penalty)</h2>
+        <div class="math-center">
+          $$ \hat{\boldsymbol{\beta}}_{\text{ridge}} =
+          \arg\min_{\boldsymbol{\beta}}\; \|\mathbf{y} -
+          \mathbf{X}\boldsymbol{\beta}\|^2 + \lambda\|\boldsymbol{\beta}\|_2^2
+          $$
+        </div>
+        <p class="lead">
+          Same recipe as before: differentiate and set to zero.
         </p>
+        <div class="math-center">
+          $$ -2\mathbf{X}^T(\mathbf{y} - \mathbf{X}\boldsymbol{\beta}) +
+          2\lambda\boldsymbol{\beta} = 0 \;\;\Rightarrow\;\;
+          \hat{\boldsymbol{\beta}}_{\text{ridge}} = (\mathbf{X}^T\mathbf{X} +
+          \lambda\mathbf{I})^{-1}\mathbf{X}^T\mathbf{y} $$
+        </div>
+        <p class="lead">
+          The only change from OLS is the \( +\lambda\mathbf{I} \), and it
+          fixes the invertibility problem completely. For any nonzero \(
+          \mathbf{v} \):
+        </p>
+        <div class="math-center">
+          $$ \mathbf{v}^T(\mathbf{X}^T\mathbf{X} + \lambda\mathbf{I})\mathbf{v}
+          = \|\mathbf{X}\mathbf{v}\|^2 + \lambda\|\mathbf{v}\|^2 > 0 $$
+        </div>
+        <p class="lead">
+          So the matrix is positive definite, and therefore invertible, for
+          every \( \lambda > 0 \), even when \( p > n \).
+        </p>
+
+        <h2>What ridge really does: the SVD view</h2>
+        <p class="lead">
+          Write the (centered) design matrix with its singular value
+          decomposition \( \mathbf{X} = \mathbf{U}\mathbf{D}\mathbf{V}^T \),
+          where the columns \( \mathbf{u}_j \) of \( \mathbf{U} \) are
+          orthonormal and \( d_1 \ge d_2 \ge \dots \ge d_p \ge 0 \). Then the
+          fitted values of OLS and ridge are:
+        </p>
+        <div class="math-center">
+          $$ \mathbf{X}\hat{\boldsymbol{\beta}}_{\text{OLS}} = \sum_{j=1}^{p}
+          \mathbf{u}_j\,(\mathbf{u}_j^T\mathbf{y}) \qquad\qquad
+          \mathbf{X}\hat{\boldsymbol{\beta}}_{\text{ridge}} = \sum_{j=1}^{p}
+          \mathbf{u}_j\, \frac{d_j^2}{d_j^2 + \lambda}\,
+          (\mathbf{u}_j^T\mathbf{y}) $$
+        </div>
+        <ul class="lead">
+          <li>
+            OLS projects \( \mathbf{y} \) onto each direction \( \mathbf{u}_j
+            \) and keeps the full component. This is our hat matrix again.
+          </li>
+          <li>
+            Ridge keeps only a fraction \( d_j^2/(d_j^2+\lambda) \) of each
+            component. Directions with <b>small singular values</b> (the
+            directions where the data barely varies, which is exactly what
+            collinearity creates) get shrunk the most.
+          </li>
+          <li>
+            The ridge "hat matrix" \( \mathbf{H}_\lambda =
+            \mathbf{X}(\mathbf{X}^T\mathbf{X}+\lambda\mathbf{I})^{-1}\mathbf{X}^T
+            \) is no longer idempotent. Ridge is a <b>shrinkage</b>, not a
+            projection.
+          </li>
+        </ul>
+        <p class="lead">
+          Remember that \( \mathrm{trace}(\mathbf{H}) \) counted the number of
+          parameters. Its trace now gives the <b>effective degrees of
+          freedom</b>:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{df}(\lambda) = \mathrm{trace}(\mathbf{H}_\lambda) =
+          \sum_{j=1}^{p} \frac{d_j^2}{d_j^2 + \lambda} \qquad
+          \left(\lambda = 0 \Rightarrow p,\;\; \lambda \to \infty \Rightarrow
+          0\right) $$
+        </div>
+        <p class="takeaway">
+          Ridge turns "number of parameters" from an integer into a smooth
+          dial for model complexity.
+        </p>
+
+        <h2>Lasso (L1 penalty)</h2>
+        <div class="math-center">
+          $$ \hat{\boldsymbol{\beta}}_{\text{lasso}} =
+          \arg\min_{\boldsymbol{\beta}}\; \|\mathbf{y} -
+          \mathbf{X}\boldsymbol{\beta}\|^2 + \lambda\|\boldsymbol{\beta}\|_1,
+          \qquad \|\boldsymbol{\beta}\|_1 = \sum_j |\beta_j| $$
+        </div>
+        <p class="lead">
+          The absolute value has a kink at zero, so there is no closed form.
+          In practice the lasso is solved by coordinate descent (what
+          scikit-learn uses) or by LARS. The cleanest way to see the
+          difference from ridge is the special case of orthonormal features,
+          \( \mathbf{X}^T\mathbf{X} = \mathbf{I} \). There both problems
+          separate coordinate by coordinate, with \( \hat{\beta}_j \) the OLS
+          estimate:
+        </p>
+        <div class="math-center">
+          $$ \hat{\beta}_j^{\text{ridge}} = \frac{\hat{\beta}_j}{1 + \lambda}
+          \qquad\qquad \hat{\beta}_j^{\text{lasso}} =
+          \mathrm{sign}(\hat{\beta}_j)\left(|\hat{\beta}_j| -
+          \tfrac{\lambda}{2}\right)_{+} $$
+        </div>
+        <ul class="lead">
+          <li>
+            <b>Ridge scales</b> every coefficient down by the same factor.
+            Nothing ever becomes exactly zero.
+          </li>
+          <li>
+            <b>Lasso shifts</b> every coefficient toward zero by \( \lambda/2
+            \) and clips it at zero ("soft thresholding"). Small coefficients
+            become <b>exactly 0</b>, so the lasso does feature selection for
+            free.
+          </li>
+        </ul>
+        <p class="refs">
+          Note: many textbooks put a \( \tfrac{1}{2} \) in front of the RSS,
+          so their lasso threshold is \( \lambda \) instead of \( \lambda/2
+          \). Same estimator, different scaling of \( \lambda \).
+        </p>
+
+        <h2>The geometry: why the L1 diamond creates zeros</h2>
+        <p class="lead">
+          Each penalized problem is equivalent to a constrained one: minimize
+          RSS subject to \( \|\boldsymbol{\beta}\|_2^2 \le t \) (ridge) or \(
+          \|\boldsymbol{\beta}\|_1 \le t \) (lasso), with a smaller budget \(
+          t \) for a larger \( \lambda \). The RSS contours are ellipses
+          centred at the OLS solution, because
+        </p>
+        <div class="math-center">
+          $$ \text{RSS}(\boldsymbol{\beta}) = \text{RSS}(\hat{\boldsymbol{\beta}})
+          + (\boldsymbol{\beta} - \hat{\boldsymbol{\beta}})^T
+          \mathbf{X}^T\mathbf{X}\, (\boldsymbol{\beta} -
+          \hat{\boldsymbol{\beta}}) $$
+        </div>
+        <p class="lead">
+          The solution is the first point where a growing ellipse touches the
+          constraint region. A circle has no corners, so the contact point is
+          almost never on an axis. A diamond has corners sitting exactly on
+          the axes, and an ellipse very often hits a corner first. That gives
+          a coefficient of exactly zero.
+        </p>
+
+        <div class="viz-box">
+          <p class="viz-caption">
+            Slide λ and switch between ridge and lasso. Left: RSS contours
+            (centred at the OLS estimate ★) meet the constraint region. Right:
+            how each coefficient shrinks as λ grows. Lasso sets β₂ to exactly
+            zero; ridge never does; elastic net sits in between.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn active" id="regRidge">Ridge (L2)</button>
+            <button class="pill-btn" id="regLasso">Lasso (L1)</button>
+            <button class="pill-btn" id="regEnet">Elastic net (α = 0.5)</button>
+            <label
+              >log₁₀ λ: <span class="readout" id="regLamVal"></span>
+              <input type="range" id="regLam" min="-2" max="1" step="0.02" value="-0.5"
+            /></label>
+          </div>
+          <div class="viz-row">
+            <div id="regGeom"></div>
+            <div id="regPath"></div>
+          </div>
+          <div class="ctrl-row">
+            <span>β₁ = <span class="readout" id="regB1"></span></span>
+            <span>β₂ = <span class="readout" id="regB2"></span></span>
+          </div>
+        </div>
+
+        <h2>Elastic net: the best of both</h2>
+        <p class="lead">
+          The lasso has two weak spots. Given a group of strongly correlated
+          features, it tends to keep <b>one of them almost arbitrarily</b> and
+          drop the rest, and the choice can flip with a small change in the
+          data. And when \( p > n \) it can select at most \( n \) features.
+          Ridge has the opposite habit: it shrinks correlated features
+          <b>together</b>, giving them similar coefficients, but never removes
+          anything. The elastic net (Zou &amp; Hastie, 2005) simply adds both
+          penalties:
+        </p>
+        <div class="math-center">
+          $$ \hat{\boldsymbol{\beta}}_{\text{enet}} =
+          \arg\min_{\boldsymbol{\beta}}\; \|\mathbf{y} -
+          \mathbf{X}\boldsymbol{\beta}\|^2 + \lambda\Big(\alpha
+          \|\boldsymbol{\beta}\|_2^2 + (1-\alpha)\|\boldsymbol{\beta}\|_1\Big),
+          \qquad \alpha \in [0, 1] $$
+        </div>
+        <p class="lead">
+          Here \( \alpha = 1 \) is pure ridge and \( \alpha = 0 \) is pure lasso.
+          The constraint region is a <b>rounded diamond</b> (switch to elastic
+          net in the visual above): it still has corners on the axes, so it
+          still produces exact zeros, but its curved sides pull correlated
+          coefficients toward each other.
+        </p>
+        <p class="lead">
+          In the orthonormal case, writing \( \lambda_1 = \lambda(1-\alpha) \)
+          and \( \lambda_2 = \lambda\alpha \), each coefficient is first
+          soft-thresholded like the lasso and then shrunk like ridge:
+        </p>
+        <div class="math-center">
+          $$ \hat{\beta}_j^{\text{enet}} = \frac{\mathrm{sign}(\hat{\beta}_j)\,
+          \left(|\hat{\beta}_j| - \tfrac{\lambda_1}{2}\right)_+}{1 + \lambda_2} $$
+        </div>
+        <p class="lead">
+          There is also a neat trick: the elastic net
+          <i>is</i> a lasso on augmented data. Stack \( \sqrt{\lambda_2}\,
+          \mathbf{I} \) under \( \mathbf{X} \) and zeros under \( \mathbf{y}
+          \); the extra rows contribute exactly \( \lambda_2
+          \|\boldsymbol{\beta}\|^2 \) to the squared error:
+        </p>
+        <div class="math-center">
+          $$ \tilde{\mathbf{X}} = \begin{bmatrix} \mathbf{X} \\
+          \sqrt{\lambda_2}\,\mathbf{I} \end{bmatrix},\quad \tilde{\mathbf{y}} =
+          \begin{bmatrix} \mathbf{y} \\ \mathbf{0} \end{bmatrix}
+          \;\;\Rightarrow\;\; \|\tilde{\mathbf{y}} -
+          \tilde{\mathbf{X}}\boldsymbol{\beta}\|^2 = \|\mathbf{y} -
+          \mathbf{X}\boldsymbol{\beta}\|^2 + \lambda_2\|\boldsymbol{\beta}\|^2 $$
+        </div>
+        <p class="lead">
+          Notice that the augmented matrix has \( n + p \) rows, so the "at most
+          \( n \) features" limit of the lasso disappears.
+        </p>
+        <div class="warning-box">
+          Watch which way α points. Different sources define it differently:
+          some put α on the ridge term, others on the lasso term. Here α is the
+          ridge weight. And scikit-learn's
+          <code>ElasticNet(alpha, l1_ratio)</code> minimizes \(
+          \frac{1}{2n}\|\mathbf{y} - \mathbf{X}\mathbf{w}\|^2 +
+          \alpha\,\rho\,\|\mathbf{w}\|_1 + \frac{\alpha(1-\rho)}{2}\|\mathbf{w}\|_2^2
+          \), where \( \rho \) = <code>l1_ratio</code> is the <i>lasso</i>
+          share and its <code>alpha</code> is the overall strength λ.
+        </div>
+
+        <h2>The Bayesian view: penalties are priors</h2>
+        <p class="lead">
+          This connects back to the probabilistic section. Put a prior on the
+          coefficients and maximize the posterior instead of the likelihood
+          (MAP estimation):
+        </p>
+        <div class="math-center">
+          $$ \log p(\boldsymbol{\beta} \mid \mathbf{y}) = \underbrace{-
+          \frac{1}{2\sigma^2}\|\mathbf{y} -
+          \mathbf{X}\boldsymbol{\beta}\|^2}_{\text{log-likelihood}} +
+          \underbrace{\log p(\boldsymbol{\beta})}_{\text{log-prior}} +
+          \text{const} $$
+        </div>
+        <ul class="lead">
+          <li>
+            Gaussian prior \( \beta_j \sim \mathcal{N}(0, \tau^2) \) gives
+            <b>ridge</b> with \( \lambda = \sigma^2/\tau^2 \).
+          </li>
+          <li>
+            Laplace prior \( p(\beta_j) \propto e^{-|\beta_j|/b} \) gives the
+            <b>lasso</b> with \( \lambda = 2\sigma^2/b \). The Laplace density
+            has a sharp peak at zero, so it "believes" many coefficients are
+            exactly zero.
+          </li>
+          <li>
+            A strong prior (small \( \tau \)) means a large \( \lambda \),
+            more shrinkage, more bias and less variance.
+          </li>
+        </ul>
+
+        <h2>In practice (scikit-learn)</h2>
+        <ul class="lead">
+          <li>
+            <code>Ridge(alpha)</code> minimizes \( \|\mathbf{y} -
+            \mathbf{X}\mathbf{w}\|^2 + \alpha\|\mathbf{w}\|_2^2 \), which is
+            our formula with \( \alpha = \lambda \).
+          </li>
+          <li>
+            <code>Lasso(alpha)</code> minimizes \( \frac{1}{2n}\|\mathbf{y} -
+            \mathbf{X}\mathbf{w}\|^2 + \alpha\|\mathbf{w}\|_1 \). Note the \(
+            1/2n \), so \( \alpha = \lambda / 2n \). The same \( \alpha \)
+            means very different things in the two classes.
+          </li>
+          <li>
+            Choose \( \lambda \) by cross-validation (<code>RidgeCV</code>,
+            <code>LassoCV</code>), and put <code>StandardScaler</code> in a
+            <code>Pipeline</code> so the scaling is learned only on the
+            training folds.
+          </li>
+          <li>
+            <code>ElasticNet</code> (above) is the usual default when features
+            are correlated; tune <code>l1_ratio</code> and <code>alpha</code>
+            together with <code>ElasticNetCV</code>.
+          </li>
+        </ul>
+
+        <p class="takeaway">
+          One idea runs through this whole page: OLS projects, ridge shrinks
+          that projection, the lasso shrinks and selects, and the elastic net
+          does both while keeping correlated features together.
+        </p>
+
+        <p class="refs">
+          <b>References:</b> Hastie, Tibshirani &amp; Friedman,
+          <i>The Elements of Statistical Learning</i> (2nd ed., freely available
+          from the authors); Zou &amp; Hastie (2005), "Regularization and
+          variable selection via the elastic net"; James, Witten, Hastie &amp;
+          Tibshirani, <i>An Introduction to Statistical Learning</i>;
+          scikit-learn documentation, Linear Models.
+        </p>
+
+        <nav class="page-nav">
+          <a href="../index.html">← All Foundations</a>
+          <a href="../logistic-regression/logistic-regression.html">Next: Logistic Regression →</a>
+        </nav>
       </section>
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
     </main>
 
     <script>
@@ -934,12 +1759,14 @@
             },
           ],
           {
-            paper_bgcolor: "#111827",
-            plot_bgcolor: "#111827",
+            paper_bgcolor: PT().bg,
+            plot_bgcolor: PT().bg,
             xaxis: { range: [0, 7], title: "x" },
             yaxis: { range: [0, 10], title: "y" },
-            font: { color: "white" },
+            font: { color: PT().fg },
+            margin: { l: 50, r: 20, t: 20, b: 45 },
           },
+          { responsive: true },
         );
       }
 
@@ -989,15 +1816,16 @@
       };
 
       Plotly.newPlot("loss3d", [surface, currentPoint, minMarker], {
-        paper_bgcolor: "#111827",
-        plot_bgcolor: "#111827",
+        paper_bgcolor: PT().bg,
+        plot_bgcolor: PT().bg,
         margin: { t: 0 },
         scene: {
           xaxis: { title: "m" },
           yaxis: { title: "c" },
           zaxis: { title: "loss" },
         },
-      });
+        font: { color: PT().fg },
+      }, { responsive: true });
 
       /* =========================
      CONTROLS + UPDATE
@@ -1070,8 +1898,14 @@
       ];
 
       function drawResidualPlot() {
-        const m = minPoint.m;
-        const c = minPoint.c;
+        // closed-form OLS fit for THIS dataset (β̂ = (XᵀX)⁻¹Xᵀy in 1D)
+        const n = statpoints2D.length;
+        const mx = statpoints2D.reduce((s, p) => s + p.x, 0) / n;
+        const my = statpoints2D.reduce((s, p) => s + p.y, 0) / n;
+        const sxy = statpoints2D.reduce((s, p) => s + (p.x - mx) * (p.y - my), 0);
+        const sxx = statpoints2D.reduce((s, p) => s + (p.x - mx) ** 2, 0);
+        const m = sxy / sxx;
+        const c = my - m * mx;
 
         const xs = [];
         const ys = [];
@@ -1132,7 +1966,7 @@
             arrowcolor: "#f87171",
             font: { color: "#f87171", size: 12 },
 
-            bgcolor: "rgba(0,0,0,0.7)", // 🔥 readability boost
+            bgcolor: PT().annBg, // 🔥 readability boost
             bordercolor: "#f87171",
             borderwidth: 1,
           });
@@ -1142,14 +1976,14 @@
           "residualPlot",
           [pointsTrace, lineTrace, ...residualTraces],
           {
-            paper_bgcolor: "#111827",
-            plot_bgcolor: "#111827",
+            paper_bgcolor: PT().bg,
+            plot_bgcolor: PT().bg,
             margin: { t: 30 },
 
             xaxis: { title: "x", range: [0, 9] },
             yaxis: { title: "y", range: [0, 11] },
 
-            font: { color: "white" },
+            font: { color: PT().fg },
             showlegend: true,
             annotations: annotations,
           },
@@ -1302,7 +2136,7 @@
           x: [yhat[0], y[0]],
           y: [yhat[1], y[1]],
           z: [yhat[2], y[2]],
-          line: { width: 5, dash: "dash", color: "#facc15" },
+          line: { width: 5, dash: "dash", color: PT().amber },
           showlegend: i === 0, // show only once in legend
           name: "residual",
         });
@@ -1313,7 +2147,7 @@
 ========================= */
 
       Plotly.newPlot("projection3D", traces, {
-        paper_bgcolor: "#111827",
+        paper_bgcolor: PT().bg,
         autosize: true,
         margin: { l: 0, r: 0, t: 0, b: 0 },
 
@@ -1324,33 +2158,772 @@
           aspectmode: "cube", // 👈 very important (no distortion)
         },
 
-        font: { color: "white" },
-      });
+        font: { color: PT().fg },
+      }, { responsive: true });
     </script>
     <script>
       /* =========================
-     PLOTLY RESIZE FIX
-  ========================= */ window.addEventListener("resize", () => {
-        Plotly.Plots.resize("plot2d");
-        Plotly.Plots.resize("loss3d");
-        Plotly.Plots.resize("residualPlot");
-        Plotly.Plots.resize("projection3D");
-      });
+         ANIMATED MODEL DIAGRAM
+         forward → predict → error → backward → update
+      ========================= */
+      (function () {
+        const svg = document.getElementById("lrAnim");
+        if (!svg) return;
+        const NS = "http://www.w3.org/2000/svg";
+        const $ = (id) => document.getElementById(id);
+
+        const X = [1, 2.0, -1.0, 0.5]; // bias, x1, x2, xp
+        const Y = 3.0;
+        const ETA = 0.1;
+        const B0 = [0.1, 0.2, 0.3, -0.2];
+        const IN = [[112, 50], [112, 110], [112, 170], [112, 260]];
+        const SUM = [[296, 150], [295, 153], [295, 158], [297, 164]];
+        const sub = ["₀", "₁", "₂", "ₚ"];
+
+        const PHASES = [
+          // [start, end, caption]
+          [0, 1000, "① Forward pass: each input is multiplied by its weight and the results are summed."],
+          [1000, 1500, "② The sum is the prediction ŷ."],
+          [1500, 2100, "③ Compare with the true value: error e = y − ŷ."],
+          [2100, 2500, "③ Compare with the true value: error e = y − ŷ."],
+          [2500, 3700, "④ Backward pass: the error flows back to every weight."],
+          [3700, 4600, "⑤ Update: βⱼ ← βⱼ + η·e·xⱼ. Bigger inputs get bigger corrections. Repeat."],
+        ];
+        const CYCLE = 4600;
+
+        // signal segments: [x1,y1,x2,y2,start,end,colour]
+        const SEG = [];
+        IN.forEach((p, j) => SEG.push([p[0], p[1], SUM[j][0], SUM[j][1], 0, 1000, "#38bdf8"]));
+        SEG.push([368, 156, 441, 156, 1000, 1500, "#a78bfa"]);
+        SEG.push([495, 156, 578, 156, 1500, 2100, "#4ade80"]);
+        SEG.push([630, 86, 630, 132, 1500, 2100, "#e2e8f0"]);
+        SEG.push([578, 156, 495, 156, 2500, 3000, "#fbbf24"]);
+        SEG.push([441, 156, 368, 156, 3000, 3300, "#fbbf24"]);
+        IN.forEach((p, j) => SEG.push([SUM[j][0], SUM[j][1], p[0] + 60, p[1] + (SUM[j][1] - p[1]) * 0.33, 3300, 3700, "#fbbf24"]));
+
+        const dots = SEG.map(() => {
+          const c = document.createElementNS(NS, "circle");
+          c.setAttribute("r", "5.5");
+          c.style.display = "none";
+          $("pulses").appendChild(c);
+          return c;
+        });
+
+        let beta, step, e0, t, playing, last, raf, shownPhase;
+
+        const predict = () => beta.reduce((s, b, j) => s + b * X[j], 0);
+        const fmt = (v) => (v < 0 ? "−" : "") + Math.abs(v).toFixed(2);
+
+        function showWeights(flash) {
+          beta.forEach((b, j) => {
+            const tx = $("bt" + j);
+            tx.textContent = `β${sub[j]} = ${fmt(b)}`;
+            $("ed" + j).setAttribute("stroke-width", (1 + 2.4 * Math.min(Math.abs(b), 2)).toFixed(2));
+            if (flash) {
+              tx.setAttribute("fill", "#fde68a");
+              setTimeout(() => tx.setAttribute("fill", "#c4b5fd"), 500);
+            }
+          });
+        }
+
+        function showError(e) {
+          $("errVal").textContent = `e = ${fmt(e)}`;
+          $("errBar").setAttribute("width", (104 * Math.min(Math.abs(e) / e0, 1)).toFixed(1));
+        }
+
+        function reset() {
+          beta = B0.slice();
+          step = 0;
+          e0 = Math.abs(Y - predict());
+          t = 0;
+          shownPhase = -1;
+          showWeights(false);
+          $("yhatVal").textContent = "ŷ = —";
+          $("errVal").textContent = "e = —";
+          $("errBar").setAttribute("width", "104");
+          $("stepVal").textContent = "step 0";
+          dots.forEach((d) => (d.style.display = "none"));
+          $("animPhase").textContent = "Press play to watch the model learn.";
+        }
+
+        // advance the cycle clock from `from` to `to`, firing events in between
+        function advance(from, to) {
+          if (from < 1500 && to >= 1500) {
+            $("yhatVal").textContent = `ŷ = ${fmt(predict())}`;
+            pop("yhatNode");
+          }
+          if (from < 2100 && to >= 2100) {
+            showError(Y - predict());
+            pop("errBox");
+          }
+          if (from < 3700 && to >= 3700) {
+            const e = Y - predict();
+            beta = beta.map((b, j) => b + ETA * e * X[j]);
+            step += 1;
+            $("stepVal").textContent = `step ${step}`;
+            showWeights(true);
+          }
+        }
+
+        function pop(id) {
+          const el = $(id);
+          el.animate
+            ? el.animate([{ opacity: 1 }, { opacity: 0.45 }, { opacity: 1 }], { duration: 400 })
+            : null;
+        }
+
+        function render() {
+          SEG.forEach((s, i) => {
+            const d = dots[i];
+            if (t >= s[4] && t <= s[5]) {
+              const u = (t - s[4]) / (s[5] - s[4]);
+              const k = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+              d.setAttribute("cx", s[0] + (s[2] - s[0]) * k);
+              d.setAttribute("cy", s[1] + (s[3] - s[1]) * k);
+              d.setAttribute("fill", s[6]);
+              d.style.display = "";
+            } else d.style.display = "none";
+          });
+          const ph = PHASES.findIndex((p) => t >= p[0] && t < p[1]);
+          if (ph !== shownPhase && ph >= 0) {
+            shownPhase = ph;
+            $("animPhase").textContent = PHASES[ph][2];
+          }
+        }
+
+        function converged() {
+          return step > 0 && Math.abs(Y - predict()) < 0.01;
+        }
+
+        function tick(now) {
+          if (!playing) return;
+          const dt = Math.min(now - last, 50);
+          last = now;
+          const nt = t + dt;
+          if (nt >= CYCLE) {
+            advance(t, CYCLE);
+            t = 0;
+            if (converged()) {
+              stop();
+              $("animPhase").textContent =
+                `✓ Converged after ${step} steps: the prediction matches y. Press reset to watch again.`;
+              dots.forEach((d) => (d.style.display = "none"));
+              return;
+            }
+          } else {
+            advance(t, nt);
+            t = nt;
+          }
+          render();
+          raf = requestAnimationFrame(tick);
+        }
+
+        function play() {
+          if (converged()) reset();
+          playing = true;
+          $("animPlay").textContent = "❚❚ Pause";
+          last = performance.now();
+          raf = requestAnimationFrame(tick);
+        }
+        function stop() {
+          playing = false;
+          cancelAnimationFrame(raf);
+          $("animPlay").textContent = "▶ Play";
+        }
+
+        $("animPlay").onclick = () => (playing ? stop() : play());
+        $("animReset").onclick = () => {
+          stop();
+          reset();
+        };
+        $("animStep").onclick = () => {
+          // run one whole cycle instantly
+          stop();
+          if (converged()) reset();
+          advance(t, CYCLE);
+          t = 0;
+          dots.forEach((d) => (d.style.display = "none"));
+          $("animPhase").textContent = converged()
+            ? `✓ Converged after ${step} steps.`
+            : `Step ${step} done: the weights were nudged. Step again to see the smaller error.`;
+        };
+
+        reset();
+
+        // autoplay when scrolled into view (unless the visitor prefers less motion)
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        let autoplayed = false;
+        new IntersectionObserver(
+          (entries) => {
+            entries.forEach((en) => {
+              if (en.isIntersecting && !autoplayed && !calm) {
+                autoplayed = true;
+                play();
+              } else if (!en.isIntersecting && playing) {
+                stop();
+              }
+            });
+          },
+          { threshold: 0.5 },
+        ).observe(svg);
+      })();
+    </script>
+    <script>
+      /* =========================
+         LIKELIHOOD (BELL CURVES)
+      ========================= */
+      (function () {
+        const pts = [
+          [1, 1.6], [2, 3.4], [3, 3.6], [4, 5.4],
+          [5, 5.0], [6, 7.3], [7, 6.6], [8, 8.9],
+        ];
+        const n = pts.length;
+        const mx = pts.reduce((s, p) => s + p[0], 0) / n;
+        const my = pts.reduce((s, p) => s + p[1], 0) / n;
+        const sxy = pts.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0);
+        const sxx = pts.reduce((s, p) => s + (p[0] - mx) ** 2, 0);
+        const mOls = sxy / sxx;
+        const cOls = my - mOls * mx;
+        const rssAt = (m, c) =>
+          pts.reduce((s, p) => s + (p[1] - (m * p[0] + c)) ** 2, 0);
+        const sOls = Math.sqrt(rssAt(mOls, cOls) / n);
+
+        const el = (id) => document.getElementById(id);
+        const mS = el("lkM"), cS = el("lkC"), sS = el("lkS");
+        const SCALE = 0.42; // horizontal width of a bell per unit density
+        const pdf = (y, mu, s) =>
+          Math.exp(-((y - mu) ** 2) / (2 * s * s)) / (s * Math.sqrt(2 * Math.PI));
+
+        function draw() {
+          const m = +mS.value, c = +cS.value, s = +sS.value;
+          el("lkMVal").textContent = m.toFixed(2);
+          el("lkCVal").textContent = c.toFixed(2);
+          el("lkSVal").textContent = s.toFixed(2);
+
+          const rss = rssAt(m, c);
+          const ll = (-n / 2) * Math.log(2 * Math.PI * s * s) - rss / (2 * s * s);
+          el("lkLL").textContent = ll.toFixed(2);
+          el("lkRSS").textContent = rss.toFixed(2);
+
+          const traces = [];
+          pts.forEach(([x, y], i) => {
+            const mu = m * x + c;
+            const bx = [], by = [];
+            for (let k = -60; k <= 60; k++) {
+              const yy = mu + (k / 20) * s;
+              by.push(yy);
+              bx.push(x + SCALE * pdf(yy, mu, s));
+            }
+            traces.push({
+              x: bx, y: by, mode: "lines", type: "scatter",
+              line: { color: "rgba(167,139,250,0.85)", width: 1.5 },
+              fill: "toself", fillcolor: "rgba(167,139,250,0.12)",
+              hoverinfo: "skip", showlegend: i === 0, name: "p(y | x)",
+            });
+            const h = SCALE * pdf(y, mu, s);
+            traces.push({
+              x: [x, x + h], y: [y, y], mode: "lines", type: "scatter",
+              line: { color: PT().amber, width: 3 },
+              showlegend: i === 0, name: "density at the data point",
+              hoverinfo: "skip",
+            });
+          });
+          traces.push({
+            x: [0, 9.5], y: [c, m * 9.5 + c], mode: "lines", type: "scatter",
+            line: { color: "#a78bfa", width: 3 }, name: "model line",
+          });
+          traces.push({
+            x: pts.map((p) => p[0]), y: pts.map((p) => p[1]),
+            mode: "markers", type: "scatter", name: "data",
+            marker: { size: 9, color: "#38bdf8" },
+          });
+
+          Plotly.react("likelihoodPlot", traces, {
+            paper_bgcolor: PT().bg, plot_bgcolor: PT().bg,
+            font: { color: PT().fg },
+            margin: { l: 45, r: 15, t: 10, b: 40 },
+            xaxis: { range: [0, 9.5], title: "x", gridcolor: PT().grid },
+            yaxis: { range: [-1, 11], title: "y", gridcolor: PT().grid },
+            legend: { orientation: "h", y: -0.18 },
+          }, { responsive: true, displayModeBar: false });
+        }
+
+        [mS, cS, sS].forEach((s) => (s.oninput = draw));
+        el("lkMle").onclick = () => {
+          mS.value = mOls.toFixed(2);
+          cS.value = cOls.toFixed(2);
+          sS.value = sOls.toFixed(2);
+          draw();
+        };
+        draw();
+      })();
+
+      /* =========================
+         RIDGE vs LASSO GEOMETRY
+      ========================= */
+      (function () {
+        // RSS(β) = (β - b)ᵀ A (β - b) + const, with A = XᵀX (correlated features)
+        const A = [[1.0, 0.55], [0.55, 0.6]];
+        const b = [2.0, 0.9]; // OLS estimate
+        const Ab = [
+          A[0][0] * b[0] + A[0][1] * b[1],
+          A[1][0] * b[0] + A[1][1] * b[1],
+        ];
+
+        function ridge(l) {
+          const a = A[0][0] + l, o = A[0][1], d = A[1][1] + l;
+          const det = a * d - o * o;
+          return [(d * Ab[0] - o * Ab[1]) / det, (-o * Ab[0] + a * Ab[1]) / det];
+        }
+        const soft = (z, t) => Math.sign(z) * Math.max(Math.abs(z) - t, 0);
+        function lasso(l) {
+          // coordinate descent on (β-b)ᵀA(β-b) + λ‖β‖₁
+          const x = [b[0], b[1]];
+          for (let it = 0; it < 300; it++) {
+            for (let j = 0; j < 2; j++) {
+              const k = 1 - j;
+              x[j] = soft(Ab[j] - A[j][k] * x[k], l / 2) / A[j][j];
+            }
+          }
+          return x;
+        }
+        // elastic net: λ[α‖β‖² + (1−α)‖β‖₁], α = 0.5
+        const ALPHA = 0.5;
+        function enet(l) {
+          const x = [b[0], b[1]];
+          for (let it = 0; it < 300; it++) {
+            for (let j = 0; j < 2; j++) {
+              const k = 1 - j;
+              x[j] = soft(Ab[j] - A[j][k] * x[k], (l * (1 - ALPHA)) / 2) / (A[j][j] + l * ALPHA);
+            }
+          }
+          return x;
+        }
+        const quad = (x) => {
+          const u = [x[0] - b[0], x[1] - b[1]];
+          return (
+            A[0][0] * u[0] * u[0] + 2 * A[0][1] * u[0] * u[1] + A[1][1] * u[1] * u[1]
+          );
+        };
+
+        // A^{-1/2} for drawing ellipses {β : (β-b)ᵀA(β-b) = level}
+        const tr = A[0][0] + A[1][1];
+        const det = A[0][0] * A[1][1] - A[0][1] ** 2;
+        const l1 = tr / 2 + Math.sqrt((tr * tr) / 4 - det);
+        const l2 = tr / 2 - Math.sqrt((tr * tr) / 4 - det);
+        const v1 = (() => {
+          const v = [A[0][1], l1 - A[0][0]];
+          const nrm = Math.hypot(v[0], v[1]);
+          return [v[0] / nrm, v[1] / nrm];
+        })();
+        const v2 = [-v1[1], v1[0]];
+        function ellipse(level) {
+          const xs = [], ys = [];
+          const r = Math.sqrt(level);
+          for (let k = 0; k <= 120; k++) {
+            const t = (2 * Math.PI * k) / 120;
+            const a = (r * Math.cos(t)) / Math.sqrt(l1);
+            const c = (r * Math.sin(t)) / Math.sqrt(l2);
+            xs.push(b[0] + a * v1[0] + c * v2[0]);
+            ys.push(b[1] + a * v1[1] + c * v2[1]);
+          }
+          return [xs, ys];
+        }
+
+        const el = (id) => document.getElementById(id);
+        const lamS = el("regLam");
+        let mode = "ridge";
+
+        const grid = [];
+        for (let v = -2; v <= 1.0001; v += 0.02) grid.push(+v.toFixed(2));
+        const paths = {
+          ridge: grid.map((v) => ridge(10 ** v)),
+          lasso: grid.map((v) => lasso(10 ** v)),
+          enet: grid.map((v) => enet(10 ** v)),
+        };
+        const solve = (l) => (mode === "ridge" ? ridge(l) : mode === "lasso" ? lasso(l) : enet(l));
+
+        const axisStyle = () => ({ gridcolor: PT().grid, zerolinecolor: PT().zero });
+        const base = () => ({
+          paper_bgcolor: PT().bg, plot_bgcolor: PT().bg,
+          font: { color: PT().fg },
+        });
+
+        function draw() {
+          const v = +lamS.value;
+          const lam = 10 ** v;
+          el("regLamVal").textContent = `${v.toFixed(2)}  (λ = ${lam.toFixed(2)})`;
+          const sol = solve(lam);
+          el("regB1").textContent = sol[0].toFixed(3);
+          el("regB2").textContent =
+            sol[1].toFixed(3) + (Math.abs(sol[1]) < 1e-9 ? "  ← exactly zero" : "");
+
+          const tr = [];
+          [0.05, 0.25, 0.6, 1.1, 1.8, 2.7].forEach((lv, i) => {
+            const [xs, ys] = ellipse(lv);
+            tr.push({
+              x: xs, y: ys, mode: "lines", type: "scatter",
+              line: { color: "rgba(148,163,184,0.35)", width: 1 },
+              hoverinfo: "skip", showlegend: i === 0, name: "RSS contours",
+            });
+          });
+          const [ex, ey] = ellipse(Math.max(quad(sol), 1e-6));
+          tr.push({
+            x: ex, y: ey, mode: "lines", type: "scatter",
+            line: { color: PT().amber, width: 2.5 }, name: "touching contour",
+            hoverinfo: "skip",
+          });
+
+          // constraint region
+          let rx = [], ry = [];
+          if (mode === "ridge") {
+            const r = Math.hypot(sol[0], sol[1]);
+            for (let k = 0; k <= 120; k++) {
+              const t = (2 * Math.PI * k) / 120;
+              rx.push(r * Math.cos(t)); ry.push(r * Math.sin(t));
+            }
+          } else if (mode === "lasso") {
+            const t = Math.abs(sol[0]) + Math.abs(sol[1]);
+            rx = [t, 0, -t, 0, t]; ry = [0, t, 0, -t, 0];
+          } else {
+            // boundary of α‖β‖² + (1−α)‖β‖₁ = t : solve the quadratic in r along each angle
+            const t = ALPHA * (sol[0] ** 2 + sol[1] ** 2) + (1 - ALPHA) * (Math.abs(sol[0]) + Math.abs(sol[1]));
+            for (let k = 0; k <= 240; k++) {
+              const th = (2 * Math.PI * k) / 240;
+              const sc = Math.abs(Math.cos(th)) + Math.abs(Math.sin(th));
+              const r = (-(1 - ALPHA) * sc + Math.sqrt(((1 - ALPHA) * sc) ** 2 + 4 * ALPHA * t)) / (2 * ALPHA);
+              rx.push(r * Math.cos(th)); ry.push(r * Math.sin(th));
+            }
+          }
+          tr.push({
+            x: rx, y: ry, mode: "lines", type: "scatter", fill: "toself",
+            fillcolor: "rgba(56,189,248,0.18)",
+            line: { color: "#38bdf8", width: 2 },
+            name: mode === "ridge" ? "‖β‖₂ ≤ t" : mode === "lasso" ? "‖β‖₁ ≤ t" : "α‖β‖₂² + (1−α)‖β‖₁ ≤ t",
+            hoverinfo: "skip",
+          });
+          tr.push({
+            x: [b[0]], y: [b[1]], mode: "markers", type: "scatter",
+            marker: { symbol: "star", size: 14, color: "#f97316" }, name: "OLS",
+          });
+          tr.push({
+            x: [sol[0]], y: [sol[1]], mode: "markers", type: "scatter",
+            marker: { size: 11, color: "#22c55e", line: { color: "white", width: 1 } },
+            name: mode + " solution",
+          });
+
+          Plotly.react("regGeom", tr, {
+            ...base(),
+            margin: { l: 45, r: 10, t: 10, b: 40 },
+            xaxis: { ...axisStyle(), range: [-1.2, 3.4], title: "β₁" },
+            yaxis: {
+              ...axisStyle(), range: [-1.4, 2.4], title: "β₂",
+              scaleanchor: "x", scaleratio: 1,
+            },
+            legend: { orientation: "h", y: -0.2 },
+          }, { responsive: true, displayModeBar: false });
+
+          const P = paths[mode];
+          Plotly.react("regPath", [
+            {
+              x: grid, y: P.map((p) => p[0]), mode: "lines", type: "scatter",
+              name: "β₁", line: { color: "#38bdf8", width: 3 },
+            },
+            {
+              x: grid, y: P.map((p) => p[1]), mode: "lines", type: "scatter",
+              name: "β₂", line: { color: "#f43f5e", width: 3 },
+            },
+            {
+              x: [v, v], y: [-0.1, 2.1], mode: "lines", type: "scatter",
+              line: { color: PT().amber, dash: "dash", width: 1.5 },
+              name: "current λ", hoverinfo: "skip",
+            },
+          ], {
+            ...base(),
+            margin: { l: 45, r: 10, t: 10, b: 40 },
+            xaxis: { ...axisStyle(), title: "log₁₀ λ", range: [-2, 1] },
+            yaxis: { ...axisStyle(), title: "coefficient", range: [-0.1, 2.1] },
+            legend: { orientation: "h", y: -0.2 },
+          }, { responsive: true, displayModeBar: false });
+        }
+
+        const btns = { ridge: el("regRidge"), lasso: el("regLasso"), enet: el("regEnet") };
+        Object.entries(btns).forEach(([m, btn]) => {
+          btn.onclick = () => {
+            mode = m;
+            Object.values(btns).forEach((x) => x.classList.toggle("active", x === btn));
+            draw();
+          };
+        });
+        lamS.oninput = draw;
+        draw();
+      })();
+    </script>
+    <script>
+      /* =========================
+         BASIS EXPANSION: BIAS–VARIANCE LAB
+      ========================= */
+      (function () {
+        if (!document.getElementById("bvFit")) return;
+        const $ = (id) => document.getElementById(id);
+        const N = 15, SIGMA = 0.3, DMAX = 12, S = 60, GHOSTS = 20;
+        const f = (x) => Math.sin(2 * Math.PI * x);
+
+        // small seeded RNG so the page looks the same for everyone
+        function rng(seed) {
+          let a = seed >>> 0;
+          return () => {
+            a = (a + 0x6d2b79f5) >>> 0;
+            let t = a;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+        function gauss(r) {
+          const u = Math.max(r(), 1e-12), v = r();
+          return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        }
+        function sample(r) {
+          const xs = [], ys = [];
+          for (let i = 0; i < N; i++) {
+            const x = (i + r()) / N; // stratified: no big gaps
+            xs.push(x);
+            ys.push(f(x) + SIGMA * gauss(r));
+          }
+          return { xs, ys };
+        }
+
+        // ridge on centred polynomial features of z = 2x - 1 (intercept not penalised)
+        function fit(xs, ys, d, lam) {
+          const n = xs.length;
+          const ybar = ys.reduce((a, b) => a + b, 0) / n;
+          if (d === 0) return { d, b: [], mu: [], c: ybar };
+          const Z = xs.map((x) => {
+            const z = 2 * x - 1, row = [];
+            let p = 1;
+            for (let k = 1; k <= d; k++) { p *= z; row.push(p); }
+            return row;
+          });
+          const mu = Array(d).fill(0);
+          Z.forEach((r) => r.forEach((v, k) => (mu[k] += v / n)));
+          const A = Array.from({ length: d }, () => Array(d + 1).fill(0));
+          for (let i = 0; i < n; i++) {
+            const zc = Z[i].map((v, k) => v - mu[k]);
+            const yc = ys[i] - ybar;
+            for (let a = 0; a < d; a++) {
+              for (let b = 0; b < d; b++) A[a][b] += zc[a] * zc[b];
+              A[a][d] += zc[a] * yc;
+            }
+          }
+          for (let a = 0; a < d; a++) A[a][a] += lam;
+          // Gaussian elimination with partial pivoting
+          for (let c = 0; c < d; c++) {
+            let piv = c;
+            for (let r = c + 1; r < d; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+            [A[c], A[piv]] = [A[piv], A[c]];
+            const dv = A[c][c] || 1e-300;
+            for (let r = 0; r < d; r++) {
+              if (r === c) continue;
+              const m = A[r][c] / dv;
+              if (m !== 0) for (let k = c; k <= d; k++) A[r][k] -= m * A[c][k];
+            }
+          }
+          const b = A.map((row, a) => row[d] / (A[a][a] || 1e-300));
+          return { d, b, mu, c: ybar };
+        }
+        function predict(m, x) {
+          const z = 2 * x - 1;
+          let s = m.c, p = 1;
+          for (let k = 0; k < m.d; k++) { p *= z; s += m.b[k] * (p - m.mu[k]); }
+          return s;
+        }
+
+        const GRID = Array.from({ length: 121 }, (_, i) => i / 120);
+        const TEST = Array.from({ length: 50 }, (_, i) => (i + 0.5) / 50);
+        const sets = (() => {
+          const r = rng(2026);
+          return Array.from({ length: S }, () => sample(r));
+        })();
+        let seed = 7, current = sample(rng(seed)), ghosts = false;
+
+        const lamOf = () => {
+          const v = +$("bvLam").value;
+          return v <= -6.95 ? 0 : 10 ** v;
+        };
+
+        // averaged curves over the S training sets, for every degree
+        function curves(lam) {
+          const out = { train: [], test: [], bias: [], vr: [] };
+          for (let d = 0; d <= DMAX; d++) {
+            const preds = TEST.map(() => []);
+            let tr = 0;
+            sets.forEach((ds) => {
+              const m = fit(ds.xs, ds.ys, d, lam);
+              ds.xs.forEach((x, i) => (tr += (predict(m, x) - ds.ys[i]) ** 2));
+              TEST.forEach((x, j) => preds[j].push(predict(m, x)));
+            });
+            let b2 = 0, v = 0;
+            preds.forEach((P, j) => {
+              const mean = P.reduce((a, c) => a + c, 0) / S;
+              const vj = P.reduce((a, c) => a + (c - mean) ** 2, 0) / (S - 1);
+              // the average of S noisy fits still carries vj/S of noise:
+              // subtract it so bias² is not inflated by variance
+              b2 += Math.max(0, (mean - f(TEST[j])) ** 2 - vj / S);
+              v += vj;
+            });
+            b2 /= TEST.length;
+            v /= TEST.length;
+            out.train.push(tr / (S * N));
+            out.bias.push(b2);
+            out.vr.push(v);
+            out.test.push(SIGMA * SIGMA + b2 + v);
+          }
+          return out;
+        }
+
+        let cache = { lam: null, c: null };
+        const fmt = (v) => (v >= 100 ? v.toExponential(1) : v.toFixed(3));
+
+        function draw() {
+          const d = +$("bvDeg").value, lam = lamOf();
+          $("bvDegVal").textContent = d;
+          $("bvLamVal").textContent = lam === 0 ? "off (λ = 0)" : `${(+$("bvLam").value).toFixed(1)}  (λ = ${lam < 0.01 ? lam.toExponential(0) : lam.toFixed(2)})`;
+          if (cache.lam !== lam) cache = { lam, c: curves(lam) };
+          const C = cache.c, t = PT();
+
+          const tr = [];
+          if (ghosts) {
+            sets.slice(0, GHOSTS).forEach((ds, i) => {
+              const m = fit(ds.xs, ds.ys, d, lam);
+              tr.push({
+                x: GRID, y: GRID.map((x) => predict(m, x)), mode: "lines", type: "scatter",
+                line: { color: "rgba(167,139,250,0.35)", width: 1 },
+                hoverinfo: "skip", showlegend: i === 0, name: "fits on other training sets",
+              });
+            });
+          }
+          tr.push({
+            x: GRID, y: GRID.map(f), mode: "lines", type: "scatter", name: "true f(x)",
+            line: { color: t.fg, dash: "dash", width: 1.5 },
+          });
+          const m = fit(current.xs, current.ys, d, lam);
+          tr.push({
+            x: GRID, y: GRID.map((x) => predict(m, x)), mode: "lines", type: "scatter",
+            name: `degree ${d} fit`, line: { color: "#a78bfa", width: 3 },
+          });
+          tr.push({
+            x: current.xs, y: current.ys, mode: "markers", type: "scatter", name: "training data",
+            marker: { size: 8, color: "#38bdf8" },
+          });
+
+          Plotly.react("bvFit", tr, {
+            paper_bgcolor: t.bg, plot_bgcolor: t.bg, font: { color: t.fg },
+            margin: { l: 45, r: 10, t: 10, b: 40 },
+            xaxis: { range: [0, 1], title: "x", gridcolor: t.grid },
+            yaxis: { range: [-2, 2], title: "y", gridcolor: t.grid },
+            legend: { orientation: "h", y: -0.2 },
+          }, { responsive: true, displayModeBar: false });
+
+          const D = Array.from({ length: DMAX + 1 }, (_, i) => i);
+          Plotly.react("bvCurve", [
+            { x: D, y: C.train, mode: "lines+markers", name: "train MSE", line: { color: "#38bdf8", width: 2.5 } },
+            { x: D, y: C.test, mode: "lines+markers", name: "test MSE", line: { color: "#f43f5e", width: 2.5 } },
+            { x: D, y: C.bias, mode: "lines", name: "bias²", line: { color: "#4ade80", dash: "dot", width: 2 } },
+            { x: D, y: C.vr, mode: "lines", name: "variance", line: { color: t.amber, dash: "dot", width: 2 } },
+            { x: [0, DMAX], y: [SIGMA ** 2, SIGMA ** 2], mode: "lines", name: "noise σ²", line: { color: t.zero, dash: "dash", width: 1 } },
+            { x: [d, d], y: [1e-3, 1e3], mode: "lines", showlegend: false, hoverinfo: "skip", line: { color: t.fg, width: 1, dash: "dot" } },
+          ], {
+            paper_bgcolor: t.bg, plot_bgcolor: t.bg, font: { color: t.fg },
+            margin: { l: 55, r: 10, t: 10, b: 40 },
+            xaxis: { title: "polynomial degree d", dtick: 1, gridcolor: t.grid, range: [-0.3, DMAX + 0.3] },
+            yaxis: { title: "error (log scale)", type: "log", range: [-3.3, 1.8], gridcolor: t.grid },
+            legend: { orientation: "h", y: -0.2 },
+          }, { responsive: true, displayModeBar: false });
+
+          $("bvTrain").textContent = fmt(C.train[d]);
+          $("bvTest").textContent = fmt(C.test[d]);
+          $("bvBias").textContent = fmt(C.bias[d]);
+          $("bvVar").textContent = fmt(C.vr[d]);
+        }
+
+        $("bvDeg").addEventListener("input", draw);
+        $("bvLam").oninput = draw;
+        $("bvGhost").onclick = () => {
+          ghosts = !ghosts;
+          $("bvGhost").classList.toggle("active", ghosts);
+          $("bvGhost").textContent = ghosts ? "Hide other training sets" : "Show 20 training sets";
+          draw();
+        };
+        $("bvNew").onclick = () => {
+          seed += 1;
+          current = sample(rng(seed));
+          draw();
+        };
+        draw();
+      })();
+    </script>
+    <script>
+      /* =========================
+     PLOTLY RESIZE + SIDEBAR
+  ========================= */
+      function resizeAllPlots() {
+        document
+          .querySelectorAll(".js-plotly-plot")
+          .forEach((el) => Plotly.Plots.resize(el));
+      }
+      window.addEventListener("resize", resizeAllPlots);
+
       const toggleBtn = document.getElementById("toggleSidebar");
       const sidebar = document.querySelector(".sidebar");
       const content = document.querySelector(".content");
+      const isMobile = () => window.matchMedia("(max-width: 900px)").matches;
 
       toggleBtn.onclick = () => {
+        if (isMobile()) {
+          sidebar.classList.toggle("open");
+          return;
+        }
         sidebar.classList.toggle("collapsed");
         content.classList.toggle("collapsed");
-
-        setTimeout(() => {
-          Plotly.Plots.resize("plot2d");
-          Plotly.Plots.resize("loss3d");
-          Plotly.Plots.resize("residualPlot");
-          Plotly.Plots.resize("projection3D");
-        }, 300);
+        setTimeout(resizeAllPlots, 350);
       };
+
+      // on phones, close the drawer after picking a section
+      document.querySelectorAll(".sidebar a").forEach((a) =>
+        a.addEventListener("click", () => {
+          if (isMobile()) sidebar.classList.remove("open");
+        }),
+      );
+
+      /* =========================
+     RE-THEME ALL CHARTS
+  ========================= */
+      document.addEventListener("themechange", () => {
+        const t = PT();
+        document.querySelectorAll(".js-plotly-plot").forEach((gd) => {
+          const upd = { paper_bgcolor: t.bg, plot_bgcolor: t.bg, "font.color": t.fg };
+          // 2D charts only: touching xaxis on a 3D chart would add a stray 2D axis
+          if (!(gd.layout && gd.layout.scene)) {
+            upd["xaxis.gridcolor"] = t.grid;
+            upd["yaxis.gridcolor"] = t.grid;
+          }
+          Plotly.relayout(gd, upd);
+          // swap the yellow/amber accent lines
+          const idx = [];
+          (gd.data || []).forEach((tr, i) => {
+            const c = tr.line && tr.line.color;
+            if (c === "#facc15" || c === "#d97706") idx.push(i);
+          });
+          if (idx.length) Plotly.restyle(gd, { "line.color": t.amber }, idx);
+        });
+        // interactive charts redraw from their sliders
+        ["mSlider", "lkM", "regLam", "bvDeg"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.dispatchEvent(new Event("input"));
+        });
+        if (typeof drawResidualPlot === "function") drawResidualPlot();
+      });
       lucide.createIcons();
     </script>
   </body>

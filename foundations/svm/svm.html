@@ -1,0 +1,1008 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Support Vector Machines | AI Notes</title>
+    <meta name="description" content="Support vector machines from first principles: margin geometry, hard and soft margin, Lagrangian, KKT and the dual, how the bias is recovered, hinge loss, SMO, the kernel trick and support vector regression, with interactive visualizations." />
+    <meta property="og:title" content="SVM = the Widest Street Between Two Classes | AI Beyond the Surface" />
+    <meta property="og:description" content="Primal, dual, KKT, the bias term, SMO, kernels and SVR, with interactive visualizations." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Support Vector Machines</h2>
+      <a href="#intuition" class="nav">The Widest Street</a>
+      <a href="#geometry" class="nav">Geometry of the Margin</a>
+      <a href="#hard" class="nav">Hard Margin: the Primal</a>
+      <a href="#dual" class="nav">Lagrangian, KKT &amp; the Dual</a>
+      <a href="#bias" class="nav">Getting the Bias β₀</a>
+      <a href="#soft" class="nav">Soft Margin &amp; C</a>
+      <a href="#hinge" class="nav">Hinge Loss View</a>
+      <a href="#solving" class="nav">How It's Solved: SMO</a>
+      <a href="#kernels" class="nav">The Kernel Trick</a>
+      <a href="#svr" class="nav">Support Vector Regression</a>
+      <a href="#practice" class="nav">SVMs in Practice</a>
+      <a href="../index.html" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <span>Support Vector Machines</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="intuition" class="section has-note">
+        <h1>SVM = the Widest Street Between Two Classes</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Separable data has infinitely many separating lines</li>
+            <li>SVM picks the one with the widest margin</li>
+            <li>Only the closest points (support vectors) decide it</li>
+            <li>Wide margin = robust to small perturbations</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Labels here are \( y_i \in \{-1, +1\} \) (not 0/1 as in logistic
+          regression; the symmetry makes the algebra cleaner). If two classes
+          can be separated by a straight line, there are infinitely many such
+          lines. The perceptron, the ancestor of neural networks, stops at the
+          first one it finds, and which one depends on where it started. Which
+          line should we trust?
+        </p>
+        <p class="lead">
+          The SVM answer: the line that leaves the <b>widest street</b> between
+          the classes. A point near the boundary is one small nudge away from
+          flipping sides, so we want every training point as far from the
+          boundary as possible. The width of the empty street on either side
+          is the <b>margin</b>.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Rotate and shift the line. Any line that separates the classes
+            gives a street whose edges touch the closest points (rings). Find
+            the widest street, then compare with the SVM.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >direction: <span class="readout" id="mmThetaVal"></span>
+              <input type="range" id="mmTheta" min="0" max="180" step="0.1" value="80"
+            /></label>
+            <label
+              >offset: <span class="readout" id="mmOffVal"></span>
+              <input type="range" id="mmOff" min="-2" max="2" step="0.01" value="0.3"
+            /></label>
+            <button class="pill-btn" id="mmBest">Show the maximum margin</button>
+          </div>
+          <div id="mmPlot" style="min-height: 460px; margin-top: 12px"></div>
+          <div class="ctrl-row">
+            <span>street width = <span class="readout" id="mmWidth"></span></span>
+            <span>best possible = <span class="readout" id="mmBestVal"></span></span>
+            <span class="readout" id="mmStatus"></span>
+          </div>
+        </div>
+        <p class="lead">
+          Notice that at the maximum, the street is held in place by just a
+          few points touching its edges. Move any other point (without
+          crossing the street) and the answer does not change. Those few
+          points are the <b>support vectors</b>, and they give the method its
+          name.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="geometry" class="section has-note">
+        <h1>Geometry of the Margin</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Hyperplane \( f(x) = \boldsymbol{\beta}^T x + \beta_0 = 0 \); \( \boldsymbol{\beta} \) is its normal</li>
+            <li>Distance to it: \( |f(x)| / \|\boldsymbol{\beta}\| \)</li>
+            <li>Rescale so the closest points have \( y_i f(x_i) = 1 \)</li>
+            <li>Then the margin is \( M = 1/\|\boldsymbol{\beta}\| \), and the street is \( 2/\|\boldsymbol{\beta}\| \) wide</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A hyperplane is the set \( \{x : f(x) = \boldsymbol{\beta}^T x + \beta_0
+          = 0\} \), and we classify with \( \text{sign}(f(x)) \). The vector \(
+          \boldsymbol{\beta} \) is perpendicular to it: for any two points \( x_a,
+          x_b \) on the plane, \( \boldsymbol{\beta}^T(x_a - x_b) = 0 \).
+        </p>
+        <h2>Distance from a point to the hyperplane</h2>
+        <p class="lead">
+          Take any point \( x \) and drop it straight onto the plane at \( x_0
+          \). The step is along the unit normal: \( x = x_0 + d\,
+          \boldsymbol{\beta}/\|\boldsymbol{\beta}\| \), where \( d \) is the
+          signed distance. Apply \( f \) to both sides and use \( f(x_0) = 0
+          \):
+        </p>
+        <div class="math-center">
+          $$ f(x) = \boldsymbol{\beta}^T x_0 + \beta_0 + d\,
+          \frac{\boldsymbol{\beta}^T\boldsymbol{\beta}}{\|\boldsymbol{\beta}\|} =
+          0 + d\,\|\boldsymbol{\beta}\| \;\;\Rightarrow\;\; d = \frac{f(x)}{\|
+          \boldsymbol{\beta}\|} $$
+        </div>
+        <p class="lead">
+          For a correctly classified point, \( y_i \) and \( f(x_i) \) have the
+          same sign, so its (positive) distance is \( y_i f(x_i) /
+          \|\boldsymbol{\beta}\| \). The margin is the smallest such distance:
+        </p>
+        <div class="math-center">
+          $$ M = \min_i \; \frac{y_i\,(\boldsymbol{\beta}^T x_i +
+          \beta_0)}{\|\boldsymbol{\beta}\|} $$
+        </div>
+        <h2>The scaling freedom, and the "1" that appears everywhere</h2>
+        <p class="lead">
+          Multiplying \( (\boldsymbol{\beta}, \beta_0) \) by any \( c > 0 \)
+          describes the <i>same</i> hyperplane, and \( M \) does not change
+          (the \( c \) cancels). We may therefore fix the scale however we
+          like. The convenient choice is to make the closest points satisfy
+          \( y_i f(x_i) = 1 \). Then every point satisfies \( y_i f(x_i) \ge 1
+          \), and
+        </p>
+        <div class="math-center">
+          $$ M = \frac{1}{\|\boldsymbol{\beta}\|}, \qquad \text{street width} =
+          \frac{2}{\|\boldsymbol{\beta}\|}, \qquad \text{street edges: } f(x)
+          = \pm 1 $$
+        </div>
+        <p class="takeaway">
+          Maximizing the margin is the same as minimizing ‖β‖. That single
+          observation turns a geometric idea into a clean optimization
+          problem.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="hard" class="section has-note">
+        <h1>Hard Margin: the Primal Problem</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( \min \tfrac12\|\boldsymbol{\beta}\|^2 \) s.t. \( y_i(\boldsymbol{\beta}^T x_i + \beta_0) \ge 1 \)</li>
+            <li>Convex quadratic program: a single global optimum</li>
+            <li>\( p + 1 \) unknowns, \( n \) constraints</li>
+            <li>Only works if the data is perfectly separable</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Putting the pieces together, the maximum-margin classifier solves
+        </p>
+        <div class="math-center">
+          $$ \min_{\boldsymbol{\beta},\, \beta_0}\; \frac{1}{2}\|\boldsymbol{\beta}\|^2
+          \qquad \text{subject to} \qquad y_i\,(\boldsymbol{\beta}^T x_i +
+          \beta_0) \ge 1, \quad i = 1, \dots, n $$
+        </div>
+        <ul class="lead">
+          <li>
+            We minimize \( \tfrac{1}{2}\|\boldsymbol{\beta}\|^2 \) instead of \(
+            \|\boldsymbol{\beta}\| \): same minimizer, but smooth, and the \(
+            \tfrac{1}{2} \) cancels when differentiating.
+          </li>
+          <li>
+            The objective is a convex quadratic and the constraints are linear,
+            so this is a <b>convex quadratic program (QP)</b>. Any local
+            optimum is the global one, with none of the local-minimum worries
+            of neural networks.
+          </li>
+          <li>
+            This is the <b>primal</b> problem: its unknowns are the \( p + 1 \)
+            numbers in \( (\boldsymbol{\beta}, \beta_0) \), one per feature.
+          </li>
+        </ul>
+        <div class="warning-box">
+          If no line separates the classes, no \( \boldsymbol{\beta} \)
+          satisfies all the constraints and the problem has no solution. Real
+          data almost always overlaps, which the soft margin (below) handles.
+          But the hard-margin case is where the beautiful structure is easiest
+          to see, so we solve it first.
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="dual" class="section has-note">
+        <h1>The Lagrangian, KKT Conditions &amp; the Dual</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( \boldsymbol{\beta} = \sum_i \alpha_i y_i x_i \): a weighted sum of training points</li>
+            <li>\( \sum_i \alpha_i y_i = 0 \)</li>
+            <li>Complementary slackness: \( \alpha_i > 0 \) only on the margin, and those points are the support vectors</li>
+            <li>Dual depends on the data only through \( x_i^T x_j \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Constrained problems are solved with <b>Lagrange multipliers</b>.
+          Give each constraint \( y_i f(x_i) - 1 \ge 0 \) its own multiplier \(
+          \alpha_i \ge 0 \) and subtract it from the objective:
+        </p>
+        <div class="math-center">
+          $$ L_P(\boldsymbol{\beta}, \beta_0, \boldsymbol{\alpha}) =
+          \frac{1}{2}\|\boldsymbol{\beta}\|^2 - \sum_{i=1}^{n} \alpha_i \Big[
+          y_i(\boldsymbol{\beta}^T x_i + \beta_0) - 1 \Big] $$
+        </div>
+        <p class="lead">
+          Intuition: if a constraint is violated, the bracket is negative and
+          a large \( \alpha_i \) makes \( L_P \) huge, so the minimizer is
+          pushed back into the feasible region. The solution is a
+          <b>saddle point</b>: minimum over \( (\boldsymbol{\beta}, \beta_0) \),
+          maximum over \( \boldsymbol{\alpha} \ge 0 \).
+        </p>
+
+        <h2>Step 1: minimize over β and β₀</h2>
+        <p class="lead">Set the derivatives to zero:</p>
+        <div class="math-center">
+          $$ \frac{\partial L_P}{\partial \boldsymbol{\beta}} =
+          \boldsymbol{\beta} - \sum_i \alpha_i y_i x_i = 0 \;\;\Rightarrow\;\;
+          \boxed{\boldsymbol{\beta} = \sum_{i=1}^{n} \alpha_i y_i x_i} $$
+        </div>
+        <div class="math-center">
+          $$ \frac{\partial L_P}{\partial \beta_0} = -\sum_i \alpha_i y_i = 0
+          \;\;\Rightarrow\;\; \boxed{\sum_{i=1}^{n} \alpha_i y_i = 0} $$
+        </div>
+        <p class="lead">
+          The first result is remarkable: the optimal normal vector is a
+          <b>weighted sum of the training points themselves</b>.
+        </p>
+
+        <h2>Step 2: substitute back to get the dual</h2>
+        <p class="lead">
+          Expand \( L_P \) and plug in both results. The term with \( \beta_0
+          \) disappears because \( \sum_i \alpha_i y_i = 0 \), and \(
+          \|\boldsymbol{\beta}\|^2 = \sum_i\sum_j \alpha_i\alpha_j y_i y_j
+          x_i^T x_j \):
+        </p>
+        <div class="math-center">
+          $$ L_P = \tfrac{1}{2}\boldsymbol{\beta}^T\boldsymbol{\beta} -
+          \boldsymbol{\beta}^T\!\underbrace{\sum_i \alpha_i y_i
+          x_i}_{\boldsymbol{\beta}} - \beta_0
+          \underbrace{\sum_i \alpha_i y_i}_{0} + \sum_i \alpha_i = \sum_i
+          \alpha_i - \tfrac{1}{2}\boldsymbol{\beta}^T\boldsymbol{\beta} $$
+        </div>
+        <div class="viz-box important-box">
+          <p class="lead"><b>The dual problem:</b></p>
+          <div class="math-center">
+            $$ \max_{\boldsymbol{\alpha}}\; L_D(\boldsymbol{\alpha}) =
+            \sum_{i=1}^{n}\alpha_i - \frac{1}{2}\sum_{i=1}^{n}\sum_{j=1}^{n}
+            \alpha_i\alpha_j\, y_i y_j\, x_i^T x_j \quad \text{s.t.} \quad
+            \alpha_i \ge 0,\;\; \sum_{i=1}^{n}\alpha_i y_i = 0 $$
+          </div>
+          <p class="lead">
+            Its unknowns are \( n \) multipliers, one per training point, and
+            the data appears <b>only through inner products</b> \( x_i^T x_j
+            \). Hold on to that fact; it is the door to kernels.
+          </p>
+        </div>
+
+        <h2>Why the dual gives the same answer</h2>
+        <p class="lead">
+          For any feasible \( \boldsymbol{\alpha} \), \( L_D \) is a lower
+          bound on the primal objective (weak duality). Because our problem is
+          a convex QP with linear constraints, the bound is tight: the
+          optimal values are equal (<b>strong duality</b>), and the optimum is
+          characterized by the <b>Karush–Kuhn–Tucker (KKT) conditions</b>:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Condition</th><th>Statement</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td>Stationarity</td><td>\( \boldsymbol{\beta} = \sum_i \alpha_i y_i x_i,\; \sum_i \alpha_i y_i = 0 \)</td><td>gradient of \( L_P \) is zero</td></tr>
+              <tr><td>Primal feasibility</td><td>\( y_i f(x_i) \ge 1 \)</td><td>every point is outside the street</td></tr>
+              <tr><td>Dual feasibility</td><td>\( \alpha_i \ge 0 \)</td><td>multipliers of "≥" constraints are non-negative</td></tr>
+              <tr class="win"><td>Complementary slackness</td><td>\( \alpha_i\,[y_i f(x_i) - 1] = 0 \)</td><td>for each point, at least one of the two is zero</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Complementary slackness is the heart of the SVM. For each point,
+          either \( \alpha_i = 0 \) or \( y_i f(x_i) = 1 \), meaning the point
+          sits exactly on the edge of the street. So <b>only points on the
+          margin can have \( \alpha_i > 0 \)</b>. These are the support vectors,
+          and since \( \boldsymbol{\beta} = \sum_i \alpha_i y_i x_i \), they
+          alone determine the classifier. Every other point has \( \alpha_i =
+          0 \) and could be deleted without changing anything.
+        </p>
+        <p class="lead">
+          Why bother with the dual at all? Three reasons: (1) its constraints
+          are simple (\( \alpha_i \ge 0 \) plus one equality), which makes it
+          easy to solve; (2) the solution is <b>sparse</b>: most \( \alpha_i =
+          0 \); (3) it touches the data only through \( x_i^T x_j \), which
+          lets us swap in kernels.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="bias" class="section has-note">
+        <h1>Getting the Bias β₀</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>β₀ is not part of the dual, so recover it from KKT</li>
+            <li>Any margin support vector: \( \beta_0 = y_s - \sum_i \alpha_i y_i x_i^T x_s \)</li>
+            <li>Average over all margin SVs for numerical stability</li>
+            <li>No point on the margin: take the midpoint of the allowed interval</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The dual gives us \( \boldsymbol{\alpha} \), hence \(
+          \boldsymbol{\beta} = \sum_i \alpha_i y_i x_i \). But \( \beta_0 \)
+          vanished from the dual, so where does it come from?
+        </p>
+        <p class="lead">
+          From complementary slackness. Take any support vector \( x_s \) (one
+          with \( \alpha_s > 0 \)). It lies exactly on the margin, so \( y_s
+          f(x_s) = 1 \). Multiply both sides by \( y_s \) and use \( y_s^2 = 1
+          \):
+        </p>
+        <div class="math-center">
+          $$ y_s\big(\boldsymbol{\beta}^T x_s + \beta_0\big) = 1
+          \;\;\Rightarrow\;\; \boldsymbol{\beta}^T x_s + \beta_0 = y_s
+          \;\;\Rightarrow\;\; \boxed{\beta_0 = y_s - \sum_{i=1}^{n} \alpha_i y_i\,
+          x_i^T x_s} $$
+        </div>
+        <p class="lead">
+          In exact arithmetic every support vector gives the same \( \beta_0 \).
+          Numerically they differ slightly, so in practice we <b>average over
+          all margin support vectors</b> \( \mathcal{M} \):
+        </p>
+        <div class="math-center">
+          $$ \beta_0 = \frac{1}{|\mathcal{M}|}\sum_{s \in \mathcal{M}} \Big( y_s
+          - \sum_{i} \alpha_i y_i\, x_i^T x_s \Big) $$
+        </div>
+        <p class="lead">
+          The final classifier only ever needs inner products with the
+          support vectors:
+        </p>
+        <div class="math-center">
+          $$ \hat{f}(x) = \sum_{i \in \text{SV}} \alpha_i y_i\, x_i^T x +
+          \beta_0, \qquad \hat{y} = \text{sign}\big(\hat{f}(x)\big) $$
+        </div>
+        <div class="warning-box">
+          With the soft margin (next section), only support vectors with \( 0
+          &lt; \alpha_s &lt; C \) lie exactly on the margin, so only those may
+          be used. Occasionally (for very small \( C \)) every support vector
+          has \( \alpha_s = C \). Then the KKT conditions only pin \( \beta_0
+          \) down to an interval, and solvers such as libsvm take its midpoint.
+          The interactive figures on this page use exactly these rules.
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="soft" class="section has-note">
+        <h1>Soft Margin: Slack Variables &amp; the C Dial</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Slack \( \xi_i \ge 0 \) lets a point enter the street (\( \xi_i > 1 \) means misclassified)</li>
+            <li>\( \min \tfrac12\|\boldsymbol{\beta}\|^2 + C\sum\xi_i \)</li>
+            <li>Same dual, but with a box: \( 0 \le \alpha_i \le C \)</li>
+            <li>Small C: wide street, many SVs. Large C: narrow street, fits the data hard</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Real classes overlap, so the hard constraints cannot all hold. Give
+          each point a <b>slack</b> \( \xi_i \ge 0 \) that measures how far it
+          is allowed past its own edge of the street, and charge for it:
+        </p>
+        <div class="math-center">
+          $$ \min_{\boldsymbol{\beta},\,\beta_0,\,\boldsymbol{\xi}}\;
+          \frac{1}{2}\|\boldsymbol{\beta}\|^2 + C\sum_{i=1}^{n}\xi_i \qquad
+          \text{s.t.}\qquad y_i(\boldsymbol{\beta}^T x_i + \beta_0) \ge 1 -
+          \xi_i,\;\; \xi_i \ge 0 $$
+        </div>
+        <p class="lead">
+          \( 0 &lt; \xi_i \le 1 \) means the point is inside the street but on
+          the correct side; \( \xi_i > 1 \) means it is on the wrong side. So
+          \( \sum_i \xi_i \) is an upper bound on the number of training
+          mistakes. The <b>cost</b> \( C \) sets the exchange rate between a
+          wide street and few violations; the hard margin is \( C = \infty \).
+        </p>
+        <h2>The dual barely changes</h2>
+        <p class="lead">
+          Add multipliers \( \mu_i \ge 0 \) for the new constraints \( \xi_i
+          \ge 0 \):
+        </p>
+        <div class="math-center">
+          $$ L_P = \tfrac{1}{2}\|\boldsymbol{\beta}\|^2 + C\sum_i\xi_i - \sum_i
+          \alpha_i\big[y_i(\boldsymbol{\beta}^T x_i + \beta_0) - 1 +
+          \xi_i\big] - \sum_i \mu_i\xi_i $$
+        </div>
+        <p class="lead">
+          Differentiating in \( \boldsymbol{\beta} \) and \( \beta_0 \) gives
+          exactly the same two results as before. The new derivative is
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial L_P}{\partial \xi_i} = C - \alpha_i - \mu_i = 0
+          \;\;\Rightarrow\;\; \alpha_i = C - \mu_i \le C $$
+        </div>
+        <p class="lead">
+          Substituting, the \( \xi \) terms cancel completely (their total
+          coefficient is \( C - \alpha_i - \mu_i = 0 \)), and we get the
+          <b>same dual objective</b> \( L_D \). The only change is that each
+          multiplier is now boxed: \( 0 \le \alpha_i \le C \).
+        </p>
+        <h2>Three kinds of points</h2>
+        <p class="lead">
+          Complementary slackness now has two parts, \( \alpha_i[y_i f(x_i) - 1
+          + \xi_i] = 0 \) and \( \mu_i\xi_i = (C - \alpha_i)\xi_i = 0 \).
+          Together they sort every training point into one of three groups:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>\( \alpha_i \)</th><th>Then</th><th>Where the point is</th><th>Role</th></tr></thead>
+            <tbody>
+              <tr><td>\( \alpha_i = 0 \)</td><td>\( \xi_i = 0,\; y_i f(x_i) \ge 1 \)</td><td>outside the street, correct side</td><td>ignored</td></tr>
+              <tr><td>\( 0 &lt; \alpha_i &lt; C \)</td><td>\( \xi_i = 0,\; y_i f(x_i) = 1 \)</td><td>exactly on the edge</td><td>support vector; used for \( \beta_0 \)</td></tr>
+              <tr><td>\( \alpha_i = C \)</td><td>\( y_i f(x_i) = 1 - \xi_i \le 1 \)</td><td>inside the street or misclassified</td><td>support vector, pulling at full strength</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Overlapping classes. Slide C and watch the street. Green rings sit
+            exactly on the margin (0 &lt; α &lt; C); amber rings are at α = C,
+            and their dotted line is the slack ξ back to their own edge.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >C = <span class="readout" id="softCVal"></span> (log scale)
+              <input type="range" id="softC" min="-2" max="2.5" step="0.05" value="0"
+            /></label>
+          </div>
+          <div id="softPlot" style="min-height: 480px; margin-top: 12px"></div>
+          <div class="ctrl-row">
+            <span>support vectors: <span class="readout" id="softSV"></span></span>
+            <span>street width 2/‖β‖ = <span class="readout" id="softWidth"></span></span>
+            <span>Σξ = <span class="readout" id="softXi"></span></span>
+            <span>training errors: <span class="readout" id="softErr"></span></span>
+            <span>β₀ = <span class="readout" id="softB"></span></span>
+          </div>
+        </div>
+        <p class="lead">
+          Small \( C \) makes violations cheap: the street widens, many points
+          become support vectors, and the boundary is smooth and stable (high
+          bias, low variance). Large \( C \) makes violations expensive: the
+          street narrows to dodge every point, so the boundary depends on a
+          few points and can overfit (low bias, high variance). \( C \) is the
+          SVM's complexity dial, playing the role λ played for ridge, but the
+          other way round, as the next section shows.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="hinge" class="section has-note">
+        <h1>The Hinge-Loss View: SVM = Loss + Penalty</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>At the optimum \( \xi_i = [1 - y_i f(x_i)]_+ \)</li>
+            <li>SVM \( \iff \min \sum_i [1 - y_i f(x_i)]_+ \) \( +\, \tfrac{\lambda}{2}\|\boldsymbol{\beta}\|^2 \), \( \lambda = 1/C \)</li>
+            <li>Hinge is exactly zero past the margin, so the solution is sparse</li>
+            <li>Close cousin of L2-regularized logistic regression</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For fixed \( (\boldsymbol{\beta}, \beta_0) \) the optimizer makes each
+          slack as small as the constraints allow: \( \xi_i = \max(0, 1 - y_i
+          f(x_i)) \), written \( [1 - y_i f(x_i)]_+ \). Substitute that in and
+          divide by \( C \):
+        </p>
+        <div class="math-center">
+          $$ \min_{\boldsymbol{\beta},\,\beta_0}\; \sum_{i=1}^{n}\big[1 -
+          y_i f(x_i)\big]_+ + \frac{\lambda}{2}\|\boldsymbol{\beta}\|^2,
+          \qquad \lambda = \frac{1}{C} $$
+        </div>
+        <p class="lead">
+          No constraints left. It is an ordinary <b>loss + ridge penalty</b>
+          problem, exactly the template of regularized regression. The loss \(
+          [1 - yf]_+ \) is the <b>hinge loss</b>, and \( yf \) (the margin) plays
+          the role the residual played in regression.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Classification losses as functions of the margin yf (negative =
+            wrong side). The logistic loss is rescaled to pass through (0, 1).
+          </p>
+          <div id="lossPlot" style="min-height: 400px"></div>
+        </div>
+        <ul class="lead">
+          <li>
+            <b>Hinge vs logistic:</b> both have linear tails on the wrong side
+            (robust to outliers) and both fade on the right. But the logistic
+            loss is never exactly zero, so every point keeps a little
+            influence, while the hinge is <b>exactly zero for \( yf \ge 1 \)</b>.
+            Those points drop out entirely, which is why SVM solutions are
+            sparse in support vectors.
+          </li>
+          <li>
+            <b>Squared loss is a bad classification loss:</b> it penalizes
+            points with \( yf > 1 \), punishing confidently correct points for
+            being "too right" (the same problem we saw with linear regression
+            for classification).
+          </li>
+          <li>
+            <b>What each loss estimates:</b> minimized over the population, the
+            logistic loss recovers the log-odds, \( \log\frac{P(Y = 1|x)}{P(Y
+            = -1|x)} \), so it yields probabilities. The hinge loss only
+            recovers \( \text{sign}\big(P(Y = 1|x) - \tfrac{1}{2}\big) \): the
+            decision itself, not a probability. That is why an SVM gives
+            scores, not probabilities, unless you calibrate them afterwards.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="solving" class="section has-note">
+        <h1>How It's Actually Solved: SMO</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>The dual is a QP in \( n \) variables</li>
+            <li>SMO updates two \( \alpha \)'s at a time, in closed form</li>
+            <li>Two, because \( \sum \alpha_i y_i = 0 \) couples them</li>
+            <li>Kernel SVMs cost roughly \( O(n^2) \) to \( O(n^3) \); linear SVMs scale much further</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The dual is a QP with \( n \) variables, so any QP solver works for
+          small problems, but storing the \( n \times n \) matrix of inner
+          products quickly becomes the bottleneck. <b>Sequential Minimal
+          Optimization</b> (SMO, Platt 1998), the algorithm inside libsvm and
+          scikit-learn's <code>SVC</code>, takes the opposite approach: solve
+          the smallest possible sub-problem exactly, over and over.
+        </p>
+        <h2>Why two variables at a time?</h2>
+        <p class="lead">
+          Changing a single \( \alpha_i \) would break the constraint \(
+          \sum_i\alpha_i y_i = 0 \). Changing two together keeps it if they
+          move along the line
+        </p>
+        <div class="math-center">
+          $$ y_1\alpha_1 + y_2\alpha_2 = \text{constant}
+          \;\;\Rightarrow\;\; \alpha_1 = \gamma - y_1 y_2\,\alpha_2 $$
+        </div>
+        <p class="lead">
+          Substituting into \( L_D \) leaves a one-dimensional concave
+          quadratic in \( \alpha_2 \), whose maximum has a closed form. With
+          prediction errors \( E_i = f(x_i) - y_i \) and curvature \( \eta =
+          K_{11} + K_{22} - 2K_{12} \) (which equals \( \|x_1 - x_2\|^2 \) for
+          the linear kernel):
+        </p>
+        <div class="math-center">
+          $$ \alpha_2^{\text{new}} = \alpha_2 + \frac{y_2\,(E_1 - E_2)}{\eta},
+          \qquad \text{then clip to } [L, H], \qquad \alpha_1^{\text{new}} =
+          \alpha_1 + y_1y_2\,(\alpha_2 - \alpha_2^{\text{new}}) $$
+        </div>
+        <p class="lead">
+          The clipping keeps both multipliers in the box \( [0, C] \) while
+          staying on the line: \( L = \max(0, \alpha_2 - \alpha_1),\; H =
+          \min(C, C + \alpha_2 - \alpha_1) \) if \( y_1 \ne y_2 \), and \( L =
+          \max(0, \alpha_1 + \alpha_2 - C),\; H = \min(C, \alpha_1 + \alpha_2)
+          \) if \( y_1 = y_2 \). After each step \( \beta_0 \) is refreshed
+          from whichever of the two points is now on the margin, using the
+          rule from the β₀ section.
+        </p>
+        <p class="lead">
+          Which pair? SMO picks a first point that <b>violates the KKT
+          conditions</b>, then a partner that maximizes \( |E_1 - E_2| \) (the
+          biggest step). It stops when every point satisfies KKT within a
+          tolerance. Since each step increases \( L_D \) and the problem is
+          convex, it converges to the global optimum.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Real SMO on the overlapping data (C = 1), replayed step by step.
+            Yellow rings mark the pair being optimized; dot size shows α. The
+            dual objective climbs monotonically to its optimum.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="smoStep">Next pair ›</button>
+            <button class="pill-btn" id="smoPlay">▶ Play</button>
+            <button class="pill-btn" id="smoReset">↺ Reset</button>
+            <span>update <span class="readout" id="smoK"></span> of <span class="readout" id="smoTotal"></span></span>
+            <span>L_D = <span class="readout" id="smoDualVal"></span></span>
+            <span>points with α &gt; 0: <span class="readout" id="smoNSV"></span></span>
+          </div>
+          <div class="viz-row">
+            <div id="smoPlot"></div>
+            <div id="smoDual"></div>
+          </div>
+        </div>
+        <h2>At scale</h2>
+        <ul class="lead">
+          <li>
+            Kernel SVMs need roughly \( O(n^2) \) to \( O(n^3) \) time and the
+            kernel matrix in memory. That is comfortable for tens of thousands
+            of points, painful beyond.
+          </li>
+          <li>
+            <b>Linear</b> SVMs scale much further: dual coordinate descent
+            (LIBLINEAR, scikit-learn's <code>LinearSVC</code>) or stochastic
+            sub-gradient descent on the hinge loss (Pegasos,
+            <code>SGDClassifier(loss="hinge")</code>).
+          </li>
+          <li>
+            For kernels on big data, approximate the feature map with Nyström
+            or random Fourier features, then train a linear SVM.
+          </li>
+        </ul>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="kernels" class="section has-note">
+        <h1>The Kernel Trick</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Map \( x \to \phi(x) \); a linear SVM there is non-linear here</li>
+            <li>The dual only needs \( K(x, x') = \phi(x)^T\phi(x') \)</li>
+            <li>Compute \( K \) directly and never build \( \phi \)</li>
+            <li>Valid kernel: every Gram matrix is positive semi-definite</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A linear boundary cannot separate a ring from its centre. But add
+          the feature \( x_1^2 + x_2^2 \) and the ring floats above the centre,
+          so a flat plane separates them. A plane in the lifted space becomes
+          a <b>circle</b> back in the original space.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Two rings, lifted with z = x₁² + x₂². A linear SVM in 3D finds the
+            plane; where it cuts the bowl is a circle of radius ≈
+            <span class="readout" id="liftR"></span> in the original plane.
+            Drag to rotate.
+          </p>
+          <div id="liftPlot" style="min-height: 480px"></div>
+        </div>
+        <h2>The trick</h2>
+        <p class="lead">
+          In general, map every input through a feature map \( \phi \) and run
+          the SVM on \( \phi(x) \). Look back at the dual and the decision
+          function: the data only ever appears inside inner products. So we
+          only need
+        </p>
+        <div class="math-center">
+          $$ K(x, x') = \phi(x)^T\phi(x') $$
+        </div>
+        <div class="math-center">
+          $$ L_D = \sum_i\alpha_i - \frac{1}{2}\sum_{i,j}\alpha_i\alpha_j y_i y_j
+          K(x_i, x_j), \qquad \hat{f}(x) = \sum_{i \in \text{SV}}\alpha_i y_i
+          K(x_i, x) + \beta_0 $$
+        </div>
+        <p class="lead">
+          and \( \beta_0 \) comes from the same KKT rule with \( K \) in place
+          of the inner product. <b>We never need \( \phi \) itself.</b> Take
+          the degree-2 polynomial kernel in two dimensions and expand it:
+        </p>
+        <div class="math-center">
+          $$ (1 + x^Tx')^2 = 1 + 2x_1x_1' + 2x_2x_2' + x_1^2x_1'^2 +
+          x_2^2x_2'^2 + 2x_1x_2x_1'x_2' $$
+        </div>
+        <div class="math-center">
+          $$ = \phi(x)^T\phi(x') \quad\text{with}\quad \phi(x) = \big(1,\;
+          \sqrt{2}x_1,\; \sqrt{2}x_2,\; x_1^2,\; x_2^2,\; \sqrt{2}x_1x_2\big) $$
+        </div>
+        <p class="lead">
+          The left side costs one inner product and a square; the right side
+          needs a 6-dimensional feature vector. With \( p = 100 \) inputs and
+          degree 5, the explicit feature space has about 96 million dimensions,
+          while the kernel is still a single inner product raised to a power.
+        </p>
+        <h2>The RBF kernel: infinitely many features</h2>
+        <p class="lead">
+          The most popular kernel is the radial basis function (Gaussian)
+          kernel \( K(x, x') = \exp(-\gamma\|x - x'\|^2) \). In one dimension,
+          factor it and expand the last exponential as a power series:
+        </p>
+        <div class="math-center">
+          $$ e^{-\gamma(x - x')^2} = e^{-\gamma x^2}e^{-\gamma x'^2}e^{2\gamma
+          xx'} = \sum_{k=0}^{\infty}\underbrace{\Big(e^{-\gamma
+          x^2}\sqrt{\tfrac{(2\gamma)^k}{k!}}\,x^k\Big)}_{\phi_k(x)}
+          \underbrace{\Big(e^{-\gamma
+          x'^2}\sqrt{\tfrac{(2\gamma)^k}{k!}}\,x'^k\Big)}_{\phi_k(x')} $$
+        </div>
+        <p class="lead">
+          An inner product of <b>infinite-dimensional</b> feature vectors,
+          computed in one line. The fitted function \( \hat{f}(x) = \sum \alpha_i
+          y_i e^{-\gamma\|x_i - x\|^2} + \beta_0 \) is a sum of Gaussian bumps
+          centred on the support vectors. \( \gamma \) sets the bump width (about
+          \( 1/\sqrt{\gamma} \)): a large \( \gamma \) gives narrow bumps that can
+          wrap around single points (overfitting), and a small \( \gamma \) gives
+          wide bumps and a nearly linear boundary.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Pick a dataset and a kernel, then tune C (and γ or the degree).
+            Colour is the decision value f(x); lines show f = −1, 0, +1; yellow
+            rings are support vectors.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"
+              ><span class="lbl">data</span>
+              <button class="pill-btn active" data-kset="circles">Rings</button>
+              <button class="pill-btn" data-kset="xor">XOR</button>
+              <button class="pill-btn" data-kset="blobs">Overlapping blobs</button></span
+            >
+            <span class="pill-group"
+              ><span class="lbl">kernel</span>
+              <button class="pill-btn" data-kker="linear">Linear</button>
+              <button class="pill-btn" data-kker="poly">Polynomial</button>
+              <button class="pill-btn active" data-kker="rbf">RBF</button></span
+            >
+          </div>
+          <div class="ctrl-row">
+            <label
+              >C = <span class="readout" id="kerCVal"></span>
+              <input type="range" id="kerC" min="-2" max="3" step="0.05" value="0"
+            /></label>
+            <label id="kerGWrap"
+              >γ = <span class="readout" id="kerGVal"></span>
+              <input type="range" id="kerG" min="-2" max="1.5" step="0.05" value="-0.3"
+            /></label>
+            <label id="kerDWrap"
+              >degree = <span class="readout" id="kerDVal"></span>
+              <input type="range" id="kerD" min="1" max="6" step="1" value="2"
+            /></label>
+          </div>
+          <div id="kerPlot" style="min-height: 500px; margin-top: 12px"></div>
+          <div class="ctrl-row">
+            <span>support vectors: <span class="readout" id="kerSV"></span></span>
+            <span>training accuracy: <span class="readout" id="kerAcc"></span></span>
+          </div>
+        </div>
+        <h2>Which functions are valid kernels?</h2>
+        <p class="lead">
+          \( K \) must really be an inner product in <i>some</i> feature space.
+          The practical test (Mercer's condition): \( K \) is symmetric and,
+          for any finite set of points, the Gram matrix \( [K(x_i, x_j)] \) is
+          positive semi-definite. That keeps the dual concave, so the QP still
+          has a single optimum. Sums, positive multiples and products of valid
+          kernels are valid, so kernels can be built like Lego. (The sigmoid
+          kernel \( \tanh(\kappa_1 x^Tx' + \kappa_2) \) violates this for some
+          parameters, one reason it is rarely used.)
+        </p>
+        <div class="warning-box">
+          Kernels are not magic against the curse of dimensionality. An RBF
+          or polynomial kernel treats every input direction alike; it cannot
+          discover that only 2 of 50 features matter. Irrelevant or badly
+          scaled features dilute the distances and hurt badly, so feature
+          scaling and selection still matter.
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="svr" class="section has-note">
+        <h1>Support Vector Regression</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>ε-insensitive loss: errors smaller than ε cost nothing</li>
+            <li>Fit a tube of half-width ε that is as flat as possible</li>
+            <li>\( \hat{f}(x) = \) \( \sum_i(\alpha_i - \alpha_i^*)K(x_i, x) + \beta_0 \)</li>
+            <li>Support vectors: points on or outside the tube</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The same machinery works for regression with one new loss, the
+          <b>ε-insensitive loss</b>:
+        </p>
+        <div class="math-center">
+          $$ V_\varepsilon(r) = \max(0,\, |r| - \varepsilon) = \begin{cases} 0 &
+          |r| \le \varepsilon \\ |r| - \varepsilon & \text{otherwise}
+          \end{cases} $$
+        </div>
+        <p class="lead">
+          Residuals inside \( \pm\varepsilon \) are free; beyond that the loss
+          grows linearly. Compare Huber's robust loss (quadratic near zero,
+          linear tails): SVR shares the robust linear tails, but goes further
+          and completely ignores small errors. That is the regression
+          version of "points outside the street don't matter".
+        </p>
+        <h2>Primal and dual</h2>
+        <p class="lead">
+          Two slacks per point, one for being above the tube and one for being
+          below:
+        </p>
+        <div class="math-center">
+          $$ \min\; \frac{1}{2}\|\boldsymbol{\beta}\|^2 +
+          C\sum_i(\xi_i + \xi_i^*) \quad\text{s.t.}\quad y_i - f(x_i) \le
+          \varepsilon + \xi_i,\;\; f(x_i) - y_i \le \varepsilon + \xi_i^*,\;\;
+          \xi_i, \xi_i^* \ge 0 $$
+        </div>
+        <p class="lead">
+          With multipliers \( \alpha_i \) (upper constraint) and \( \alpha_i^*
+          \) (lower), the same steps as before give \( \boldsymbol{\beta} =
+          \sum_i(\alpha_i - \alpha_i^*)x_i \), \( \sum_i(\alpha_i - \alpha_i^*)
+          = 0 \), boxes \( 0 \le \alpha_i, \alpha_i^* \le C \), and the dual
+        </p>
+        <div class="math-center">
+          $$ \max\; -\frac{1}{2}\sum_{i,j}(\alpha_i - \alpha_i^*)(\alpha_j -
+          \alpha_j^*)K(x_i, x_j) - \varepsilon\sum_i(\alpha_i + \alpha_i^*) +
+          \sum_i y_i(\alpha_i - \alpha_i^*) $$
+        </div>
+        <div class="math-center">
+          $$ \hat{f}(x) = \sum_{i}(\alpha_i - \alpha_i^*)\,K(x_i, x) + \beta_0 $$
+        </div>
+        <p class="lead">
+          Kernels plug in exactly as before. Complementary slackness again
+          does the sorting: points strictly inside the tube have \( \alpha_i =
+          \alpha_i^* = 0 \) and drop out; a point cannot be above and below the
+          tube at once, so \( \alpha_i\alpha_i^* = 0 \). And \( \beta_0 \) comes
+          from points sitting exactly on an edge of the tube:
+        </p>
+        <div class="math-center">
+          $$ 0 &lt; \alpha_i &lt; C:\;\; \beta_0 = y_i - \varepsilon - \sum_j(\alpha_j -
+          \alpha_j^*)K_{ij}, \qquad 0 &lt; \alpha_i^* &lt; C:\;\; \beta_0 = y_i +
+          \varepsilon - \sum_j(\alpha_j - \alpha_j^*)K_{ij} $$
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">
+            RBF support vector regression. Widen ε and watch points fall inside
+            the tube and stop being support vectors; raise C to punish points
+            outside it; raise γ to let the curve wiggle.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >ε = <span class="readout" id="svrEVal"></span>
+              <input type="range" id="svrE" min="0" max="0.8" step="0.01" value="0.2"
+            /></label>
+            <label
+              >C = <span class="readout" id="svrCVal"></span>
+              <input type="range" id="svrC" min="-1" max="2.5" step="0.05" value="1"
+            /></label>
+            <label
+              >γ = <span class="readout" id="svrGVal"></span>
+              <input type="range" id="svrG" min="-1.5" max="1.3" step="0.05" value="-0.3"
+            /></label>
+          </div>
+          <div id="svrPlot" style="min-height: 430px; margin-top: 12px"></div>
+          <div class="ctrl-row">
+            <span>support vectors: <span class="readout" id="svrSV"></span></span>
+          </div>
+        </div>
+        <p class="lead">
+          ε is measured in the units of \( y \), so scale the target (or choose
+          ε relative to the noise level). It is a third tuning knob alongside
+          \( C \) and the kernel parameters.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="practice" class="section has-note">
+        <h1>SVMs in Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Always scale features</li>
+            <li>Grid-search C and γ on a log scale with cross-validation</li>
+            <li>Scores, not probabilities: calibrate if you need them</li>
+            <li><code>SVC</code> for small/medium data, <code>LinearSVC</code> for large</li>
+          </ul>
+        </aside>
+        <ul class="lead">
+          <li>
+            <b>Scale your features.</b> Unlike trees, SVMs depend on inner
+            products and distances, so a feature measured in thousands swamps
+            one measured in fractions. Put <code>StandardScaler</code> and the
+            SVM in one <code>Pipeline</code>.
+          </li>
+          <li>
+            <b>Tune C and γ together</b> on a logarithmic grid (for example \(
+            C \in \{10^{-2}, \dots, 10^{3}\} \), \( \gamma \in \{10^{-4}, \dots,
+            10^{1}\} \)) with cross-validation. They interact: a large γ can be
+            tamed by a smaller C. scikit-learn's default
+            <code>gamma="scale"</code> uses \( 1/(p \cdot \mathrm{Var}(X)) \).
+          </li>
+          <li>
+            <b>Multi-class</b> problems are reduced to binary ones:
+            one-vs-one (\( K(K-1)/2 \) classifiers with a vote, used by
+            <code>SVC</code>/libsvm) or one-vs-rest (\( K \) classifiers, used
+            by <code>LinearSVC</code>).
+          </li>
+          <li>
+            <b>Probabilities.</b> The hinge loss only targets the sign, so
+            raw decision values are not probabilities. <b>Platt scaling</b>
+            fits a sigmoid \( P(y = 1 \mid f) = 1/(1 + e^{Af + B}) \) to
+            held-out decision values. That is what
+            <code>probability=True</code> does, using internal cross-validation,
+            which makes training noticeably slower.
+          </li>
+          <li>
+            <b>Imbalanced classes:</b> use a larger \( C \) for the rare class
+            (<code>class_weight="balanced"</code>), so violations there cost
+            more.
+          </li>
+        </ul>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th></th><th>SVM</th><th>Logistic regression</th></tr></thead>
+            <tbody>
+              <tr><td><b>Loss</b></td><td>hinge, exactly zero past the margin</td><td>log-loss, never exactly zero</td></tr>
+              <tr><td><b>Solution</b></td><td>sparse: only support vectors matter</td><td>every point contributes</td></tr>
+              <tr><td><b>Output</b></td><td>a score (calibrate for probabilities)</td><td>a probability</td></tr>
+              <tr><td><b>Non-linear</b></td><td>kernels, cheaply, thanks to sparsity</td><td>possible with kernels, but dense and costly</td></tr>
+              <tr><td><b>Shines when</b></td><td>medium-sized data, clear margins, many features (text)</td><td>you need calibrated probabilities or coefficients to interpret</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="takeaway">
+          One thread runs through the whole page: maximize the margin, write
+          the Lagrangian, and let the KKT conditions do the work. They show
+          that only support vectors matter, they hand you β₀, and because the
+          dual sees only inner products, they turn a linear method into a
+          non-linear one through kernels.
+        </p>
+        <p class="refs">
+          <b>References:</b> Hastie, Tibshirani &amp; Friedman,
+          <i>The Elements of Statistical Learning</i> (2nd ed., freely available
+          from the authors); Cortes &amp; Vapnik, "Support-Vector Networks"
+          (1995); Platt, "Sequential Minimal Optimization" (1998); Schölkopf
+          &amp; Smola, <i>Learning with Kernels</i> (2002); scikit-learn
+          documentation, Support Vector Machines.
+        </p>
+        <nav class="page-nav">
+          <a href="../decision-trees/decision-trees.html">← Decision Trees</a>
+          <span class="soon">Next: Random Forest (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="svm-engine.js"></script>
+    <script src="svm.js"></script>
+  </body>
+</html>

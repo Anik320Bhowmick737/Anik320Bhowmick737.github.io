@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Distributions | AI Notes</title>
+    <meta name="description" content="A field guide to probability distributions for machine learning: Bernoulli, binomial, Poisson, exponential, Gamma, Gaussian, Student-t, multivariate Gaussian, Beta, Dirichlet, conjugate priors and the exponential family, with interactive visualizations." />
+    <meta property="og:title" content="A Field Guide to Distributions | AI Beyond the Surface" />
+    <meta property="og:description" content="How the common distributions are built from each other, conjugate priors, the multivariate Gaussian and the exponential family, with interactive visualizations." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Distributions</h2>
+      <a href="#family" class="nav">The Family Map</a>
+      <a href="#discrete" class="nav">Counting: Discrete</a>
+      <a href="#waiting" class="nav">Waiting Times</a>
+      <a href="#gaussian" class="nav">The Gaussian &amp; Relatives</a>
+      <a href="#mvn" class="nav">Multivariate Gaussian</a>
+      <a href="#conjugate" class="nav">Beta, Dirichlet &amp; Conjugacy</a>
+      <a href="#expfam" class="nav">Exponential Family</a>
+      <a href="../index.html#math" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#math">Math Refreshers</a>
+        <span>›</span>
+        <span>Distributions</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="family" class="section has-note">
+        <h1>A Field Guide to Distributions</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A handful of distributions cover most of ML</li>
+            <li>They are built from each other, not memorised separately</li>
+            <li>Pick by the data's shape: counts, waits, reals, proportions</li>
+            <li>The exponential family unifies almost all of them</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <a href="../probability/probability.html">Probability</a> page
+          gave us the language: random variables, PMFs, PDFs, expectation.
+          This page is the vocabulary. Every model on this site is a choice of
+          distribution in disguise: squared error assumes Gaussian noise,
+          cross-entropy assumes a Bernoulli or categorical output, and every
+          Bayesian method needs a prior.
+        </p>
+        <p class="lead">
+          The good news is that there is not much to memorise. Almost every
+          common distribution comes from a coin flip, a waiting time or a sum,
+          and they turn into one another in limits.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The family tree. Switch to "conjugate priors" to see which
+            distribution serves as the prior for which.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"
+              ><span class="lbl">show</span>
+              <button class="pill-btn active" data-fam="build">how they are built</button>
+              <button class="pill-btn" data-fam="conj">conjugate priors</button></span
+            >
+          </div>
+          <div id="famMap" style="margin-top: 10px"></div>
+          <p class="viz-caption below" id="famInfo" style="min-height: 3.2em"></p>
+        </div>
+        <h2>Which distribution, when?</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Your quantity is…</th><th>Reach for</th><th>Where it shows up in ML</th></tr></thead>
+            <tbody>
+              <tr><td>yes / no</td><td>Bernoulli</td><td>logistic regression, binary cross-entropy</td></tr>
+              <tr><td>one of K classes</td><td>Categorical</td><td>softmax output, multi-class cross-entropy</td></tr>
+              <tr><td>a count of events</td><td>Poisson (or binomial if there is a cap n)</td><td>Poisson regression, arrivals, word counts</td></tr>
+              <tr><td>a waiting time</td><td>Exponential, Gamma</td><td>survival analysis, queueing, reliability</td></tr>
+              <tr><td>a real number with noise</td><td>Gaussian (Student-t if outliers)</td><td>linear regression, Kalman filters, VAEs</td></tr>
+              <tr><td>a vector of correlated reals</td><td>Multivariate Gaussian</td><td>PCA, Gaussian processes, LDA/QDA, GMMs</td></tr>
+              <tr><td>a probability or proportion</td><td>Beta</td><td>Bayesian A/B tests, Thompson sampling</td></tr>
+              <tr><td>a vector of proportions</td><td>Dirichlet</td><td>topic models, smoothing in Naive Bayes</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="discrete" class="section has-note">
+        <h1>Counting: Discrete Distributions</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Bernoulli: one trial; binomial: successes in n trials</li>
+            <li>Geometric: trials until the first success (memoryless)</li>
+            <li>Poisson = binomial with many trials and rare success</li>
+            <li>Poisson's mean equals its variance</li>
+            <li>Categorical / multinomial: the same with K outcomes</li>
+          </ul>
+        </aside>
+        <h2>Bernoulli and binomial</h2>
+        <p class="lead">
+          A <b>Bernoulli</b> variable is a single coin flip: \( X = 1 \) with
+          probability \( p \), otherwise 0. Compactly, \( p_X(x) = p^x(1 -
+          p)^{1 - x} \), the exact expression whose negative log is the binary
+          cross-entropy loss. Its mean is \( p \) and its variance \( p(1 - p)
+          \), largest at \( p = 0.5 \).
+        </p>
+        <p class="lead">
+          Add up \( n \) independent Bernoulli(\( p \)) flips and you get a
+          <b>binomial</b> count. Any particular sequence with \( k \) successes
+          has probability \( p^k(1 - p)^{n - k} \), and there are \(
+          \binom{n}{k} \) such sequences:
+        </p>
+        <div class="math-center">
+          $$ p_X(k) = \binom{n}{k} p^k (1 - p)^{n - k}, \qquad \mathbb{E}[X] =
+          np, \qquad \mathrm{Var}(X) = np(1 - p) $$
+        </div>
+        <p class="lead">
+          The mean and variance need no algebra with the formula: the mean
+          follows from linearity, and the variance from independence (variances
+          of independent terms add).
+        </p>
+        <h2>Geometric: waiting for the first success</h2>
+        <p class="lead">
+          The number of trials until the first success is <b>geometric</b>: \(
+          p_X(k) = (1 - p)^{k - 1}p \) for \( k = 1, 2, \dots \), with mean \( 1/p
+          \). It is <b>memoryless</b>: having failed 10 times changes nothing
+          about the wait still ahead, since the coin has no memory. Its
+          continuous-time cousin is the exponential distribution in the next
+          section.
+        </p>
+        <h2>Poisson: many chances, each one rare</h2>
+        <p class="lead">
+          A busy airport has hundreds of landings a day, and each one has a
+          tiny chance of a go-around. The count is binomial with huge \( n \)
+          and tiny \( p \). Keep the expected number \( \lambda = np \) fixed and
+          let \( n \to \infty \):
+        </p>
+        <div class="math-center">
+          $$ \binom{n}{k}\Big(\frac{\lambda}{n}\Big)^k\Big(1 -
+          \frac{\lambda}{n}\Big)^{n - k} = \underbrace{\frac{n(n - 1)\cdots(n - k +
+          1)}{n^k}}_{\to\, 1} \cdot \frac{\lambda^k}{k!} \cdot
+          \underbrace{\Big(1 - \frac{\lambda}{n}\Big)^{n}}_{\to\, e^{-\lambda}}
+          \cdot \underbrace{\Big(1 - \frac{\lambda}{n}\Big)^{-k}}_{\to\, 1}
+          \;\longrightarrow\; e^{-\lambda}\frac{\lambda^k}{k!} $$
+        </div>
+        <p class="lead">
+          That is the <b>Poisson</b> PMF. It needs only the rate \( \lambda \),
+          not \( n \) or \( p \) separately. Because \( np(1 - p) \to np \), its
+          mean and variance are both \( \lambda \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Binomial(n, λ/n) next to Poisson(λ). With a few trials they differ;
+            push n up and the binomial bars melt into the Poisson ones. The
+            total variation distance measures the gap.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >trials n = <span class="readout" id="bpNVal"></span>
+              <input type="range" id="bpN" min="0" max="20" step="1" value="7"
+            /></label>
+            <label
+              >expected count λ = <span class="readout" id="bpLamVal"></span>
+              <input type="range" id="bpLam" min="0.5" max="10" step="0.5" value="3"
+            /></label>
+            <button class="pill-btn" id="bpPlay">▶ Play n = 1 → 1000</button>
+          </div>
+          <div id="bpPlot" style="min-height: 400px"></div>
+          <div class="ctrl-row">
+            <span>p = λ/n = <span class="readout" id="bpP"></span></span>
+            <span>total variation distance = <span class="readout" id="bpTV"></span></span>
+            <span>variance, binomial vs Poisson: <span class="readout" id="bpVar"></span></span>
+          </div>
+        </div>
+        <div class="viz-box warning-box">
+          <p class="lead">
+            Mean = variance is a strong assumption. Real counts (customer
+            visits, insurance claims, gene reads) are often
+            <b>overdispersed</b>: their variance exceeds their mean, because the
+            rate itself varies between units. Then a Poisson model is
+            overconfident, and a negative binomial (a Poisson whose rate has a
+            Gamma prior, see below) is the usual fix.
+          </p>
+        </div>
+        <h2>Categorical and multinomial</h2>
+        <p class="lead">
+          With K outcomes instead of two, a single draw is <b>categorical</b>:
+          \( P(X = k) = p_k \) with \( \sum_k p_k = 1 \). Writing the outcome as a
+          one-hot vector \( \mathbf{x} \), the PMF is \( \prod_k p_k^{x_k} \),
+          whose negative log is the multi-class cross-entropy. The counts \(
+          (m_1, \dots, m_K) \) after \( n \) independent draws are
+          <b>multinomial</b>:
+        </p>
+        <div class="math-center">
+          $$ P(m_1, \dots, m_K) = \frac{n!}{m_1!\cdots m_K!}\; p_1^{m_1}\cdots
+          p_K^{m_K} $$
+        </div>
+        <p class="lead">
+          That is the bag-of-words model behind multinomial Naive Bayes: a
+          document is a multinomial draw of word counts.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="waiting" class="section has-note">
+        <h1>Waiting Times: Exponential, Gamma &amp; the Poisson Process</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Poisson process: events at rate λ, independent, one at a time</li>
+            <li>Counts in a window of length t: Poisson(λt)</li>
+            <li>Gaps between events: Exponential(λ), memoryless</li>
+            <li>Time to the k-th event: Gamma(k, λ)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Chop time into tiny slots of length \( \delta \), and let each slot
+          contain an arrival with probability \( \lambda\delta \), independently.
+          As \( \delta \to 0 \) this becomes the <b>Poisson process</b>, the
+          continuous-time version of coin flipping. It describes flights
+          arriving at an approach fix, requests hitting a server or radioactive
+          decays. The coin-flip picture explains all of its properties at
+          once:
+        </p>
+        <ul class="lead">
+          <li>
+            The <b>count</b> in a window of length \( t \) is binomial with \( n
+            = t/\delta \) slots and success probability \( \lambda\delta \), so
+            in the limit it is <b>Poisson(\( \lambda t \))</b>.
+          </li>
+          <li>
+            The wait \( T \) for the next arrival exceeds \( t \) exactly when
+            the window \( [0, t] \) is empty: \( P(T > t) = e^{-\lambda t} \).
+            Differentiating gives the <b>exponential</b> density \( f_T(t) =
+            \lambda e^{-\lambda t} \), with mean \( 1/\lambda \).
+          </li>
+          <li>
+            The time to the \( k \)-th arrival is a sum of \( k \) independent
+            exponential gaps, which has the <b>Gamma(\( k, \lambda \))</b> density
+          </li>
+        </ul>
+        <div class="math-center">
+          $$ f_{Y_k}(y) = \frac{\lambda^k y^{k - 1} e^{-\lambda y}}{(k - 1)!},
+          \qquad y \ge 0, \qquad \mathbb{E}[Y_k] = \frac{k}{\lambda},\;\;
+          \mathrm{Var}(Y_k) = \frac{k}{\lambda^2} $$
+        </div>
+        <p class="lead">
+          The general Gamma\( (a, b) \) replaces \( (k - 1)! \) with \(
+          \Gamma(a) \), so the shape \( a \) need not be a whole number:
+          \( f(y) \propto y^{a - 1}e^{-by} \).
+        </p>
+        <h2>No memory</h2>
+        <p class="lead">
+          Since the slots are independent, having waited \( s \) hours tells
+          you nothing about the future:
+        </p>
+        <div class="math-center">
+          $$ P(T > s + t \mid T > s) = \frac{e^{-\lambda(s + t)}}{e^{-\lambda
+          s}} = e^{-\lambda t} = P(T > t) $$
+        </div>
+        <p class="lead">
+          The exponential is the only continuous distribution with this
+          property. It is a good model for random shocks, and a poor one for
+          wear-out: an old engine part is more likely to fail than a new one.
+          In survival analysis, the Weibull and Gamma relax exactly this
+          assumption.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A simulated Poisson process of arrivals, played live at one hour per second. Top: the first 8 hours,
+            with the count in each hour. Bottom left: counts per hour across 500
+            hours against the Poisson PMF. Bottom right: gaps between arrivals
+            against the exponential density. Raise k to wait for the k-th
+            arrival instead, and the exponential becomes a Gamma.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >arrival rate λ (per hour) = <span class="readout" id="ppRateVal"></span>
+              <input type="range" id="ppRate" min="0.5" max="8" step="0.5" value="3"
+            /></label>
+            <label
+              >wait for arrival number k = <span class="readout" id="ppKVal"></span>
+              <input type="range" id="ppK" min="1" max="10" step="1" value="1"
+            /></label>
+            <button class="pill-btn" id="ppLive">▶ Watch arrivals live</button>
+            <button class="pill-btn" id="ppNew">Simulate again</button>
+          </div>
+          <div id="ppTimeline" style="height: 150px"></div>
+          <div class="viz-row">
+            <div id="ppCounts"></div>
+            <div id="ppWait"></div>
+          </div>
+          <div class="ctrl-row">
+            <span>counts per hour: <span class="readout" id="ppCountStats"></span></span>
+          </div>
+          <p class="viz-caption below">
+            Memorylessness, checked on the simulated gaps:
+            <span class="readout" id="ppMem"></span>
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="gaussian" class="section has-note">
+        <h1>The Gaussian and Its Relatives</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( \mathcal{N}(\mu, \sigma^2) \): closed under shifts, scales and independent sums</li>
+            <li>Why everywhere: CLT, maximum entropy, convenience</li>
+            <li>Chi-square: a sum of squared standard normals</li>
+            <li>Student-t: a normal with uncertain variance, heavy tails</li>
+          </ul>
+        </aside>
+        <div class="math-center">
+          $$ \mathcal{N}(x \mid \mu, \sigma^2) = \frac{1}{\sqrt{2\pi\sigma^2}}
+          \exp\!\Big(-\frac{(x - \mu)^2}{2\sigma^2}\Big) $$
+        </div>
+        <p class="lead">
+          The Gaussian is easy to work with because it stays Gaussian. If \( X
+          \sim \mathcal{N}(\mu, \sigma^2) \), then \( aX + b \sim \mathcal{N}(a\mu
+          + b, a^2\sigma^2) \), and the sum of independent Gaussians is Gaussian
+          with means and variances added. Its log-density is a quadratic, so
+          maximising a Gaussian likelihood is the same as minimising squared
+          error: this is the link between least squares and maximum likelihood
+          from the linear regression page.
+        </p>
+        <h2>Why it is everywhere</h2>
+        <ul class="lead">
+          <li>
+            <b>The central limit theorem:</b> any total of many small
+            independent effects is approximately Gaussian (see the Probability
+            page).
+          </li>
+          <li>
+            <b>Maximum entropy:</b> among all distributions on the real line
+            with a given mean and variance, the Gaussian has the largest
+            entropy. It assumes the least beyond those two numbers.
+          </li>
+          <li>
+            <b>Convenience:</b> sums, conditionals, marginals and products of
+            Gaussians are all Gaussian, so the algebra stays in closed form.
+          </li>
+        </ul>
+        <h2>Chi-square and Student-t</h2>
+        <p class="lead">
+          If \( Z_1, \dots, Z_k \) are independent standard normals, then \(
+          Z_1^2 + \dots + Z_k^2 \) is <b>chi-square</b> with \( k \) degrees of
+          freedom, which is the Gamma\( (k/2, 1/2) \) distribution. It is what
+          the sample variance of Gaussian data follows (after scaling), and what
+          goodness-of-fit statistics are compared against.
+        </p>
+        <p class="lead">
+          The <b>Student-t</b> with \( \nu \) degrees of freedom is \( Z/\sqrt{V/\nu}
+          \) with \( V \sim \chi^2_\nu \) independent of \( Z \). Equivalently, it is
+          a Gaussian whose precision \( 1/\sigma^2 \) is drawn from a Gamma and
+          then averaged out: a mixture of Gaussians of different widths.
+        </p>
+        <div class="math-center">
+          $$ f(x) = \frac{\Gamma\!\big(\frac{\nu + 1}{2}\big)}{\sqrt{\nu\pi}\;
+          \Gamma\!\big(\frac{\nu}{2}\big)}\Big(1 + \frac{x^2}{\nu}\Big)^{-\frac{\nu +
+          1}{2}} $$
+        </div>
+        <p class="lead">
+          The tails decay like a power of \( x \) instead of like \( e^{-x^2/2}
+          \), so extreme values are far more likely. As \( \nu \to \infty \) it
+          becomes the standard normal, and at \( \nu = 1 \) it is the Cauchy
+          distribution, which has no mean at all.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Normal vs Student-t. On a linear scale they look alike; switch to a
+            log scale to see the tails, where the difference lives.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >degrees of freedom ν = <span class="readout" id="tNuVal"></span>
+              <input type="range" id="tNu" min="1" max="30" step="1" value="3"
+            /></label>
+            <span class="pill-group"
+              ><span class="lbl">y-axis</span>
+              <button class="pill-btn active" data-tscale="linear">linear</button>
+              <button class="pill-btn" data-tscale="log">log</button></span
+            >
+            <button class="pill-btn" id="tPlay">▶ Play ν = 1 → 30</button>
+          </div>
+          <div id="tPlot" style="min-height: 400px"></div>
+          <div class="ctrl-row">
+            <span>P(|X| &gt; 3): <span class="readout" id="tTail"></span></span>
+            <span>variance of the t: <span class="readout" id="tVarOut"></span></span>
+          </div>
+        </div>
+        <div class="viz-box important-box">
+          <p class="lead">
+            Why this matters: a Gaussian likelihood treats a point 6σ away as
+            nearly impossible, so a single outlier can drag a least-squares fit
+            far off. A Student-t likelihood expects occasional large errors and
+            barely moves. This is the idea behind <b>robust regression</b>, and
+            the t also appears in every t-test.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="mvn" class="section has-note">
+        <h1>The Multivariate Gaussian</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Contours are ellipses set by the Mahalanobis distance</li>
+            <li>Axes: eigenvectors of \( \Sigma \); half-lengths \( \sqrt{\lambda_i} \)</li>
+            <li>Marginals and conditionals are Gaussian</li>
+            <li>\( \mathbb{E}[\mathbf{x}_a \mid \mathbf{x}_b] \) is linear in \( \mathbf{x}_b \)</li>
+            <li>Zeros in \( \Sigma^{-1} \) = conditional independence</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For a vector \( \mathbf{x} \in \mathbb{R}^d \) with mean \(
+          \boldsymbol{\mu} \) and covariance matrix \( \Sigma \) (symmetric,
+          positive definite):
+        </p>
+        <div class="math-center">
+          $$ \mathcal{N}(\mathbf{x} \mid \boldsymbol{\mu}, \Sigma) =
+          \frac{1}{(2\pi)^{d/2}\,|\Sigma|^{1/2}}\exp\!\Big(-\tfrac{1}{2}\Delta^2\Big),
+          \qquad \Delta^2 = (\mathbf{x} - \boldsymbol{\mu})^\top \Sigma^{-1}
+          (\mathbf{x} - \boldsymbol{\mu}) $$
+        </div>
+        <p class="lead">
+          The density depends on \( \mathbf{x} \) only through \( \Delta \), the
+          <b>Mahalanobis distance</b>: distance measured in units of the data's
+          own spread along each direction. Equal-density contours are therefore
+          the ellipsoids \( \Delta = \text{const} \).
+        </p>
+        <h2>The geometry: eigenvectors</h2>
+        <p class="lead">
+          Diagonalise the covariance, \( \Sigma = U\Lambda U^\top \), with
+          orthonormal eigenvectors \( \mathbf{u}_i \) and eigenvalues \( \lambda_i
+          \). In rotated coordinates \( y_i = \mathbf{u}_i^\top(\mathbf{x} -
+          \boldsymbol{\mu}) \),
+        </p>
+        <div class="math-center">
+          $$ \Delta^2 = \sum_{i=1}^{d} \frac{y_i^2}{\lambda_i} $$
+        </div>
+        <p class="lead">
+          so the \( y_i \) are <b>independent</b> Gaussians with variances \(
+          \lambda_i \). Every multivariate Gaussian is a set of independent 1-D
+          Gaussians, rotated and stretched. The ellipse axes point along the
+          eigenvectors, with half-lengths \( \sqrt{\lambda_i} \) per unit of \(
+          \Delta \). Keeping the axes with the largest \( \lambda_i \) is exactly
+          <b>PCA</b>. The same view gives a sampler: with a factorisation \(
+          \Sigma = LL^\top \) (Cholesky), \( \mathbf{x} = \boldsymbol{\mu} +
+          L\mathbf{z} \) with \( \mathbf{z} \sim \mathcal{N}(\mathbf{0}, I) \).
+          More generally, \( A\mathbf{x} + \mathbf{b} \sim
+          \mathcal{N}(A\boldsymbol{\mu} + \mathbf{b},\, A\Sigma A^\top) \).
+        </p>
+        <p class="lead">
+          One surprise: in \( d \) dimensions much less mass sits near the
+          centre. In 2-D only \( 1 - e^{-1/2} \approx 39\% \) of the mass is
+          within Mahalanobis distance 1 (compared with 68% in 1-D), and 86%
+          within distance 2.
+        </p>
+        <h2>Marginals and conditionals</h2>
+        <p class="lead">
+          Split \( \mathbf{x} \) into two blocks \( \mathbf{x}_a, \mathbf{x}_b \),
+          with \( \boldsymbol{\mu} \) and \( \Sigma \) split to match. The
+          <b>marginal</b> is just the matching block: \( p(\mathbf{x}_a) =
+          \mathcal{N}(\boldsymbol{\mu}_a, \Sigma_{aa}) \). The <b>conditional</b>
+          is Gaussian too:
+        </p>
+        <div class="math-center">
+          $$ \begin{aligned} \boldsymbol{\mu}_{a \mid b} &amp;= \boldsymbol{\mu}_a +
+          \Sigma_{ab}\Sigma_{bb}^{-1}(\mathbf{x}_b - \boldsymbol{\mu}_b) \\
+          \Sigma_{a \mid b} &amp;= \Sigma_{aa} - \Sigma_{ab}\Sigma_{bb}^{-1}\Sigma_{ba}
+          \end{aligned} $$
+        </div>
+        <ul class="lead">
+          <li>
+            The conditional mean is a <b>linear</b> function of \( \mathbf{x}_b
+            \). For jointly Gaussian data, linear regression is not an
+            approximation: it is the exact best predictor \(
+            \mathbb{E}[\mathbf{x}_a \mid \mathbf{x}_b] \). In 2-D the slope is \(
+            \rho\,\sigma_2/\sigma_1 \).
+          </li>
+          <li>
+            The conditional covariance does not depend on the observed value,
+            and it is never larger than the marginal one: observing \(
+            \mathbf{x}_b \) can only shrink uncertainty.
+          </li>
+          <li>
+            These two lines are the whole engine of <b>Gaussian processes</b>
+            (condition on the observed points to predict the rest) and of the
+            <b>Kalman filter</b> (condition on each new measurement).
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Shape the covariance with the sliders. Purple ellipses are contours
+            of Mahalanobis distance 1 and 2; amber arrows are the eigenvectors,
+            scaled by √λ. The dotted line fixes x₁: the right panel shows how
+            much narrower x₂ becomes once x₁ is known, centred on the green
+            regression line.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >σ₁ = <span class="readout" id="mvS1Val"></span>
+              <input type="range" id="mvS1" min="0.4" max="2" step="0.05" value="1.5"
+            /></label>
+            <label
+              >σ₂ = <span class="readout" id="mvS2Val"></span>
+              <input type="range" id="mvS2" min="0.4" max="2" step="0.05" value="1"
+            /></label>
+            <label
+              >correlation ρ = <span class="readout" id="mvRhoVal"></span>
+              <input type="range" id="mvRho" min="-0.95" max="0.95" step="0.05" value="0.6"
+            /></label>
+            <label
+              >observe x₁ = <span class="readout" id="mvCVal"></span>
+              <input type="range" id="mvC" min="-3" max="3" step="0.05" value="1.5"
+            /></label>
+            <button class="pill-btn" id="mvPlay">▶ Slide x₁</button>
+          </div>
+          <div class="viz-row">
+            <div id="mvnPlot"></div>
+            <div id="mvnCond"></div>
+          </div>
+          <div class="ctrl-row">
+            <span class="readout" id="mvSigma"></span>
+            <span class="readout" id="mvEig"></span>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="mvCondTxt"></span></p>
+        </div>
+        <h2>Precision: what zeros mean</h2>
+        <p class="lead">
+          The inverse covariance \( \Lambda = \Sigma^{-1} \) is the
+          <b>precision matrix</b>. A zero in \( \Sigma \) means two variables are
+          uncorrelated; a zero in \( \Lambda_{ij} \) means \( x_i \) and \( x_j \)
+          are <b>conditionally independent given all the others</b>. Sparse
+          precision matrices are the basis of Gaussian graphical models (the
+          graphical lasso estimates one). And for Gaussians, unlike in general,
+          zero correlation <i>does</i> mean independence.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="conjugate" class="section has-note">
+        <h1>Beta, Dirichlet &amp; Conjugate Priors</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Beta(a, b): a belief about a probability p</li>
+            <li>a, b act as pseudo-counts of successes and failures</li>
+            <li>Conjugate: the posterior stays in the prior's family</li>
+            <li>Posterior mean: prior mean and MLE, weighted by counts</li>
+            <li>Dirichlet: the same for K categories</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A new route has flown 7 flights, and 6 were on time. The maximum
+          likelihood estimate of its on-time rate is \( 6/7 \approx 0.86 \). After
+          one flight it would have been 0 or 1, which nobody would believe. A
+          Bayesian treats the unknown rate \( p \) itself as a random variable
+          and needs a distribution on \( [0, 1] \) to describe the belief about
+          it. That is the <b>Beta</b> distribution:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{Beta}(p \mid a, b) = \frac{\Gamma(a + b)}{\Gamma(a)\Gamma(b)}
+          \,p^{a - 1}(1 - p)^{b - 1}, \qquad \mathbb{E}[p] = \frac{a}{a + b} $$
+        </div>
+        <h2>Conjugacy: updating is just counting</h2>
+        <p class="lead">
+          Observe \( k \) on-time flights out of \( n \). The likelihood is \(
+          p^k(1 - p)^{n - k} \), which has the same shape as the Beta density.
+          By Bayes' rule (posterior ∝ prior × likelihood), the exponents simply
+          add:
+        </p>
+        <div class="math-center">
+          $$ p^{a - 1}(1 - p)^{b - 1}\cdot p^{k}(1 - p)^{n - k} = p^{a + k -
+          1}(1 - p)^{b + n - k - 1} \;\Longrightarrow\; p \mid \text{data} \sim
+          \mathrm{Beta}(a + k,\; b + n - k) $$
+        </div>
+        <p class="lead">
+          A prior whose posterior stays in the same family is
+          <b>conjugate</b> to the likelihood. Here \( a \) and \( b \) behave like
+          <b>pseudo-counts</b>, successes and failures you claim to have seen
+          before collecting any data. The posterior mean shows the compromise:
+        </p>
+        <div class="math-center">
+          $$ \mathbb{E}[p \mid \text{data}] = \frac{a + k}{a + b + n} =
+          \underbrace{\frac{a + b}{a + b + n}}_{\text{weight on prior}}\cdot\frac{a}{a
+          + b} \;+\; \underbrace{\frac{n}{a + b + n}}_{\text{weight on
+          data}}\cdot\frac{k}{n} $$
+        </div>
+        <p class="lead">
+          With little data the prior dominates; as \( n \) grows the data takes
+          over and the posterior narrows around the truth. With a flat prior
+          (\( a = b = 1 \)) the posterior mean is \( (k + 1)/(n + 2) \), the
+          <b>Laplace smoothing</b> used in Naive Bayes, which stops an unseen
+          word from getting probability zero. The posterior mode (the MAP
+          estimate) is \( (a + k - 1)/(a + b + n - 2) \), the same idea as ridge
+          regression being MAP with a Gaussian prior.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Watch a belief learn. Set a prior, then fly the route: each flight
+            is on time with the hidden true rate (amber line). The posterior
+            (green) sharpens around the truth, and the readouts show how the
+            prior's weight fades.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >prior a (on-time pseudo-count) = <span class="readout" id="btAVal"></span>
+              <input type="range" id="btA" min="0.5" max="20" step="0.5" value="2"
+            /></label>
+            <label
+              >prior b (delayed pseudo-count) = <span class="readout" id="btBVal"></span>
+              <input type="range" id="btB" min="0.5" max="20" step="0.5" value="2"
+            /></label>
+            <label
+              >true on-time rate = <span class="readout" id="btTrueVal"></span>
+              <input type="range" id="btTrue" min="0.05" max="0.95" step="0.01" value="0.8"
+            /></label>
+          </div>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="btPlay">▶ Auto-fly 100 flights</button>
+            <button class="pill-btn" id="btOne">Fly 1 flight</button>
+            <button class="pill-btn" id="bt10">Fly 10 flights</button>
+            <button class="pill-btn" id="btReset">Reset data</button>
+            <span id="btSeq" style="letter-spacing: 2px"></span>
+          </div>
+          <div id="betaPlot" style="min-height: 400px"></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <tbody>
+                <tr><td>data</td><td class="readout" id="btData"></td></tr>
+                <tr><td>maximum likelihood k/n</td><td class="num readout" id="btMLE"></td></tr>
+                <tr><td>posterior mean (= P(next flight on time))</td><td class="num readout" id="btMean"></td></tr>
+                <tr><td>posterior mode (MAP)</td><td class="num readout" id="btMAP"></td></tr>
+                <tr><td>95% credible interval</td><td class="num readout" id="btCI"></td></tr>
+                <tr><td>posterior mean is</td><td class="readout" id="btShrink"></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="lead">
+          The posterior mean is also the probability that the <i>next</i> flight
+          is on time (the <b>posterior predictive</b>), because averaging \( p \)
+          over the posterior is exactly what "probability of the next success"
+          means. Sampling \( p \) from this posterior and acting as if it were
+          true is <b>Thompson sampling</b>, a strong strategy for multi-armed
+          bandits.
+        </p>
+        <h2>Dirichlet: the K-category version</h2>
+        <p class="lead">
+          For a probability vector \( \boldsymbol{\mu} = (\mu_1, \dots, \mu_K) \)
+          on the simplex, the <b>Dirichlet</b> prior is \(
+          \mathrm{Dir}(\boldsymbol{\mu} \mid \boldsymbol{\alpha}) \propto
+          \prod_k \mu_k^{\alpha_k - 1} \). After observing counts \( m_k \), the
+          posterior is \( \mathrm{Dir}(\boldsymbol{\alpha} + \mathbf{m}) \):
+          again, add the counts. It smooths word probabilities in Naive Bayes,
+          and in LDA topic models it gives each document a mixture of topics and
+          each topic a mixture of words.
+        </p>
+        <h2>The common conjugate pairs</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Likelihood</th><th>Unknown</th><th>Conjugate prior</th><th>Posterior update</th></tr></thead>
+            <tbody>
+              <tr><td>Bernoulli / binomial</td><td>p</td><td>Beta(a, b)</td><td>a + successes, b + failures</td></tr>
+              <tr><td>Categorical / multinomial</td><td>p₁, …, p_K</td><td>Dirichlet(α)</td><td>α + counts</td></tr>
+              <tr><td>Poisson</td><td>rate λ</td><td>Gamma(a, b)</td><td>a + Σxᵢ, b + n</td></tr>
+              <tr><td>Exponential</td><td>rate λ</td><td>Gamma(a, b)</td><td>a + n, b + Σxᵢ</td></tr>
+              <tr><td>Gaussian, known variance σ²</td><td>mean μ</td><td>Gaussian(μ₀, σ₀²)</td><td>precisions add: 1/σ₀² + n/σ²</td></tr>
+              <tr><td>Gaussian, known mean</td><td>precision 1/σ²</td><td>Gamma(a, b)</td><td>a + n/2, b + ½Σ(xᵢ − μ)²</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Averaging a Poisson over a Gamma prior on its rate gives the
+          <b>negative binomial</b>, the overdispersed count model from earlier.
+          Averaging a Gaussian over a Gamma prior on its precision gives the
+          <b>Student-t</b>. Uncertainty about a parameter fattens the tails.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="expfam" class="section has-note">
+        <h1>The Exponential Family: One Template for Them All</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Form: \( h(x)\,e^{\eta^\top T(x) - A(\eta)} \)</li>
+            <li>\( A'(\eta) \) = mean of \( T \); \( A''(\eta) \) = its variance</li>
+            <li>\( A \) is convex, so the log-likelihood is concave</li>
+            <li>MLE matches the average of \( T(x) \): moment matching</li>
+            <li>Canonical links give GLMs: logistic, Poisson, linear</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Bernoulli, binomial, Poisson, exponential, Gamma, Beta, Gaussian,
+          categorical, Dirichlet: almost everything on this page can be written
+          in one form,
+        </p>
+        <div class="math-center">
+          $$ p(x \mid \boldsymbol{\eta}) = h(x)\,\exp\!\big(\boldsymbol{\eta}^\top
+          T(x) - A(\boldsymbol{\eta})\big) $$
+        </div>
+        <p class="lead">
+          where \( \boldsymbol{\eta} \) is the <b>natural parameter</b>, \( T(x)
+          \) the <b>sufficient statistic</b>, \( h(x) \) a base measure, and \(
+          A(\boldsymbol{\eta}) = \log\int h(x)\,e^{\boldsymbol{\eta}^\top T(x)}\,dx
+          \) the <b>log-partition function</b> that makes everything integrate to
+          1. (Bishop writes the normaliser as \( g(\boldsymbol{\eta}) =
+          e^{-A(\boldsymbol{\eta})} \); it is the same thing.) Rewriting the
+          Bernoulli shows where the sigmoid comes from:
+        </p>
+        <div class="math-center">
+          $$ p^x(1 - p)^{1 - x} = \exp\!\Big(x\log\frac{p}{1 - p} + \log(1 -
+          p)\Big) \;\Rightarrow\; \eta = \log\frac{p}{1 - p},\quad p =
+          \sigma(\eta) = \frac{1}{1 + e^{-\eta}} $$
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Distribution</th><th>Natural parameter η</th><th>T(x)</th><th>A(η)</th></tr></thead>
+            <tbody>
+              <tr><td>Bernoulli(p)</td><td>log(p / (1 − p)), the log-odds</td><td>x</td><td>log(1 + e^η)</td></tr>
+              <tr><td>Poisson(λ)</td><td>log λ</td><td>x</td><td>e^η</td></tr>
+              <tr><td>Exponential(λ)</td><td>−λ</td><td>x</td><td>−log(−η)</td></tr>
+              <tr><td>Gaussian(μ, σ²)</td><td>(μ/σ², −1/(2σ²))</td><td>(x, x²)</td><td>−η₁²/(4η₂) − ½ log(−2η₂)</td></tr>
+              <tr><td>Categorical(p)</td><td>ηₖ = log(pₖ / p_K)</td><td>one-hot x</td><td>log(1 + Σₖ e^ηₖ), inverted by the softmax</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h2>The log-partition function does the work</h2>
+        <p class="lead">
+          Differentiate \( A \) under the integral sign:
+        </p>
+        <div class="math-center">
+          $$ \nabla A(\boldsymbol{\eta}) = \frac{\int h(x)\,T(x)\,e^{\boldsymbol{\eta}^\top
+          T(x)}\,dx}{\int h(x)\,e^{\boldsymbol{\eta}^\top T(x)}\,dx} =
+          \mathbb{E}[T(x)], \qquad \nabla^2 A(\boldsymbol{\eta}) =
+          \mathrm{Cov}[T(x)] \succeq 0 $$
+        </div>
+        <p class="lead">
+          The gradient of \( A \) gives the mean, and its Hessian is a covariance,
+          so \( A \) is <b>convex</b>. For data \( x_1, \dots, x_N \), the
+          log-likelihood is \( \boldsymbol{\eta}^\top\sum_n T(x_n) -
+          N A(\boldsymbol{\eta}) \) plus a constant: linear minus convex, hence
+          <b>concave</b>, with a single maximum where
+        </p>
+        <div class="math-center">
+          $$ \nabla A(\hat{\boldsymbol{\eta}}) = \frac{1}{N}\sum_{n=1}^{N}
+          T(x_n) $$
+        </div>
+        <p class="lead">
+          Maximum likelihood is <b>moment matching</b>: pick the parameter whose
+          expected sufficient statistic equals the observed average. The data
+          enter only through \( \sum_n T(x_n) \) (for a Gaussian, the sums of \( x
+          \) and \( x^2 \)), which is why it is called sufficient.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The log-partition function A(η) on the left, and the distribution it
+            defines on the right. The slope of the tangent equals the mean;
+            the curvature is the variance. Bernoulli's slope is the sigmoid.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"
+              ><span class="lbl">family</span>
+              <button class="pill-btn active" data-ef="bern">Bernoulli</button>
+              <button class="pill-btn" data-ef="pois">Poisson</button>
+              <button class="pill-btn" data-ef="gauss">Gaussian (σ² = 1)</button></span
+            >
+            <label
+              >natural parameter η = <span class="readout" id="efEtaVal"></span>
+              <input type="range" id="efEta"
+            /></label>
+            <button class="pill-btn" id="efPlay">▶ Roll the tangent</button>
+          </div>
+          <div class="viz-row">
+            <div id="efA"></div>
+            <div id="efDist"></div>
+          </div>
+          <div class="ctrl-row">
+            <span><span class="readout" id="efMap"></span></span>
+            <span>mean A′(η) = <span class="readout" id="efMean"></span></span>
+            <span>variance A″(η) = <span class="readout" id="efVar"></span></span>
+          </div>
+        </div>
+        <h2>Why ML cares</h2>
+        <ul class="lead">
+          <li>
+            <b>Generalised linear models.</b> Set the natural parameter to a
+            linear function, \( \eta = \mathbf{w}^\top\mathbf{x} \). With a
+            Bernoulli you get logistic regression, with a Poisson you get
+            Poisson regression (\( \lambda = e^{\mathbf{w}^\top\mathbf{x}} \)), and
+            with a Gaussian you get linear regression. Concavity of the
+            log-likelihood is why the IRLS algorithm on the logistic regression
+            page always finds the optimum (when the data are not separable).
+          </li>
+          <li>
+            <b>The same gradient everywhere.</b> For all of them, the gradient
+            of the log-likelihood is \( \sum_n (T(y_n) - \text{predicted
+            mean})\,\mathbf{x}_n \): residual times input. That is why the logistic
+            and linear regression gradients look identical.
+          </li>
+          <li>
+            <b>Conjugate priors for free.</b> Every exponential family has a
+            conjugate prior of the form \( p(\boldsymbol{\eta}) \propto
+            \exp(\boldsymbol{\eta}^\top\boldsymbol{\chi} - \nu A(\boldsymbol{\eta}))
+            \): \( \nu \) pseudo-observations with total statistic \(
+            \boldsymbol{\chi} \). The Beta and Gamma pairs above are special cases.
+          </li>
+          <li>
+            <b>Maximum entropy.</b> Among all distributions with given values of
+            \( \mathbb{E}[T(x)] \), the exponential family member has the largest
+            entropy. Fixing the mean and variance gives the Gaussian; fixing
+            the mean on \( [0, \infty) \) gives the exponential.
+          </li>
+        </ul>
+        <p class="takeaway">
+          A few distributions, built from coin flips, waiting times and sums,
+          cover most of machine learning. Count data is Poisson or binomial,
+          waits are exponential or Gamma, noise is Gaussian (Student-t for
+          outliers), and beliefs about parameters are Beta, Dirichlet or Gamma.
+          The exponential family ties them together: its log-partition function
+          gives means and variances, makes maximum likelihood concave, and
+          turns into GLMs with one line.
+        </p>
+        <p class="refs">
+          <b>References:</b> Bishop, <i>Pattern Recognition and Machine
+          Learning</i>, chapter 2 (Probability Distributions); Bertsekas &amp;
+          Tsitsiklis, <i>Introduction to Probability</i> (MIT 6.041 notes),
+          chapters on random variables and the Poisson process.
+        </p>
+        <nav class="page-nav">
+          <a href="../probability/probability.html">← Probability</a>
+          <span class="soon">Next: Statistics &amp; Bayesian Inference (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="distributions.js"></script>
+  </body>
+</html>

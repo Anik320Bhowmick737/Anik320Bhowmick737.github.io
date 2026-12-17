@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Logistic Regression | AI Notes</title>
+    <meta name="description" content="Logistic regression is linear regression on the log-odds. Odds, the sigmoid, cross-entropy from maximum likelihood, the decision boundary, Newton's method as IRLS and regularization, with interactive visualizations." />
+    <meta property="og:title" content="Logistic Regression = Linear Regression on the Log-Odds | AI Beyond the Surface" />
+    <meta property="og:description" content="Odds, the sigmoid, cross-entropy, decision boundaries and IRLS, with interactive visualizations." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Logistic Regression</h2>
+      <a href="#intro" class="nav">Why Not Linear Regression?</a>
+      <a href="#odds" class="nav">Odds &amp; Log-Odds</a>
+      <a href="#likelihood" class="nav">Maximum Likelihood</a>
+      <a href="#geometry" class="nav">Decision Boundary</a>
+      <a href="#fitting" class="nav">Fitting: Newton &amp; IRLS</a>
+      <a href="#interpret" class="nav">Interpretation &amp; Separation</a>
+      <a href="#regularized" class="nav">Regularized Logistic</a>
+      <a href="#multiclass" class="nav">Beyond Two Classes</a>
+      <a href="../index.html" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <span>Logistic Regression</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="intro" class="section has-note">
+        <h1>Logistic Regression = Linear Regression on the Log-Odds</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Goal: \( P(Y = 1 \mid x) \), a probability</li>
+            <li>A straight line escapes \( [0, 1] \)</li>
+            <li>Squared error punishes points for being "too right"</li>
+            <li>Fix: keep the model linear, but on a scale with no bounds</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Despite the name, logistic regression is a <b>classification</b>
+          method: the label is a category, such as pass or fail, spam or not
+          spam, disease or healthy. Code it as \( y \in \{0, 1\} \). What we
+          really want is not a hard label but a probability:
+        </p>
+        <div class="math-center">
+          $$ p(x) = P(Y = 1 \mid X = x) $$
+        </div>
+        <p class="lead">
+          Here is a tempting shortcut. On the linear regression page we saw
+          that regression estimates \( \mathbb{E}[Y \mid X] \). For a 0/1 label
+          that expectation <i>is</i> the probability, since \( \mathbb{E}[Y
+          \mid x] = 1 \cdot p(x) + 0 \cdot (1 - p(x)) = p(x) \). So why not just
+          fit a straight line to the zeros and ones?
+        </p>
+
+        <div class="viz-box">
+          <p class="viz-caption">
+            Students who passed (red) or failed (blue) against hours studied.
+            Then add five keen students who studied 16–20 hours. They all
+            passed, so they should change nothing. Watch what happens to each
+            model's 0.5 cut-off. A student is misclassified when they sit on
+            the wrong side of a cut-off (rings): red to its left, or blue to
+            its right.
+          </p>
+          <div id="lrVsLogit" style="min-height: 420px"></div>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="lvlExtreme">Add 5 students who studied 16–20 h</button>
+            <span>linear: cut-off <span class="readout" id="lvlThrOLS"></span> h, misclassifies <span class="readout" id="lvlMisOLS"></span></span>
+            <span>logistic: cut-off <span class="readout" id="lvlThrLog"></span> h, misclassifies <span class="readout" id="lvlMisLog"></span></span>
+          </div>
+        </div>
+
+        <p class="lead">Two things go wrong with the straight line:</p>
+        <ul class="lead">
+          <li>
+            <b>It leaves \( [0, 1] \).</b> For large or small \( x \) it
+            predicts "probabilities" above 1 and below 0 (the red bands).
+          </li>
+          <li>
+            <b>Correct points drag it.</b> The keen students are classified
+            perfectly, yet squared error still punishes them for sitting far
+            above the line. To reduce that penalty the line tilts, and its 0.5
+            cut-off slides towards more hours, misclassifying borderline students
+            who were classified correctly before. The logistic curve barely
+            moves.
+          </li>
+        </ul>
+        <p class="bridge">
+          We want to keep everything good about linear models (a weighted sum
+          of features, interpretable coefficients) and still output a valid
+          probability. The trick is to be linear on a different scale.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="odds" class="section has-note">
+        <h1>Odds &amp; Log-Odds</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Odds \( p/(1-p) \in (0, \infty) \); log-odds \( \in (-\infty, \infty) \)</li>
+            <li>Model: \( \log\frac{p}{1-p} = \beta_0 + \boldsymbol{\beta}^T x \)</li>
+            <li>Invert: \( p = \sigma(\eta) = 1/(1 + e^{-\eta}) \)</li>
+            <li>\( \sigma'(\eta) = \sigma(\eta)(1 - \sigma(\eta)) \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A probability lives in \( [0, 1] \), while a linear function \(
+          \beta_0 + \boldsymbol{\beta}^T x \) can be any real number. We need a
+          transformation that stretches \( [0, 1] \) onto the whole real line.
+          Two steps do it:
+        </p>
+        <div class="math-center">
+          $$ \underbrace{p \in (0, 1)}_{\text{probability}}
+          \;\;\longrightarrow\;\; \underbrace{\frac{p}{1 - p} \in (0,
+          \infty)}_{\text{odds}} \;\;\longrightarrow\;\;
+          \underbrace{\log\frac{p}{1 - p} \in (-\infty,
+          \infty)}_{\text{log-odds (logit)}} $$
+        </div>
+        <p class="lead">
+          Odds are the betting form of a probability: \( p = 0.8 \) means odds
+          of 4 (4 to 1 on). Taking the log removes the last bound. Logistic
+          regression simply says the <b>log-odds are linear</b> in the inputs:
+        </p>
+        <div class="math-center">
+          $$ \log\frac{p(x)}{1 - p(x)} = \beta_0 + \boldsymbol{\beta}^T x =
+          \eta(x) $$
+        </div>
+        <p class="lead">
+          To get the probability back, solve for \( p \):
+        </p>
+        <div class="math-center">
+          $$ \frac{p}{1 - p} = e^{\eta} \;\;\Rightarrow\;\; p = e^{\eta}(1 - p)
+          \;\;\Rightarrow\;\; p\,(1 + e^{\eta}) = e^{\eta} \;\;\Rightarrow\;\; p
+          = \frac{e^{\eta}}{1 + e^{\eta}} = \frac{1}{1 + e^{-\eta}} $$
+        </div>
+        <p class="lead">
+          That S-shaped function is the <b>sigmoid</b> (logistic function), \(
+          \sigma(\eta) = 1/(1 + e^{-\eta}) \). Three properties will matter
+          later:
+        </p>
+        <ul class="lead">
+          <li>
+            \( \sigma(0) = \tfrac{1}{2} \): log-odds of zero means a 50/50
+            call.
+          </li>
+          <li>\( \sigma(-\eta) = 1 - \sigma(\eta) \): the curve is symmetric.</li>
+          <li>
+            Its derivative is \( \sigma'(\eta) = \frac{e^{-\eta}}{(1 +
+            e^{-\eta})^2} = \sigma(\eta)\,\big(1 - \sigma(\eta)\big) \). The
+            slope is largest at \( p = \tfrac{1}{2} \), where it equals \(
+            \tfrac{1}{4} \).
+          </li>
+        </ul>
+
+        <div class="viz-box">
+          <p class="viz-caption">
+            The same model on two scales. Right: a straight line on the
+            log-odds scale. Left: that line pushed through the sigmoid becomes
+            an S-curve on the probability scale. Move β₀ and β₁, then jump to
+            the best fit.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >β₀ (intercept): <span class="readout" id="sigB0Val"></span>
+              <input type="range" id="sigB0" min="-10" max="4" step="0.05" value="-2"
+            /></label>
+            <label
+              >β₁ (slope): <span class="readout" id="sigB1Val"></span>
+              <input type="range" id="sigB1" min="-1" max="3" step="0.01" value="0.4"
+            /></label>
+            <button class="pill-btn" id="sigFit">Jump to the best fit</button>
+          </div>
+          <div class="viz-row">
+            <div id="sigProb"></div>
+            <div id="sigLogit"></div>
+          </div>
+          <div class="ctrl-row">
+            <span>log-likelihood ℓ = <span class="readout" id="sigLL"></span></span>
+            <span>odds multiplier per extra hour e^β₁ = <span class="readout" id="sigOR"></span></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="likelihood" class="section has-note">
+        <h1>Maximum Likelihood &amp; Cross-Entropy</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Each label is a coin flip: Bernoulli(\( p_i \))</li>
+            <li>\( \ell(\boldsymbol{\beta}) = \) \( \sum_i \big[y_i\eta_i - \log(1 + e^{\eta_i})\big] \)</li>
+            <li>\( -\ell/n \) is the binary cross-entropy (log loss)</li>
+            <li>Concave, but no closed form</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In linear regression, Gaussian noise turned maximum likelihood into
+          least squares. Here the label is 0 or 1, so the natural noise model
+          is a biased coin. Each \( y_i \) is a Bernoulli draw with success
+          probability \( p_i = \sigma(\eta_i) \), where \( \eta_i = \beta_0 +
+          \boldsymbol{\beta}^T x_i \). One compact formula covers both
+          outcomes:
+        </p>
+        <div class="math-center">
+          $$ P(y_i \mid x_i) = p_i^{\,y_i}\,(1 - p_i)^{1 - y_i} \qquad
+          \big(\text{gives } p_i \text{ if } y_i = 1,\; 1 - p_i \text{ if } y_i
+          = 0\big) $$
+        </div>
+        <p class="lead">
+          The observations are independent, so multiply and take logs:
+        </p>
+        <div class="math-center">
+          $$ \ell(\boldsymbol{\beta}) = \sum_{i=1}^{n} \Big[\, y_i \log p_i +
+          (1 - y_i)\log(1 - p_i) \Big] $$
+        </div>
+        <p class="lead">
+          This simplifies nicely. From the sigmoid, \( \log p_i = \eta_i -
+          \log(1 + e^{\eta_i}) \) and \( \log(1 - p_i) = -\log(1 + e^{\eta_i})
+          \). Substituting:
+        </p>
+        <div class="math-center">
+          $$ \ell(\boldsymbol{\beta}) = \sum_{i=1}^{n} \Big[\, y_i\,\eta_i -
+          \log\big(1 + e^{\eta_i}\big) \Big] $$
+        </div>
+        <div class="viz-box important-box">
+          <p class="lead">
+            Flip the sign and average, and you get the most widely used loss
+            in machine learning, the <b>binary cross-entropy</b> or
+            <b>log loss</b>:
+          </p>
+          <div class="math-center">
+            $$ \mathcal{L}(\boldsymbol{\beta}) = -\frac{1}{n}\sum_{i=1}^{n}
+            \Big[\, y_i \log p_i + (1 - y_i)\log(1 - p_i) \Big] $$
+          </div>
+          <p class="lead">
+            It is the same story as before: <b>choose a noise model, and the
+            likelihood hands you the loss</b>. Gaussian noise gives squared
+            error, and Bernoulli labels give cross-entropy.
+          </p>
+        </div>
+        <p class="lead">
+          Why not plug the sigmoid into squared error instead? Because \(
+          \sum (y_i - \sigma(\eta_i))^2 \) is <b>not convex</b> in \(
+          \boldsymbol{\beta} \): it has flat regions where a badly wrong
+          prediction barely gets corrected. Cross-entropy charges \( -\log p_i
+          \) for a confident mistake, which grows without limit, and (as we
+          will show) the log-likelihood is concave, so there is a single
+          peak to climb.
+        </p>
+        <p class="lead">
+          Unlike least squares, setting the gradient to zero gives equations
+          that are non-linear in \( \boldsymbol{\beta} \). There is no
+          closed-form solution, so we have to iterate.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="geometry" class="section has-note">
+        <h1>The Decision Boundary Is a Hyperplane</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Predict 1 when \( p \ge \tfrac12 \iff \eta \ge 0 \)</li>
+            <li>Boundary \( \beta_0 + \boldsymbol{\beta}^T x = 0 \) is linear</li>
+            <li>Direction of \( \boldsymbol{\beta} \) sets the orientation; \( \|\boldsymbol{\beta}\| \) sets the confidence</li>
+            <li>Other thresholds shift the line in parallel</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          To turn a probability into a label, predict class 1 when \( p(x)
+          \ge \tfrac{1}{2} \). Because the sigmoid is increasing and \(
+          \sigma(0) = \tfrac{1}{2} \):
+        </p>
+        <div class="math-center">
+          $$ p(x) \ge \tfrac{1}{2} \;\iff\; \eta(x) \ge 0 \;\iff\; \beta_0 +
+          \boldsymbol{\beta}^T x \ge 0 $$
+        </div>
+        <p class="lead">
+          So the boundary \( \beta_0 + \boldsymbol{\beta}^T x = 0 \) is a line
+          in 2D, a plane in 3D, and a hyperplane in general. Logistic
+          regression is a <b>linear classifier</b>, even though its
+          probabilities follow an S-curve.
+        </p>
+        <p class="lead">
+          The geometry goes further. \( \boldsymbol{\beta} \) is perpendicular
+          to the boundary, and the signed distance from \( x \) to it is \(
+          d(x) = (\beta_0 + \boldsymbol{\beta}^T x)/\|\boldsymbol{\beta}\| \).
+          Therefore
+        </p>
+        <div class="math-center">
+          $$ p(x) = \sigma\big(\|\boldsymbol{\beta}\|\cdot d(x)\big) $$
+        </div>
+        <p class="lead">
+          The probability depends only on how far a point is from the
+          boundary, and \( \|\boldsymbol{\beta}\| \) is a <b>confidence
+          dial</b>: large weights make the transition sharp, small weights
+          make it gentle.
+        </p>
+
+        <div class="viz-box">
+          <p class="viz-caption">
+            Rotate β (angle), change its length (confidence) and shift the
+            boundary (β₀). The colour shows p(class 1). Then jump to the
+            maximum-likelihood fit.
+          </p>
+          <div class="ctrl-row">
+            <label
+              >direction of β: <span class="readout" id="bdThetaVal"></span>
+              <input type="range" id="bdTheta" min="0" max="359" step="1" value="120"
+            /></label>
+            <label
+              >‖β‖ (confidence): <span class="readout" id="bdSteepVal"></span>
+              <input type="range" id="bdSteep" min="0.1" max="6" step="0.05" value="1"
+            /></label>
+            <label
+              >β₀ (shift): <span class="readout" id="bdOffVal"></span>
+              <input type="range" id="bdOff" min="-4" max="4" step="0.05" value="0"
+            /></label>
+            <button class="pill-btn" id="bdFit">Jump to the best fit</button>
+          </div>
+          <div id="bound2d" style="min-height: 520px; margin-top: 16px"></div>
+          <div class="ctrl-row">
+            <span class="readout" id="bdBeta"></span>
+            <span>ℓ = <span class="readout" id="bdLL"></span></span>
+            <span>accuracy = <span class="readout" id="bdAcc"></span></span>
+          </div>
+        </div>
+        <p class="lead">
+          The cut-off does not have to be \( \tfrac{1}{2} \). In medical
+          screening a missed case is expensive, so you might flag anyone with
+          \( p \ge 0.2 \). A threshold \( t \) corresponds to \( \eta \ge
+          \log\frac{t}{1-t} \), which <b>shifts the boundary in parallel</b>
+          without rotating it.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="fitting" class="section has-note">
+        <h1>Fitting: Newton's Method &amp; IRLS</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Gradient \( \mathbf{X}^T(\mathbf{y} - \mathbf{p}) \): same shape as the normal equations</li>
+            <li>Hessian \( -\mathbf{X}^T\mathbf{W}\mathbf{X} \): concave, one peak</li>
+            <li>Newton step = weighted least squares (IRLS)</li>
+            <li>Weights \( p_i(1-p_i) \) are largest near the boundary</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Collect the inputs into the design matrix \( \mathbf{X} \) (with a
+          column of ones, exactly as in linear regression), the labels into
+          \( \mathbf{y} \) and the fitted probabilities into \( \mathbf{p} \).
+        </p>
+
+        <h2>The gradient</h2>
+        <p class="lead">
+          Differentiate one term of the log-likelihood. Using \(
+          \partial\eta_i/\partial\boldsymbol{\beta} = \mathbf{x}_i \) and \(
+          \frac{d}{d\eta}\log(1 + e^{\eta}) = \sigma(\eta) \):
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial}{\partial\boldsymbol{\beta}}\Big[y_i\eta_i -
+          \log(1 + e^{\eta_i})\Big] = y_i\mathbf{x}_i - p_i\mathbf{x}_i
+          \;\;\Rightarrow\;\; \frac{\partial \ell}{\partial
+          \boldsymbol{\beta}} = \sum_{i=1}^{n} \mathbf{x}_i\,(y_i - p_i) =
+          \mathbf{X}^T(\mathbf{y} - \mathbf{p}) $$
+        </div>
+        <div class="viz-box important-box">
+          <p class="lead">
+            Compare with the normal equations of linear regression, \(
+            \mathbf{X}^T(\mathbf{y} - \mathbf{X}\boldsymbol{\beta}) = 0 \). At
+            the optimum both say the same thing: <b>the residuals are
+            orthogonal to every feature</b>. Only the meaning of "residual"
+            changes, from \( y - \hat{y} \) to \( y - p \). The intercept
+            column gives a neat bonus: \( \sum_i p_i = \sum_i y_i \), so the
+            expected number of class-1 cases equals the observed number.
+          </p>
+        </div>
+
+        <h2>The Hessian: one single peak</h2>
+        <p class="lead">
+          Differentiate again, using \( \sigma' = \sigma(1 - \sigma) \):
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial^2 \ell}{\partial\boldsymbol{\beta}\,\partial
+          \boldsymbol{\beta}^T} = -\sum_{i=1}^{n} p_i(1 - p_i)\,
+          \mathbf{x}_i\mathbf{x}_i^T = -\mathbf{X}^T\mathbf{W}\mathbf{X},
+          \qquad \mathbf{W} = \mathrm{diag}\big(p_i(1 - p_i)\big) $$
+        </div>
+        <p class="lead">
+          For any vector \( \mathbf{v} \), \( \mathbf{v}^T(-\mathbf{X}^T
+          \mathbf{W}\mathbf{X})\mathbf{v} = -\sum_i p_i(1-p_i)(\mathbf{x}_i^T
+          \mathbf{v})^2 \le 0 \). The log-likelihood is therefore
+          <b>concave</b>: any point where the gradient vanishes is the global
+          maximum, and with linearly independent columns (and classes that are
+          not perfectly separable, more on that soon) it is unique.
+        </p>
+
+        <h2>Newton's method becomes weighted least squares</h2>
+        <p class="lead">
+          Newton's method fits a quadratic to \( \ell \) at the current point
+          and jumps to its peak:
+        </p>
+        <div class="math-center">
+          $$ \boldsymbol{\beta}^{\text{new}} = \boldsymbol{\beta}^{\text{old}} +
+          (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T(\mathbf{y} -
+          \mathbf{p}) $$
+        </div>
+        <p class="lead">
+          Now a little algebra. Write \( \boldsymbol{\beta}^{\text{old}} =
+          (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W}
+          \mathbf{X}\boldsymbol{\beta}^{\text{old}} \) and pull out the common
+          factor:
+        </p>
+        <div class="math-center">
+          $$ \boldsymbol{\beta}^{\text{new}} =
+          (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W}
+          \underbrace{\Big(\mathbf{X}\boldsymbol{\beta}^{\text{old}} +
+          \mathbf{W}^{-1}(\mathbf{y} - \mathbf{p})\Big)}_{\mathbf{z}\;
+          (\text{adjusted response})} =
+          (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W}\mathbf{z}
+          $$
+        </div>
+        <div class="viz-box important-box">
+          <p class="lead">
+            Put this next to \( (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T
+            \mathbf{y} \) from linear regression. Each Newton step
+            <b>is a weighted least-squares fit</b> to a working response \(
+            \mathbf{z} \): the current log-odds plus a correction. As \(
+            \mathbf{p} \) changes, so do \( \mathbf{W} \) and \( \mathbf{z}
+            \), and we refit. This is <b>Iteratively Reweighted Least Squares
+            (IRLS)</b>: logistic regression is solved by running linear
+            regression over and over.
+          </p>
+        </div>
+        <p class="lead">
+          The weights \( p_i(1 - p_i) \) peak at \( \tfrac{1}{4} \) when \( p_i
+          = \tfrac{1}{2} \) and vanish as \( p_i \to 0 \) or \( 1 \). Points
+          the model is already sure about hardly count. The fit is decided by
+          the <b>uncertain points near the boundary</b>. Watch the dot sizes
+          below.
+        </p>
+
+        <div class="viz-box">
+          <p class="viz-caption">
+            IRLS from β = 0 (a flat 50% line). Each step is one weighted
+            least-squares fit. Dot size shows each point's weight p(1−p).
+            It usually converges in 5–6 steps.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="irlsStep">Newton step ›</button>
+            <button class="pill-btn" id="irlsPlay">▶ Play</button>
+            <button class="pill-btn" id="irlsReset">↺ Reset</button>
+          </div>
+          <div class="viz-row">
+            <div id="irlsFit"></div>
+            <div id="irlsLL"></div>
+          </div>
+          <div class="ctrl-row">
+            <span>iteration <span class="readout" id="irlsIter"></span></span>
+            <span class="readout" id="irlsBeta"></span>
+            <span>ℓ = <span class="readout" id="irlsLLv"></span></span>
+          </div>
+        </div>
+        <p class="lead">
+          Newton/IRLS converges in a handful of steps but needs a \( (p+1)
+          \times (p+1) \) solve each time. For very large problems, libraries
+          use cheaper quasi-Newton methods (L-BFGS) or stochastic gradient
+          descent on the cross-entropy, the same loss every neural network
+          classifier minimizes.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="interpret" class="section has-note">
+        <h1>Interpretation &amp; the Perfect-Separation Trap</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>+1 in \( x_j \) multiplies the odds by \( e^{\beta_j} \)</li>
+            <li>The effect on \( p \) is not constant: \( \beta_j\,p(1-p) \)</li>
+            <li>\( \mathrm{Cov}(\hat{\boldsymbol{\beta}}) \approx (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1} \)</li>
+            <li>Separable data: the MLE does not exist, \( \|\boldsymbol{\beta}\| \to \infty \)</li>
+          </ul>
+        </aside>
+
+        <h2>Reading a coefficient</h2>
+        <p class="lead">
+          Increase \( x_j \) by one unit, holding the others fixed. The
+          log-odds increase by exactly \( \beta_j \), so the odds are
+          <b>multiplied</b> by \( e^{\beta_j} \):
+        </p>
+        <div class="math-center">
+          $$ \frac{\text{odds}(x_j + 1)}{\text{odds}(x_j)} =
+          \frac{e^{\beta_0 + \dots + \beta_j(x_j + 1) + \dots}}{e^{\beta_0 +
+          \dots + \beta_j x_j + \dots}} = e^{\beta_j} $$
+        </div>
+        <p class="lead">
+          For example \( \beta_j = 0.7 \) means each extra unit roughly
+          <b>doubles</b> the odds (\( e^{0.7} \approx 2.01 \)). What is not
+          constant is the change in probability:
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial p}{\partial x_j} = \beta_j\, p(1 - p) $$
+        </div>
+        <p class="lead">
+          The same coefficient moves \( p \) a lot near 50% and hardly at all
+          near 0% or 100%. One more hour of study matters for a borderline
+          student, not for one who is already certain to pass.
+        </p>
+
+        <h2>How sure are we about β?</h2>
+        <p class="lead">
+          In linear regression, \( \mathrm{Cov}(\hat{\boldsymbol{\beta}}) =
+          \sigma^2(\mathbf{X}^T\mathbf{X})^{-1} \). The logistic analogue (for
+          large samples) is the inverse of the negative Hessian at the optimum:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{Cov}(\hat{\boldsymbol{\beta}}) \approx
+          (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}, \qquad z_j =
+          \frac{\hat{\beta}_j}{\widehat{\mathrm{SE}}(\hat{\beta}_j)} $$
+        </div>
+        <p class="lead">
+          A sharply peaked log-likelihood (large curvature) means well-pinned
+          coefficients. A \( |z_j| \) above about 2 suggests the feature
+          matters. These are the standard errors and z-scores in a
+          <code>statsmodels</code> logistic summary.
+        </p>
+
+        <h2>The perfect-separation trap</h2>
+        <p class="lead">
+          Suppose a line separates the two classes perfectly. Then any
+          separating \( \boldsymbol{\beta} \) can be scaled up: \(
+          c\boldsymbol{\beta} \) with \( c \to \infty \) pushes every \( p_i \)
+          closer to its correct 0 or 1, and \( \ell \) creeps up toward 0
+          without ever reaching it. <b>No finite maximum exists.</b>
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Perfectly separable data. Without a penalty, Newton keeps growing
+            the slope by about one unit per step: the curve becomes a cliff and
+            β₁ never settles. Turn on a small L2 penalty and it converges.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="sepPlay">▶ Run Newton / IRLS</button>
+            <button class="pill-btn" id="sepRidge">L2 penalty: off</button>
+            <button class="pill-btn" id="sepReset">↺ Reset</button>
+          </div>
+          <div class="viz-row">
+            <div id="sepFit"></div>
+            <div id="sepPath"></div>
+          </div>
+          <div class="ctrl-row">
+            <span>iteration <span class="readout" id="sepIt"></span></span>
+            <span>β₁ = <span class="readout" id="sepB1"></span></span>
+            <span>ℓ = <span class="readout" id="sepLL"></span></span>
+          </div>
+        </div>
+        <div class="warning-box">
+          In practice this shows up as huge coefficients, huge standard
+          errors, and a convergence warning. It is surprisingly common with
+          many features or rare classes. The cure is regularization, which is
+          next.
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="regularized" class="section has-note">
+        <h1>Regularized Logistic Regression</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Maximize \( \ell(\boldsymbol{\beta}) - \lambda R(\boldsymbol{\beta}) \)</li>
+            <li>L2 keeps the Hessian negative definite: a unique, finite answer</li>
+            <li>L1 gives sparse coefficients (feature selection)</li>
+            <li>scikit-learn regularizes by default; C = inverse strength</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Exactly the ideas from linear regression carry over: subtract a
+          penalty from the log-likelihood (equivalently, add it to the
+          cross-entropy). As before, the intercept is not penalized and the
+          features should be standardized.
+        </p>
+        <div class="math-center">
+          $$ \hat{\boldsymbol{\beta}} = \arg\max_{\boldsymbol{\beta}}\;
+          \sum_{i=1}^{n}\Big[y_i\eta_i - \log(1 + e^{\eta_i})\Big] -
+          \lambda\, R(\boldsymbol{\beta}), \qquad R = \|\boldsymbol{\beta}\|_2^2
+          \;\text{(ridge)}\;\text{ or }\; \|\boldsymbol{\beta}\|_1
+          \;\text{(lasso)} $$
+        </div>
+        <ul class="lead">
+          <li>
+            <b>L2 (ridge):</b> the Hessian becomes \(
+            -(\mathbf{X}^T\mathbf{W}\mathbf{X} + 2\lambda\mathbf{I}) \) (the
+            \( 2\lambda \) sits on the penalized coefficients), so it stays
+            strictly negative definite. That guarantees a unique, finite
+            solution even for perfectly separable data, which is what you saw
+            above. IRLS still works with \( 2\lambda\mathbf{I} \) added to the
+            weighted normal equations.
+          </li>
+          <li>
+            <b>L1 (lasso):</b> drives some coefficients exactly to zero, for
+            the same corner-of-the-diamond reason as in linear regression.
+            It is fitted with coordinate descent or proximal methods, since
+            Newton needs a smooth objective.
+          </li>
+          <li>
+            <b>Elastic net</b> mixes the two, with the same benefits for
+            correlated features.
+          </li>
+        </ul>
+        <div class="warning-box">
+          scikit-learn's <code>LogisticRegression</code> applies an L2 penalty
+          <b>by default</b>, and its strength is set by <code>C</code>, the
+          <i>inverse</i> of λ: a larger <code>C</code> means less
+          regularization. If you want the plain maximum-likelihood fit, turn
+          the penalty off. For standard errors and z-scores, use
+          <code>statsmodels</code>, which reports them directly. Tune <code>C</code> with
+          <code>LogisticRegressionCV</code>.
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="multiclass" class="section has-note">
+        <h1>Beyond Two Classes</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Softmax: \( P(k \mid x) \propto e^{\boldsymbol{\beta}_k^T x} \)</li>
+            <li>For two classes it reduces to the sigmoid</li>
+            <li>Boundaries between classes are still linear</li>
+            <li>Logistic regression = one neuron; softmax = a network's last layer</li>
+          </ul>
+        </aside>
+        <h2>Softmax regression</h2>
+        <p class="lead">
+          With \( K \) classes, give each class its own linear score \(
+          \eta_k = \boldsymbol{\beta}_k^T x \) (intercept included) and turn
+          the scores into probabilities with the <b>softmax</b>:
+        </p>
+        <div class="math-center">
+          $$ P(Y = k \mid x) = \frac{e^{\eta_k}}{\sum_{l=1}^{K} e^{\eta_l}},
+          \qquad k = 1, \dots, K $$
+        </div>
+        <p class="lead">
+          Every output is positive and they sum to 1. Adding the same vector
+          to every \( \boldsymbol{\beta}_k \) leaves the probabilities
+          unchanged, so one class can serve as a reference with \(
+          \boldsymbol{\beta}_K = 0 \). With two classes this collapses to the
+          familiar sigmoid:
+        </p>
+        <div class="math-center">
+          $$ \frac{e^{\eta_1}}{e^{\eta_1} + e^{\eta_2}} = \frac{1}{1 +
+          e^{-(\eta_1 - \eta_2)}} = \sigma(\eta_1 - \eta_2) $$
+        </div>
+        <p class="lead">
+          The loss is the categorical cross-entropy \( -\sum_i \log P(Y = y_i
+          \mid x_i) \), and the boundary between any two classes, \( \eta_k =
+          \eta_l \), is again a hyperplane.
+        </p>
+
+        <h2>Where this leads</h2>
+        <ul class="lead">
+          <li>
+            <b>Neural networks.</b> Logistic regression is a single neuron: a
+            weighted sum, a sigmoid, trained with cross-entropy. The softmax
+            layer at the end of almost every classification network is softmax
+            regression applied to learned features. Everything on this page,
+            including the gradient \( \mathbf{X}^T(\mathbf{y} - \mathbf{p})
+            \), reappears there.
+          </li>
+          <li>
+            <b>Logistic regression vs LDA.</b> Linear discriminant analysis
+            also produces linear log-odds, but it gets there by assuming each
+            class is Gaussian with a shared covariance and fitting the full
+            joint distribution. Logistic regression only models \( P(Y \mid
+            X) \) and makes no assumption about the inputs. That makes it more
+            robust when the Gaussian assumption fails, while LDA is a little
+            more efficient when it holds.
+          </li>
+        </ul>
+
+        <p class="takeaway">
+          One idea runs through this page: keep the model linear, but on the
+          log-odds scale. Bernoulli likelihood gives cross-entropy, Newton's
+          method turns into repeated weighted least squares, and regularization
+          works exactly as it did for linear regression.
+        </p>
+
+        <p class="refs">
+          <b>References:</b> Hastie, Tibshirani &amp; Friedman,
+          <i>The Elements of Statistical Learning</i> (2nd ed., freely available
+          from the authors); James, Witten, Hastie &amp; Tibshirani,
+          <i>An Introduction to Statistical Learning</i>; scikit-learn
+          documentation, Logistic Regression.
+        </p>
+
+        <nav class="page-nav">
+          <a href="../linear-regression/linear-regression.html">← Linear Regression</a>
+          <a href="../decision-trees/decision-trees.html">Next: Decision Trees →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="logistic-regression.js"></script>
+  </body>
+</html>
