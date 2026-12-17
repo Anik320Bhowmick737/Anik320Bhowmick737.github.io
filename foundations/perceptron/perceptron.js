@@ -1,0 +1,357 @@
+/* =========================================================
+   PERCEPTRON: interactive figures
+   Needs Plotly, js/theme.js (PT) and js/article.js (onRetheme)
+========================================================= */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const cfg = { responsive: true, displayModeBar: false };
+  const lay = (t, extra) =>
+    Object.assign(
+      {
+        paper_bgcolor: t.bg, plot_bgcolor: t.bg, font: { color: t.fg },
+        margin: { l: 46, r: 12, t: 10, b: 42 }, legend: { orientation: "h", y: -0.18 },
+      },
+      extra,
+    );
+  const C = { blue: "#38bdf8", green: "#4ade80", purple: "#a78bfa", red: "#f87171" };
+  const isLight = () => PT().bg === "#ffffff";
+  const linspace = (a, b, n) => Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1));
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function gauss(r) {
+    const u = Math.max(r(), 1e-12), v = r();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+  const reduceMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function onVisible(el, fn) {
+    if (typeof IntersectionObserver === "undefined" || !el) return fn();
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); fn(); } }, { threshold: 0.3 });
+    io.observe(el);
+  }
+  function player(btn, ms, tick, onStart) {
+    if (!btn) return { stop() {}, start() {} };
+    const label = btn.textContent;
+    let id = null;
+    const stop = () => { if (id) clearInterval(id); id = null; btn.textContent = label; btn.classList.remove("active"); };
+    btn.addEventListener("click", () => {
+      if (id) return stop();
+      if (onStart) onStart();
+      btn.textContent = "❚❚ Pause";
+      btn.classList.add("active");
+      id = setInterval(() => { if (tick() === false) stop(); }, ms);
+    });
+    return { stop, start() { if (!id) btn.click(); } };
+  }
+  function pillGroup(attr, onPick) {
+    document.querySelectorAll(`[data-${attr}]`).forEach((b) =>
+      b.addEventListener("click", () => {
+        document.querySelectorAll(`[data-${attr}]`).forEach((x) => x.classList.toggle("active", x === b));
+        onPick(b.dataset[attr]);
+      }),
+    );
+  }
+  const arrow = (x0, y0, x1, y1, color, width = 3) => ({
+    x: x1, y: y1, ax: x0, ay: y0, xref: "x", yref: "y", axref: "x", ayref: "y",
+    showarrow: true, arrowhead: 2, arrowsize: 1, arrowwidth: width, arrowcolor: color, text: "",
+  });
+  const R = 3.2;
+  // the line w0 + w1 x + w2 y = 0, clipped to the plot square
+  function lineXY(w, R0 = R) {
+    const [b, a1, a2] = w;
+    if (Math.abs(a2) > Math.abs(a1)) return { x: [-R0, R0], y: [-R0, R0].map((x) => -(b + a1 * x) / a2) };
+    return { x: [-R0, R0].map((y) => -(b + a2 * y) / a1), y: [-R0, R0] };
+  }
+  const shade = (w, L) => {
+    const G = linspace(-R, R, 61);
+    return { type: "heatmap", x: G, y: G, z: G.map((y) => G.map((x) => (w[0] + w[1] * x + w[2] * y > 0 ? 1 : 0))), zmin: 0, zmax: 1, showscale: false, hoverinfo: "skip", colorscale: [[0, L ? "rgba(2,132,199,0.12)" : "rgba(56,189,248,0.12)"], [1, L ? "rgba(217,119,6,0.12)" : "rgba(250,204,21,0.11)"]] };
+  };
+  // separable data with a chosen gap around a true line
+  function makeData(n, gap, seed, flip = 0) {
+    const r = rng(seed), X = [], y = [], u = [Math.cos(0.5), Math.sin(0.5)];
+    while (X.length < n) {
+      const p = [2.6 * (2 * r() - 1), 2.6 * (2 * r() - 1)], s = p[0] * u[0] + p[1] * u[1] - 0.2;
+      if (Math.abs(s) < gap) continue;
+      let lab = s > 0 ? 1 : -1;
+      if (flip && r() < flip) lab = -lab;
+      X.push(p); y.push(lab);
+    }
+    return { X, y };
+  }
+  const pred = (w, x) => (w[0] + w[1] * x[0] + w[2] * x[1] > 0 ? 1 : -1);
+  const pts = (D, t, extra = {}) => [1, -1].map((c) => {
+    const ix = D.y.map((v, i) => (v === c ? i : -1)).filter((i) => i >= 0);
+    return Object.assign({ x: ix.map((i) => D.X[i][0]), y: ix.map((i) => D.X[i][1]), mode: "markers", name: c > 0 ? "delayed (+1)" : "on time (−1)", marker: { size: 8, color: c > 0 ? t.amber : C.blue, line: { color: t.bg, width: 1 } } }, extra);
+  });
+
+  /* =========================================================
+     1. THE MODEL: a neuron that draws a line
+  ========================================================= */
+  (function () {
+    if (!$("mdNeuron")) return;
+    const S = { w1: $("mdW1"), w2: $("mdW2"), b: $("mdB"), x1: $("mdX1"), x2: $("mdX2") };
+    function draw() {
+      const t = PT(), L = isLight(), v = {};
+      for (const k in S) { v[k] = +S[k].value; $(`md${k[0].toUpperCase()}${k.slice(1)}Val`).textContent = v[k].toFixed(2); }
+      const z = v.w1 * v.x1 + v.w2 * v.x2 + v.b, out = z > 0 ? 1 : -1;
+      const fg = L ? "#0f172a" : "#e2e8f0", bg = t.bg, muted = L ? "#94a3b8" : "#64748b", amber = t.amber;
+      const wcol = (w) => (w >= 0 ? (L ? "#16a34a" : "#4ade80") : (L ? "#dc2626" : "#f87171"));
+      const node = (x, y, r, label, sub, col) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${col}" fill-opacity="0.15" stroke="${col}" stroke-width="2"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="15" font-weight="600" fill="${fg}">${label}</text>${sub ? `<text x="${x}" y="${y + r + 16}" text-anchor="middle" font-size="12" fill="${fg}">${sub}</text>` : ""}`;
+      const edge = (x1, y1, x2, y2, w, lab) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${wcol(w)}" stroke-width="${1 + 2.5 * Math.min(2, Math.abs(w))}"/><text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 8}" text-anchor="middle" font-size="12" fill="${fg}" stroke="${bg}" stroke-width="4" paint-order="stroke">${lab}</text>`;
+      let s = `<svg viewBox="0 0 560 260" width="100%" style="display:block;font-family:Inter,sans-serif" role="img" aria-label="A perceptron: inputs times weights, summed, then a sign">`;
+      s += edge(80, 70, 280, 130, v.w1, `w₁ = ${v.w1.toFixed(2)}`) + edge(80, 190, 280, 130, v.w2, `w₂ = ${v.w2.toFixed(2)}`) + edge(170, 238, 280, 130, v.b, `b = ${v.b.toFixed(2)}`);
+      s += `<line x1="318" y1="130" x2="402" y2="130" stroke="${muted}" stroke-width="2"/><line x1="458" y1="130" x2="520" y2="130" stroke="${out > 0 ? amber : C.blue}" stroke-width="3"/>`;
+      s += node(60, 70, 24, "x₁", v.x1.toFixed(2), C.blue) + node(60, 190, 24, "x₂", v.x2.toFixed(2), C.blue) + node(160, 238, 14, "1", "", muted);
+      s += node(295, 130, 26, "Σ", `z = ${z.toFixed(2)}`, C.purple) + node(430, 130, 26, "sign", "", C.purple);
+      s += `<text x="530" y="135" font-size="18" font-weight="700" fill="${out > 0 ? amber : C.blue}">${out > 0 ? "+1" : "−1"}</text>`;
+      s += `</svg>`;
+      $("mdNeuron").innerHTML = s;
+      const w = [v.b, v.w1, v.w2], ln = lineXY(w), nrm = Math.hypot(v.w1, v.w2) || 1, foot = [-v.b * v.w1 / nrm / nrm, -v.b * v.w2 / nrm / nrm];
+      Plotly.react("mdPlane", [
+        shade(w, L),
+        { x: ln.x, y: ln.y, mode: "lines", name: "boundary wᵀx + b = 0", line: { color: C.purple, width: 3 } },
+        { x: [v.x1], y: [v.x2], mode: "markers", name: `this input → ${out > 0 ? "+1" : "−1"}`, marker: { size: 15, symbol: "star", color: out > 0 ? amber : C.blue, line: { color: t.fg, width: 1.5 } } },
+      ], lay(t, {
+        xaxis: { title: "x₁", range: [-R, R], gridcolor: t.grid, zerolinecolor: t.zero }, yaxis: { title: "x₂", range: [-R, R], scaleanchor: "x", gridcolor: t.grid, zerolinecolor: t.zero },
+        annotations: [arrow(foot[0], foot[1], foot[0] + v.w1 / nrm, foot[1] + v.w2 / nrm, C.green, 3), { x: foot[0] + 1.25 * v.w1 / nrm, y: foot[1] + 1.25 * v.w2 / nrm, text: "w", showarrow: false, font: { color: C.green, size: 14 } }],
+      }), cfg);
+      $("mdOut").textContent = `z = ${v.w1.toFixed(2)}·${v.x1.toFixed(2)} + ${v.w2.toFixed(2)}·${v.x2.toFixed(2)} + ${v.b.toFixed(2)} = ${z.toFixed(2)} → output ${out > 0 ? "+1" : "−1"}; the point is ${(Math.abs(z) / nrm).toFixed(2)} from the line`;
+    }
+    Object.values(S).forEach((s) => s.addEventListener("input", draw));
+    window.onRetheme.push(draw);
+    draw();
+  })();
+
+  /* =========================================================
+     2. THE LEARNING RULE, animated
+  ========================================================= */
+  (function () {
+    if (!$("lrPlot")) return;
+    let seed = 1, D, w, order, ptr, updates, history, last;
+    function reset() {
+      D = makeData(40, 0.12, 7);
+      const r = rng(seed);
+      // start facing roughly the wrong way (the true normal points at 0.5 rad), so there is something to learn
+      const a = 0.5 + Math.PI + 1.6 * (r() - 0.5);
+      w = [2 * (2 * r() - 1), 4 * Math.cos(a), 4 * Math.sin(a)]; // a larger start, so each update nudges the line
+
+      order = D.X.map((_, i) => i);
+      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      ptr = 0; updates = 0; history = [w.slice()]; last = null;
+    }
+    const mistakes = () => D.X.reduce((s, x, i) => s + (pred(w, x) !== D.y[i]), 0);
+    // advance to the next misclassified point and update; returns false when none remain
+    function step() {
+      if (mistakes() === 0) return false;
+      for (let k = 0; k < D.X.length; k++) {
+        const i = order[ptr]; ptr = (ptr + 1) % D.X.length;
+        if (pred(w, D.X[i]) !== D.y[i]) {
+          const old = w.slice();
+          w = [w[0] + D.y[i], w[1] + D.y[i] * D.X[i][0], w[2] + D.y[i] * D.X[i][1]];
+          updates++; history.push(w.slice()); last = { i, old };
+          return true;
+        }
+      }
+      return false;
+    }
+    function draw() {
+      const t = PT(), L = isLight(), m = mistakes();
+      const tr = [shade(w, L)];
+      history.slice(Math.max(0, history.length - 6), -1).forEach((h, k, arr) => { const ln = lineXY(h); tr.push({ x: ln.x, y: ln.y, mode: "lines", showlegend: false, line: { color: t.zero, width: 1, dash: "dot" }, opacity: 0.3 + (0.5 * k) / Math.max(1, arr.length), hoverinfo: "skip" }); });
+      tr.push(...pts(D, t));
+      const ln = lineXY(w);
+      tr.push({ x: ln.x, y: ln.y, mode: "lines", name: "current boundary", line: { color: C.purple, width: 3.5 } });
+      const ann = [];
+      if (last) {
+        const p = D.X[last.i];
+        tr.push({ x: [p[0]], y: [p[1]], mode: "markers", name: "the mistake just used", marker: { size: 20, symbol: "circle-open", color: C.red, line: { width: 3 } } });
+        const n1 = Math.hypot(last.old[1], last.old[2]) || 1, n2 = Math.hypot(w[1], w[2]) || 1;
+        ann.push(arrow(0, 0, last.old[1] / n1, last.old[2] / n1, t.zero, 2), arrow(0, 0, w[1] / n2, w[2] / n2, C.green, 3));
+      }
+      Plotly.react("lrPlot", tr, lay(t, { xaxis: { range: [-R, R], gridcolor: t.grid, zeroline: false }, yaxis: { range: [-R, R], scaleanchor: "x", gridcolor: t.grid, zeroline: false }, annotations: ann }), cfg);
+      $("lrOut").textContent = m === 0
+        ? `converged after ${updates} update${updates === 1 ? "" : "s"}: every point is on the correct side`
+        : last ? `update ${updates}: point was ${D.y[last.i] > 0 ? "+1" : "−1"} but predicted ${D.y[last.i] > 0 ? "−1" : "+1"}, so w ← w ${D.y[last.i] > 0 ? "+" : "−"} x. ${m} point${m === 1 ? "" : "s"} still misclassified.` : `${m} points misclassified by the random starting line`;
+      $("lrW").textContent = `w = (${w[1].toFixed(2)}, ${w[2].toFixed(2)}), b = ${w[0].toFixed(2)}`;
+    }
+    const pl = player($("lrPlay"), 650, () => { const ok = step(); draw(); if (!ok) return false; });
+    $("lrStep").addEventListener("click", () => { pl.stop(); step(); draw(); });
+    $("lrNew").addEventListener("click", () => { pl.stop(); seed++; reset(); draw(); });
+    window.onRetheme.push(draw);
+    reset();
+    draw();
+    window.__lr = () => { reset(); let k = 0; while (step() && k < 10000) k++; return { updates, mistakes: mistakes() }; };
+    onVisible($("lrPlot"), () => { if (!reduceMotion) pl.start(); });
+  })();
+
+  /* =========================================================
+     3. CONVERGENCE: mistakes vs the margin (Novikoff's bound)
+  ========================================================= */
+  (function () {
+    if (!$("cvPlot")) return;
+    const GAPS = [0.02, 0.03, 0.05, 0.08, 0.12, 0.18, 0.25, 0.35, 0.5, 0.7];
+    let res = null;
+    function trainCount(D, seed) {
+      // perceptron through the origin on augmented inputs (1, x1, x2); count updates until no mistakes
+      const r = rng(seed), order = D.X.map((_, i) => i);
+      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      let w = [0, 0, 0], k = 0;
+      for (let ep = 0; ep < 5000; ep++) {
+        let any = false;
+        for (const i of order) { const x = D.X[i]; if (D.y[i] * (w[0] + w[1] * x[0] + w[2] * x[1]) <= 0) { w = [w[0] + D.y[i], w[1] + D.y[i] * x[0], w[2] + D.y[i] * x[1]]; k++; any = true; } }
+        if (!any) break;
+      }
+      return k;
+    }
+    function compute() {
+      res = GAPS.map((g) => {
+        let counts = [], bound = 0;
+        for (let d = 0; d < 3; d++) {
+          const D = makeData(80, g, 100 + d);
+          // geometric margin of the true separator in the augmented space, and the data radius
+          const u = [-0.2, Math.cos(0.5), Math.sin(0.5)], nu = Math.hypot(...u);
+          const gam = Math.min(...D.X.map((x, i) => D.y[i] * (u[0] + u[1] * x[0] + u[2] * x[1]) / nu));
+          const Rr = Math.max(...D.X.map((x) => Math.hypot(1, x[0], x[1])));
+          bound = Math.max(bound, (Rr / gam) ** 2);
+          counts = counts.concat(Array.from({ length: 20 }, (_, s) => trainCount(D, 1 + s)));
+        }
+        return { g, mean: counts.reduce((a, b) => a + b, 0) / counts.length, max: Math.max(...counts), bound };
+      });
+      window.__cv = res;
+    }
+    function draw() {
+      if (!res) return;
+      const t = PT();
+      Plotly.react("cvPlot", [
+        { x: res.map((r) => r.g), y: res.map((r) => r.bound), mode: "lines+markers", name: "Novikoff bound (R/γ)²", line: { color: C.red, width: 2.5, dash: "dash" } },
+        { x: res.map((r) => r.g), y: res.map((r) => r.max), mode: "lines+markers", name: "worst of 20 random orders", line: { color: t.amber, width: 2 } },
+        { x: res.map((r) => r.g), y: res.map((r) => r.mean), mode: "lines+markers", name: "average updates to converge", line: { color: C.green, width: 3 } },
+      ], lay(t, { xaxis: { title: "gap between the classes (half-width of the empty band)", type: "log", gridcolor: t.grid }, yaxis: { title: "number of updates (mistakes)", type: "log", gridcolor: t.grid } }), cfg);
+      $("cvOut").textContent = `gap ${res[0].g}: about ${Math.round(res[0].mean)} updates (bound ${Math.round(res[0].bound).toLocaleString()}); gap ${res[res.length - 1].g}: about ${Math.round(res[res.length - 1].mean)} (bound ${Math.round(res[res.length - 1].bound)}). The bound is loose, but it always holds and it captures the trend.`;
+    }
+    window.onRetheme.push(draw);
+    onVisible($("cvPlot"), () => { compute(); draw(); });
+  })();
+
+  /* =========================================================
+     4a. MANY SOLUTIONS vs THE MAXIMUM-MARGIN LINE
+  ========================================================= */
+  (function () {
+    if (!$("msPlot")) return;
+    const D = makeData(30, 0.45, 21);
+    let showMM = false;
+    function run(seed) {
+      const r = rng(seed), a = 2 * Math.PI * r();
+      let w = [0.6 * (2 * r() - 1), 2 * Math.cos(a), 2 * Math.sin(a)];
+      const order = D.X.map((_, i) => i);
+      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      for (let ep = 0; ep < 1000; ep++) { let any = false; for (const i of order) { const x = D.X[i]; if (pred(w, x) !== D.y[i]) { w = [w[0] + D.y[i], w[1] + D.y[i] * x[0], w[2] + D.y[i] * x[1]]; any = true; } } if (!any) break; }
+      return w;
+    }
+    const sols = Array.from({ length: 8 }, (_, k) => run(50 + k));
+    const margin = (w) => { const n = Math.hypot(w[1], w[2]); return Math.min(...D.X.map((x, i) => D.y[i] * (w[0] + w[1] * x[0] + w[2] * x[1]) / n)); };
+    // maximum-margin line by a fine search over directions (exact enough in 2D)
+    const mm = (function () {
+      let best = null;
+      for (let k = 0; k < 7200; k++) {
+        const a = (2 * Math.PI * k) / 7200, u = [Math.cos(a), Math.sin(a)];
+        const pp = D.X.filter((_, i) => D.y[i] > 0).map((x) => x[0] * u[0] + x[1] * u[1]), nn = D.X.filter((_, i) => D.y[i] < 0).map((x) => x[0] * u[0] + x[1] * u[1]);
+        const gap = (Math.min(...pp) - Math.max(...nn)) / 2;
+        if (!best || gap > best.gap) best = { gap, w: [-(Math.min(...pp) + Math.max(...nn)) / 2, u[0], u[1]] };
+      }
+      return best;
+    })();
+    window.__ms = { margins: sols.map(margin), mm: mm.gap };
+    function draw() {
+      const t = PT(), tr = [...pts(D, t)];
+      sols.forEach((w, k) => { const ln = lineXY(w); tr.push({ x: ln.x, y: ln.y, mode: "lines", name: "perceptron solutions (8 random starts)", showlegend: k === 0, line: { color: C.purple, width: 1.8 }, opacity: 0.75 }); });
+      if (showMM) {
+        const ln = lineXY(mm.w); tr.push({ x: ln.x, y: ln.y, mode: "lines", name: "maximum-margin line (SVM)", line: { color: C.green, width: 4 } });
+        [-1, 1].forEach((s) => { const w2 = [mm.w[0] - s * mm.gap, mm.w[1], mm.w[2]], l2 = lineXY(w2); tr.push({ x: l2.x, y: l2.y, mode: "lines", showlegend: false, line: { color: C.green, width: 1.5, dash: "dash" } }); });
+      }
+      Plotly.react("msPlot", tr, lay(t, { xaxis: { range: [-R, R], gridcolor: t.grid, zeroline: false }, yaxis: { range: [-R, R], scaleanchor: "x", gridcolor: t.grid, zeroline: false } }), cfg);
+      const ms = sols.map(margin);
+      $("msOut").textContent = `all 8 perceptron lines separate the data, with margins from ${Math.min(...ms).toFixed(2)} to ${Math.max(...ms).toFixed(2)}; the maximum-margin line achieves ${mm.gap.toFixed(2)}`;
+    }
+    pillGroup("ms", (v) => { showMM = v === "on"; draw(); });
+    window.onRetheme.push(draw);
+    draw();
+  })();
+
+  /* =========================================================
+     4b. NOT SEPARABLE: cycling, the averaged perceptron, and XOR
+  ========================================================= */
+  (function () {
+    if (!$("nsPlot")) return;
+    let mode = "overlap", feat = false, ep = 0, w, wsum, D, hist;
+    const XOR = { X: [[-1.5, -1.5], [1.5, 1.5], [-1.5, 1.5], [1.5, -1.5]], y: [-1, -1, 1, 1] };
+    const phi = (x) => (feat && mode === "xor" ? [x[0], x[1], (x[0] * x[1]) / 1.5] : [x[0], x[1]]);
+    function reset() {
+      D = mode === "xor" ? XOR : makeData(80, 0, 33, 0.12);
+      w = new Array(feat && mode === "xor" ? 4 : 3).fill(0); wsum = w.slice(); ep = 0; hist = [];
+    }
+    const f = (wv, x) => { const z = phi(x); return wv[0] + z.reduce((s, v, i) => s + wv[i + 1] * v, 0); };
+    function epoch() {
+      let m = 0;
+      D.X.forEach((x, i) => {
+        if (D.y[i] * f(w, x) <= 0) { const z = phi(x); w = w.map((v, k) => v + D.y[i] * (k === 0 ? 1 : z[k - 1])); m++; }
+        wsum = wsum.map((v, k) => v + w[k]);
+      });
+      ep++;
+      const errNow = D.X.reduce((s, x, i) => s + (D.y[i] * f(w, x) <= 0), 0), errAvg = D.X.reduce((s, x, i) => s + (D.y[i] * f(wsum, x) <= 0), 0);
+      hist.push({ m, errNow, errAvg });
+    }
+    function draw() {
+      const t = PT(), L = isLight(), G = linspace(-R, R, 81);
+      const useFeat = feat && mode === "xor";
+      const z = G.map((yy) => G.map((xx) => (f(useFeat ? w : w, [xx, yy]) > 0 ? 1 : 0)));
+      const tr = [{ type: "heatmap", x: G, y: G, z, zmin: 0, zmax: 1, showscale: false, hoverinfo: "skip", colorscale: [[0, L ? "rgba(2,132,199,0.14)" : "rgba(56,189,248,0.14)"], [1, L ? "rgba(217,119,6,0.14)" : "rgba(250,204,21,0.13)"]] }];
+      tr.push(...pts(D, t, mode === "xor" ? { marker: { size: 20 } } : {}).map((p, k) => (mode === "xor" ? Object.assign(p, { marker: { size: 20, color: k ? C.blue : t.amber, line: { color: t.fg, width: 1.5 } } }) : p)));
+      if (mode === "overlap" && ep > 0) { const ln = lineXY(wsum); tr.push({ x: ln.x, y: ln.y, mode: "lines", name: "averaged perceptron", line: { color: C.green, width: 3 } }); }
+      if (!useFeat && ep > 0) { const ln = lineXY(w); tr.push({ x: ln.x, y: ln.y, mode: "lines", name: "current perceptron line", line: { color: C.purple, width: 2.5, dash: "dash" } }); }
+      Plotly.react("nsPlot", tr, lay(t, { xaxis: { range: [-R, R], gridcolor: t.grid, zeroline: false }, yaxis: { range: [-R, R], scaleanchor: "x", gridcolor: t.grid, zeroline: false } }), cfg);
+      const es = hist.map((_, i) => i + 1);
+      Plotly.react("nsHist", [
+        { x: es, y: hist.map((h) => h.m), mode: "lines", name: "updates made in each epoch", line: { color: C.purple, width: 2 } },
+        ...(mode === "overlap" ? [{ x: es, y: hist.map((h) => h.errAvg), mode: "lines", name: "errors of the averaged perceptron", line: { color: C.green, width: 2.5 } }] : []),
+      ], lay(t, { xaxis: { title: "epoch (one pass over the data)", range: [0, Math.max(10, ep)], gridcolor: t.grid }, yaxis: { title: "count", rangemode: "tozero", gridcolor: t.grid } }), cfg);
+      const h = hist[hist.length - 1];
+      $("nsOut").textContent = !h ? "press run" : mode === "xor"
+        ? (h.m === 0 ? `with the extra feature x₁x₂ the points become separable: solved after ${ep} epochs (the boundary is curved in the original plane)` : `epoch ${ep}: ${h.m} updates. No line separates XOR, so the weights cycle forever.`)
+        : `epoch ${ep}: ${h.m} updates this epoch (it never reaches zero), current line misclassifies ${h.errNow}, the averaged perceptron ${h.errAvg} of ${D.X.length}`;
+    }
+    const pl = player($("nsPlay"), 160, () => { if (ep >= 60) return false; epoch(); draw(); if (mode === "xor" && hist[hist.length - 1].m === 0) return false; }, () => { reset(); draw(); });
+    pillGroup("ns", (v) => { mode = v; pl.stop(); $("nsFeatWrap").style.display = v === "xor" ? "" : "none"; reset(); draw(); });
+    pillGroup("nsf", (v) => { feat = v === "on"; pl.stop(); reset(); draw(); });
+    window.onRetheme.push(draw);
+    reset();
+    draw();
+    window.__ns = (m, ft) => { mode = m; feat = ft; reset(); for (let k = 0; k < 60; k++) { epoch(); if (mode === "xor" && hist[hist.length - 1].m === 0) break; } return { ep, last: hist[hist.length - 1] }; };
+  })();
+
+  /* =========================================================
+     5. THREE LOSSES ON THE MARGIN
+  ========================================================= */
+  (function () {
+    if (!$("lsPlot")) return;
+    const M = linspace(-2.5, 2.5, 401);
+    function draw() {
+      const t = PT();
+      Plotly.react("lsPlot", [
+        { x: M, y: M.map((m) => Math.max(0, -m)), mode: "lines", name: "perceptron: max(0, −y f)", line: { color: C.purple, width: 3.5 } },
+        { x: M, y: M.map((m) => Math.max(0, 1 - m)), mode: "lines", name: "hinge (SVM): max(0, 1 − y f)", line: { color: C.green, width: 3, dash: "dash" } },
+        { x: M, y: M.map((m) => Math.log1p(Math.exp(-m))), mode: "lines", name: "logistic: log(1 + e^(−y f))", line: { color: t.amber, width: 3 } },
+        { x: M, y: M.map((m) => +(m < 0)), mode: "lines", name: "misclassification", line: { color: t.zero, width: 1.5, shape: "hv" } },
+      ], lay(t, { xaxis: { title: "margin y·f(x)  (negative = wrong side)", gridcolor: t.grid, zerolinecolor: t.zero }, yaxis: { title: "loss", range: [0, 3], gridcolor: t.grid }, legend: { orientation: "v", x: 0.55, y: 0.98, bgcolor: "rgba(0,0,0,0)" } }), cfg);
+    }
+    window.onRetheme.push(draw);
+    draw();
+  })();
+})();

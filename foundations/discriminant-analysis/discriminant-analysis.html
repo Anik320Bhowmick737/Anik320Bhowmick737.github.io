@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Discriminant Analysis | AI Notes</title>
+    <meta name="description" content="Linear and quadratic discriminant analysis explained: Gaussian classes and Bayes' rule, linear discriminant functions and Mahalanobis distance, QDA and regularized discriminant analysis, Fisher's projection and reduced-rank LDA, and LDA vs logistic regression, with interactive visualizations." />
+    <meta property="og:title" content="Discriminant Analysis: Gaussian Classes &amp; Bayes' Rule | AI Beyond the Surface" />
+    <meta property="og:description" content="LDA, QDA, RDA and Fisher's projection, with interactive visualizations." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Discriminant Analysis</h2>
+      <a href="#bayes" class="nav">Bayes' Rule with Gaussians</a>
+      <a href="#lda" class="nav">LDA</a>
+      <a href="#qda" class="nav">QDA &amp; Regularized DA</a>
+      <a href="#fisher" class="nav">Fisher's View</a>
+      <a href="#vslogistic" class="nav">LDA vs Logistic</a>
+      <a href="../index.html#supervised" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#supervised">Supervised</a>
+        <span>›</span>
+        <span>Discriminant Analysis</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="bayes" class="section has-note">
+        <h1>Discriminant Analysis: Gaussian Classes &amp; Bayes' Rule</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Model each class as a Gaussian, then apply Bayes' rule</li>
+            <li>Equal variances: linear boundary (LDA)</li>
+            <li>Unequal variances: quadratic boundary (QDA)</li>
+            <li>A generative classifier, like naive Bayes</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Like <a href="../naive-bayes/naive-bayes.html">naive Bayes</a>,
+          discriminant analysis is a <b>generative</b> classifier: it models how
+          each class produces its features, \( f_k(\mathbf{x}) = p(\mathbf{x} \mid k) \),
+          and turns that into class probabilities with Bayes' rule, using the
+          class priors \( \pi_k \):
+        </p>
+        <div class="math-center">
+          $$ P(k \mid \mathbf{x}) = \frac{\pi_k\,f_k(\mathbf{x})}{\sum_{l}\pi_l\,f_l(\mathbf{x})} $$
+        </div>
+        <p class="lead">
+          Predicting the most probable class is the
+          <a href="../knn/knn.html#bayes-classifier">Bayes classifier</a>,
+          with estimated densities. Discriminant analysis chooses each \( f_k \) to
+          be a <b>multivariate Gaussian</b> (see the
+          <a href="../distributions/distributions.html#mvn">Distributions</a>
+          page). Unlike naive Bayes it keeps the full covariance matrix, so it
+          can see correlated features. Whether the classes share a covariance
+          matrix decides the shape of the boundary, which is easiest to see with
+          a single feature.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Two classes along one feature. Each curve is a prior times a
+            Gaussian density; the dashed lines are where they cross, the
+            decision boundary. With equal spreads there is a single threshold.
+            Give the delayed class a wider spread and a second threshold
+            appears: far out on the left, the wide class becomes more likely
+            again.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">spreads</span>
+              <button class="pill-btn active" data-g1v="shared">equal (σ₀ = σ₁)</button>
+              <button class="pill-btn" data-g1v="sep">different</button></span>
+            <label>mean of delayed μ₁ = <span class="readout" id="g1MVal"></span>
+              <input type="range" id="g1M" min="0.5" max="6" step="0.1" value="3" /></label>
+            <label>σ₀ = <span class="readout" id="g1S0Val"></span>
+              <input type="range" id="g1S0" min="0.5" max="3" step="0.05" value="1" /></label>
+            <label>σ₁ = <span class="readout" id="g1S1Val"></span>
+              <input type="range" id="g1S1" min="0.5" max="3" step="0.05" value="2.2" /></label>
+            <label>prior of delayed π₁ = <span class="readout" id="g1PVal"></span>
+              <input type="range" id="g1P" min="0.05" max="0.95" step="0.05" value="0.3" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="g1Dens"></div>
+            <div id="g1Post"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="g1Out"></span></p>
+        </div>
+        <p class="lead">
+          The reason is in the log-odds: \( \log\frac{\pi_1 f_1(x)}{\pi_0 f_0(x)} \)
+          contains \( -\frac{(x - \mu_1)^2}{2\sigma_1^2} + \frac{(x - \mu_0)^2}{2\sigma_0^2} \). With
+          \( \sigma_0 = \sigma_1 \) the \( x^2 \) terms cancel and the log-odds is a
+          straight line in \( x \); otherwise it is a parabola, which can cross zero
+          twice. Moving the prior shifts the boundary toward the rarer class.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="lda" class="section has-note">
+        <h1>Linear Discriminant Analysis</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Shared covariance \( \Sigma \) ⇒ linear boundaries</li>
+            <li>\( \delta_k(\mathbf{x}) = \mathbf{x}^\top\Sigma^{-1}\boldsymbol{\mu}_k - \tfrac12\boldsymbol{\mu}_k^\top\Sigma^{-1}\boldsymbol{\mu}_k + \log\pi_k \)</li>
+            <li>= nearest mean in Mahalanobis distance, plus priors</li>
+            <li>Fit by class means, pooled covariance, class shares</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>LDA</b> assumes every class is Gaussian with its own mean \(
+          \boldsymbol{\mu}_k \) but a <b>common covariance matrix</b> \( \Sigma \). In the log
+          of \( \pi_k f_k(\mathbf{x}) \), the quadratic term \( -\tfrac12\mathbf{x}^\top\Sigma^{-1}\mathbf{x}
+          \) is the same for every class and drops out of any comparison. What
+          remains, ESL's <b>linear discriminant function</b>, is linear in \(
+          \mathbf{x} \):
+        </p>
+        <div class="math-center">
+          $$ \delta_k(\mathbf{x}) = \mathbf{x}^\top\Sigma^{-1}\boldsymbol{\mu}_k -
+          \tfrac{1}{2}\boldsymbol{\mu}_k^\top\Sigma^{-1}\boldsymbol{\mu}_k + \log\pi_k, \qquad
+          \hat{y} = \arg\max_k \delta_k(\mathbf{x}) $$
+        </div>
+        <p class="lead">
+          Every boundary \( \delta_k = \delta_l \) is a straight line (a hyperplane
+          in higher dimensions). Equivalently, LDA assigns a point to the class
+          whose mean is nearest in <b>Mahalanobis distance</b> (distance measured
+          in units of the shared spread, as on the Distributions page), adjusted
+          by \( \log\pi_k \). Fitting is just counting and averaging: the class
+          shares \( \hat\pi_k = N_k/N \), the class means, and the <b>pooled</b>
+          within-class covariance \( \hat\Sigma = \sum_k\sum_{y_i = k}(\mathbf{x}_i -
+          \hat{\boldsymbol{\mu}}_k)(\mathbf{x}_i - \hat{\boldsymbol{\mu}}_k)^\top/(N - K) \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Three flight-status classes sharing one covariance, so every class
+            has the same ellipse shape (1σ solid, 2σ dotted), and every boundary
+            is a straight line. Tilt the shared covariance with the correlation
+            slider. Move the query flight and compare its Mahalanobis distances
+            with ordinary Euclidean ones: they can disagree on which mean is
+            nearest.
+          </p>
+          <div class="ctrl-row">
+            <label>within-class correlation = <span class="readout" id="ldaRVal"></span>
+              <input type="range" id="ldaR" min="-0.85" max="0.85" step="0.05" value="0.6" /></label>
+            <label>query x = <span class="readout" id="ldaQxVal"></span>
+              <input type="range" id="ldaQx" min="-4.5" max="4.5" step="0.05" value="0.3" /></label>
+            <label>y = <span class="readout" id="ldaQyVal"></span>
+              <input type="range" id="ldaQy" min="-4.5" max="4.5" step="0.05" value="-1.6" /></label>
+          </div>
+          <div id="ldaPlot" style="min-height: 520px"></div>
+          <p class="viz-caption below" id="ldaOut"></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="qda" class="section has-note">
+        <h1>QDA &amp; Regularized Discriminant Analysis</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>QDA: one covariance per class ⇒ curved boundaries</li>
+            <li>Many more parameters: about \( K\,d^2/2 \)</li>
+            <li>RDA: \( \hat\Sigma_k(\alpha) = \alpha\hat\Sigma_k + (1 - \alpha)\hat\Sigma \)</li>
+            <li>Little data: lean toward LDA</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Drop the shared-covariance assumption and give each class its own \(
+          \Sigma_k \). The quadratic terms no longer cancel, and the
+          <b>quadratic discriminant function</b> is
+        </p>
+        <div class="math-center">
+          $$ \delta_k(\mathbf{x}) = -\tfrac{1}{2}\log|\Sigma_k| - \tfrac{1}{2}(\mathbf{x} -
+          \boldsymbol{\mu}_k)^\top\Sigma_k^{-1}(\mathbf{x} - \boldsymbol{\mu}_k) + \log\pi_k $$
+        </div>
+        <p class="lead">
+          QDA's boundaries are curves (ellipses, parabolas, hyperbolas), but each
+          class now needs its own \( d \times d \) covariance matrix. ESL counts
+          about \( d(d + 3)/2 \) parameters per class comparison, against \( d + 1 \)
+          for LDA, so QDA needs much more data to estimate reliably. ESL's
+          <b>regularized discriminant analysis</b> blends the two, shrinking each
+          class covariance toward the pooled one:
+        </p>
+        <div class="math-center">
+          $$ \hat\Sigma_k(\alpha) = \alpha\,\hat\Sigma_k + (1 - \alpha)\,\hat\Sigma, \qquad \alpha \in [0, 1] $$
+        </div>
+        <p class="lead">
+          \( \alpha = 0 \) is LDA and \( \alpha = 1 \) is QDA, and \( \alpha \) is chosen by
+          validation: a bias–variance dial once again.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Two classes with very different spreads: a tight cluster of on-time
+            flights and a wide, tilted cloud of delayed ones. The truth is
+            quadratic. Slide α from LDA to QDA and watch the boundary curve. On
+            the right, the test error averaged over 20 training sets. With only
+            10 flights per class, a blend in between beats both pure LDA and pure
+            QDA, because QDA's extra parameters are noisy. With 200 per class,
+            pure QDA reaches the Bayes error.
+          </p>
+          <div class="ctrl-row">
+            <label>α = <span class="readout" id="qdaAVal"></span>
+              <input type="range" id="qdaA" min="0" max="1" step="0.05" value="0.5" /></label>
+            <span class="pill-group"><span class="lbl">training flights per class</span>
+              <button class="pill-btn" data-qdan="10">10</button>
+              <button class="pill-btn active" data-qdan="30">30</button>
+              <button class="pill-btn" data-qdan="200">200</button></span>
+          </div>
+          <div class="viz-row">
+            <div id="qdaPlot"></div>
+            <div id="qdaErr"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="qdaOut"></span></p>
+        </div>
+        <p class="lead">
+          ESL reports a remarkable track record for these simple tools: in the
+          large STATLOG comparison, LDA was among the top three classifiers on 7
+          of 22 datasets, QDA on 4, and one of the pair on 10. Their explanation
+          is not that real data are Gaussian. It is bias and variance: the data
+          can often support only a simple boundary, and the Gaussian models
+          estimate a linear or quadratic boundary very stably.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="fisher" class="section has-note">
+        <h1>Fisher's View: Find the Best Projection</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Maximize between-class over within-class variance</li>
+            <li>Two classes: \( \mathbf{a} \propto S_W^{-1}(\boldsymbol{\mu}_1 - \boldsymbol{\mu}_0) \)</li>
+            <li>K classes: at most K − 1 useful directions</li>
+            <li>Supervised dimension reduction (PCA ignores labels)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Fisher arrived at the same answer without assuming Gaussians. He
+          asked: which direction \( \mathbf{a} \) should we project the data onto, \(
+          z = \mathbf{a}^\top\mathbf{x} \), so that the classes are as separated as
+          possible? Spreading the class means apart is not enough, because the
+          classes also have spread of their own. ESL phrases Fisher's criterion
+          as maximizing the between-class variance relative to the within-class
+          variance, a <b>Rayleigh quotient</b>:
+        </p>
+        <div class="math-center">
+          $$ \max_{\mathbf{a}}\;\frac{\mathbf{a}^\top S_B\,\mathbf{a}}{\mathbf{a}^\top S_W\,\mathbf{a}}
+          \qquad\Longrightarrow\qquad \mathbf{a} \propto S_W^{-1}(\boldsymbol{\mu}_1 -
+          \boldsymbol{\mu}_0)\;\;\text{(two classes)} $$
+        </div>
+        <p class="lead">
+          This is exactly the direction of LDA's boundary normal. When the
+          within-class spread is tilted, the best direction is <i>not</i> the
+          line joining the means: it turns away from directions where the classes
+          are spread out.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Two classes with a shared, tilted covariance. The green line is the
+            direction you project onto; the right panel shows the projected
+            values. Spin it: the overlap is smallest along Fisher's direction
+            (dashed purple), not along the line joining the means (dotted).
+          </p>
+          <div class="ctrl-row">
+            <label>projection direction = <span class="readout" id="fiThVal"></span>
+              <input type="range" id="fiTh" min="0" max="179" step="1" value="0" /></label>
+            <button class="pill-btn" id="fiPlay">▶ Spin the direction</button>
+          </div>
+          <div class="viz-row">
+            <div id="fiPlot"></div>
+            <div id="fiHist"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="fiOut"></span></p>
+        </div>
+        <h2>Reduced-rank LDA: supervised dimension reduction</h2>
+        <p class="lead">
+          With \( K \) classes, the \( K \) class means span a space of at most \( K - 1 \)
+          dimensions, and ESL shows that LDA only ever needs that subspace.
+          Fisher's directions (the leading eigenvectors of \( S_W^{-1}S_B \)) give
+          the best \( L \)-dimensional view for separating the classes: two
+          "discriminant coordinates" for three classes, however many features
+          there are. Compare that with PCA, which picks the directions of largest
+          total variance and never looks at the labels.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Three classes in six dimensions. Most of the spread lies in two
+            features that have nothing to do with the classes; the classes
+            differ only in two quieter features. PCA's best 2-D view (left)
+            shows the big, useless spread. LDA's two discriminant coordinates
+            (right) find the separation.
+          </p>
+          <div class="viz-row">
+            <div id="rrPca"></div>
+            <div id="rrLda"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="rrOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="vslogistic" class="section has-note">
+        <h1>LDA vs Logistic Regression</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Same linear log-odds, different fitting</li>
+            <li>Gaussian data: LDA ≈ 30% more efficient</li>
+            <li>LDA uses every point, so outliers pull it</li>
+            <li>Logistic: safer when assumptions are doubtful</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For two classes, LDA's log-odds is linear in \( \mathbf{x} \), exactly the
+          form of logistic regression. ESL explains the difference: logistic
+          regression fits the coefficients by maximizing the <i>conditional</i>
+          likelihood \( P(y \mid \mathbf{x}) \) and leaves the distribution of \( \mathbf{x} \)
+          unspecified, while LDA fits the <i>full</i> joint likelihood under the
+          Gaussian model.
+        </p>
+        <ul class="lead">
+          <li>
+            <b>If the data really are Gaussian</b>, LDA uses that extra
+            information and estimates the boundary with lower variance. ESL
+            cites a loss of efficiency of about 30% for ignoring it: logistic
+            regression needs roughly 30% more data to do as well.
+          </li>
+          <li>
+            <b>LDA uses every point</b> to estimate the means and the covariance,
+            including points far from the boundary that logistic regression
+            hardly weights. So, in ESL's words, LDA is not robust to gross
+            outliers.
+          </li>
+          <li>
+            <b>Perfectly separable data</b> break logistic regression (its
+            coefficients run off to infinity, as on the logistic regression
+            page), while LDA's estimates stay well defined.
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Add extreme delayed flights far out on the correct side. They are not
+            mistakes, but they drag LDA's class mean and inflate its covariance,
+            so its boundary swings and its accuracy on clean test data drops.
+            Logistic regression barely notices, since those points are
+            classified confidently and carry almost no weight.
+          </p>
+          <div class="ctrl-row">
+            <label>extreme points added = <span class="readout" id="olNVal"></span>
+              <input type="range" id="olN" min="0" max="40" step="1" value="0" /></label>
+            <button class="pill-btn" id="olPlay">▶ Add them one by one</button>
+          </div>
+          <div id="olPlot" style="min-height: 460px"></div>
+          <p class="viz-caption below"><span class="readout" id="olOut"></span></p>
+        </div>
+        <p class="lead">
+          ESL's overall verdict: logistic regression is generally the safer,
+          more robust choice, but in their experience the two give very similar
+          results, even when LDA's assumptions are clearly violated.
+        </p>
+        <h2>In practice</h2>
+        <ul class="lead">
+          <li><b>scikit-learn:</b> <code>LinearDiscriminantAnalysis</code> (with <code>solver="lsqr"</code> and <code>shrinkage="auto"</code> for a Ledoit–Wolf regularized covariance, which helps when features are many) and <code>QuadraticDiscriminantAnalysis</code> (with <code>reg_param</code>, a shrinkage similar to RDA).</li>
+          <li><b>As dimension reduction:</b> <code>LinearDiscriminantAnalysis(n_components=K-1).transform(X)</code> gives Fisher's discriminant coordinates, a supervised alternative to PCA before plotting or clustering.</li>
+          <li><b>Use it</b> as a fast, stable baseline, with few samples per class, or when you want class-separating projections. Prefer logistic regression with outliers, mixed feature types or clearly non-Gaussian data.</li>
+        </ul>
+        <p class="takeaway">
+          Discriminant analysis models each class as a Gaussian and applies
+          Bayes' rule. With a shared covariance (LDA) the boundaries are linear,
+          and LDA is "nearest mean in Mahalanobis distance"; with separate
+          covariances (QDA) they curve, at the cost of many more parameters, and
+          RDA blends the two. Fisher's view gives the same directions as the
+          projections that best separate the classes, at most K − 1 of them.
+          Compared with logistic regression, LDA is more efficient when its
+          assumptions hold and less robust when they don't.
+        </p>
+        <p class="refs">
+          <b>References:</b> Hastie, Tibshirani &amp; Friedman, <i>The Elements
+          of Statistical Learning</i>, sections on linear discriminant analysis,
+          regularized discriminant analysis, reduced-rank LDA, and logistic
+          regression or LDA; Fisher, "The use of multiple measurements in
+          taxonomic problems" (1936); scikit-learn documentation, <i>Linear and
+          Quadratic Discriminant Analysis</i>.
+        </p>
+        <nav class="page-nav">
+          <a href="../knn/knn.html">← k-Nearest Neighbors</a>
+          <a href="../naive-bayes/naive-bayes.html">Next: Naive Bayes →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="da.js"></script>
+  </body>
+</html>

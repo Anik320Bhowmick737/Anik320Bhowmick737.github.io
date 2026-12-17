@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>K-Means | AI Notes</title>
+    <meta name="description" content="K-means clustering explained: the within-cluster sum of squares, why the mean is the best center, Lloyd's algorithm and why it converges, k-means++ seeding, choosing K with the elbow, Gap statistic and silhouette, mini-batch K-means and e-means, limits, K-medoids, soft K-means and vector quantization, with interactive animations." />
+    <meta property="og:title" content="K-Means: Finding Groups Without Labels | AI Beyond the Surface" />
+    <meta property="og:description" content="Watch Lloyd's algorithm converge, see k-means++ spread its seeds, pick K with the Gap statistic, and race mini-batch K-means against e-means." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>K-Means</h2>
+      <a href="#goal" class="nav">The Goal</a>
+      <a href="#lloyd" class="nav">Lloyd's Algorithm</a>
+      <a href="#init" class="nav">Starting Well: k-means++</a>
+      <a href="#choosing-k" class="nav">Choosing K</a>
+      <a href="#scale" class="nav">At Scale: Mini-batch &amp; e-means</a>
+      <a href="#limits" class="nav">Limits &amp; Relatives</a>
+      <a href="#vq" class="nav">Compression</a>
+      <a href="../index.html#unsupervised" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#unsupervised">Unsupervised</a>
+        <span>›</span>
+        <span>K-Means</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="goal" class="section has-note">
+        <h1>K-Means: Finding Groups Without Labels</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Unsupervised: no labels, only inputs</li>
+            <li>Goal: minimize W = Σ squared distances to own centroid</li>
+            <li>Best center of any group = its mean</li>
+            <li>Extra cost of center m: N·‖m − x̄‖²</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Every model so far was <b>supervised</b>: each training point came with
+          a label (delayed or on time, a price) and the model learned to predict
+          it. In <b>unsupervised learning</b> there are no labels, only the
+          inputs \( \mathbf{x}_1, \dots, \mathbf{x}_N \), and the task is to find
+          structure in them. The most common kind of structure is
+          <b>clusters</b>: groups of points that are close to each other and far
+          from the rest. Airlines group passengers by travel pattern, shops group
+          customers by basket, and image software groups pixels by color, all
+          without anyone telling the algorithm what the groups are.
+        </p>
+        <p class="lead">
+          K-means describes each of \( K \) clusters by a single point, its
+          <b>centroid</b> \( \mathbf{m}_k \), and gives each data point to one
+          cluster. Write \( C(i) \in \{1, \dots, K\} \) for the cluster of point \(
+          i \). A good clustering keeps every point close to its own centroid, so
+          K-means minimizes the total squared Euclidean distance, called the
+          <b>within-cluster sum of squares</b> (also <i>inertia</i>):
+        </p>
+        <div class="math-center">
+          $$ W(C, \mathbf{m}) = \sum_{k=1}^{K}\; \sum_{i:\,C(i) = k} \|\mathbf{x}_i -
+          \mathbf{m}_k\|^2 $$
+        </div>
+        <p class="lead">
+          (ESL writes the same criterion as a sum over pairs of points in each
+          cluster; for the best centroids the two forms differ only by a constant
+          factor per cluster.) Two questions follow. If the groups are fixed,
+          where should each centroid go? And if the centroids are fixed, which
+          group should each point join? The second is easy: the nearest centroid.
+          The first has an equally clean answer.
+        </p>
+        <h2>The best center of a group is its mean</h2>
+        <p class="lead">
+          Take one group \( S \) of \( N \) points and a candidate center \(
+          \mathbf{m} \). The cost \( S(\mathbf{m}) = \sum_{i \in S}\|\mathbf{x}_i -
+          \mathbf{m}\|^2 \) is a bowl-shaped (convex) function of \( \mathbf{m} \),
+          so its minimum is where the gradient is zero:
+        </p>
+        <div class="math-center">
+          $$ \nabla_{\mathbf{m}} S = -2\sum_{i \in S}(\mathbf{x}_i - \mathbf{m}) =
+          \mathbf{0} \quad\Longrightarrow\quad \mathbf{m} = \frac{1}{N}\sum_{i \in S}
+          \mathbf{x}_i = \bar{\mathbf{x}} $$
+        </div>
+        <p class="lead">
+          The mean \( \bar{\mathbf{x}} \). We can also see exactly how much any
+          other center costs. Write \( \mathbf{x}_i - \mathbf{m} = (\mathbf{x}_i -
+          \bar{\mathbf{x}}) + (\bar{\mathbf{x}} - \mathbf{m}) \) and expand the square.
+          The cross term is \( 2(\bar{\mathbf{x}} - \mathbf{m})^T\sum_i(\mathbf{x}_i -
+          \bar{\mathbf{x}}) \), and the deviations from the mean sum to zero, so it
+          vanishes:
+        </p>
+        <div class="math-center">
+          $$ \sum_{i \in S}\|\mathbf{x}_i - \mathbf{m}\|^2 = \sum_{i \in
+          S}\|\mathbf{x}_i - \bar{\mathbf{x}}\|^2 + N\,\|\bar{\mathbf{x}} -
+          \mathbf{m}\|^2 $$
+        </div>
+        <p class="lead">
+          Moving the center away from the mean adds \( N \) times the squared
+          distance moved, never less. This identity is the engine of everything
+          below.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Eight points on a line and a candidate center m. The boxes show each
+            point's distance to m; the curve above is the total squared distance
+            S(m). Slide m: the curve is a parabola with its bottom exactly at the
+            mean.
+          </p>
+          <div class="ctrl-row">
+            <label>center m = <span class="readout" id="gmMVal"></span><input type="range" id="gmM" min="0" max="8" step="0.05" value="6" /></label>
+          </div>
+          <div id="gmPlot" style="min-height: 440px"></div>
+          <p class="viz-caption below"><span class="readout" id="gmOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="lloyd" class="section has-note">
+        <h1>Lloyd's Algorithm</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Assign: each point → nearest centroid</li>
+            <li>Update: each centroid → mean of its points</li>
+            <li>Neither step can raise W ⇒ it always stops</li>
+            <li>Stops at a local minimum, not always the best</li>
+            <li>Cost per pass: N·K distances</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Searching every possible grouping is hopeless: the number of ways to
+          split even 19 points into 4 groups is about \( 10^{10} \). The standard
+          method, usually just called "k-means" and due to Lloyd (1957, published
+          1982), alternates the two easy questions instead:
+        </p>
+        <ol class="lead">
+          <li>
+            <b>Assign:</b> with the centroids fixed, give each point to its nearest
+            centroid, \( C(i) = \arg\min_k \|\mathbf{x}_i - \mathbf{m}_k\|^2 \).
+          </li>
+          <li>
+            <b>Update:</b> with the groups fixed, move each centroid to the mean of
+            its points.
+          </li>
+          <li>Repeat until no point changes cluster.</li>
+        </ol>
+        <p class="lead">
+          <b>Why it always stops.</b> The assign step can only lower \( W \): each
+          point's term \( \|\mathbf{x}_i - \mathbf{m}_{C(i)}\|^2 \) is replaced by the
+          smallest of its \( K \) options. The update step can only lower \( W \)
+          too: by the identity above, the mean is the best center for each group.
+          So \( W \) never increases. There are only finitely many ways to assign
+          \( N \) points to \( K \) groups, and a strictly decreasing \( W \) cannot
+          revisit one, so the algorithm stops after a finite number of steps. This
+          is <b>coordinate descent</b> (Optimization page): minimizing over one set
+          of variables at a time.
+        </p>
+        <p class="lead">
+          <b>What it stops at.</b> A point where neither step helps, which is a
+          <i>local</i> minimum of \( W \). It need not be the best grouping, and
+          different starting centroids can end in different places. The assign
+          step also explains the picture: the region closest to each centroid is a
+          polygon (a <b>Voronoi cell</b>), and the boundary between two clusters is
+          the straight line halfway between their centroids.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Five groups of points, centroids started (×) in the upper half. Each
+            step alternates assign (shaded regions and point colors update) and
+            update (the centroids jump, arrows show the move). Right: W after every
+            step. It only ever goes down.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="llPlay">▶ Run</button>
+            <button class="pill-btn" id="llStep">One step</button>
+            <button class="pill-btn" id="llNew">New start</button>
+            <span class="pill-group"><span class="lbl">K</span>
+              <button class="pill-btn" data-llk="2">2</button>
+              <button class="pill-btn" data-llk="3">3</button>
+              <button class="pill-btn" data-llk="4">4</button>
+              <button class="pill-btn active" data-llk="5">5</button>
+              <button class="pill-btn" data-llk="6">6</button></span>
+          </div>
+          <div class="viz-row">
+            <div id="llPlot"></div>
+            <div id="llW"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="llOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="init" class="section has-note">
+        <h1>Starting Well: k-means++</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Random starts can be arbitrarily bad</li>
+            <li>Fix 1: many restarts, keep the lowest W</li>
+            <li>Fix 2: k-means++ (D² seeding)</li>
+            <li>P(next center = x) ∝ D(x)²</li>
+            <li>Guarantee: E[W] ≤ 8(ln K + 2)·W_best</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Because Lloyd's algorithm only finds a local minimum, the start matters.
+          Picking \( K \) data points at random often puts two centroids in one
+          real group and none in another; Lloyd's algorithm then cannot move a
+          centroid across a gap, and the error stays. ESL's advice is to run from
+          many random starts and keep the solution with the smallest \( W \).
+        </p>
+        <p class="lead">
+          Arthur and Vassilvitskii (2007) gave a better way to start, now the
+          default in scikit-learn and most libraries. Let \( D(\mathbf{x}) \) be the
+          distance from a point to the nearest center chosen so far.
+        </p>
+        <ol class="lead">
+          <li>Choose the first center uniformly at random from the data.</li>
+          <li>
+            Choose each next center at random from the data, picking point \(
+            \mathbf{x} \) with probability \( \dfrac{D(\mathbf{x})^2}{\sum_{\mathbf{x}'}
+            D(\mathbf{x}')^2} \) ("\( D^2 \) weighting").
+          </li>
+          <li>Repeat until there are \( K \) centers, then run Lloyd's algorithm.</li>
+        </ol>
+        <p class="lead">
+          Points far from every existing center are likely to be picked, so the
+          centers spread out across the groups, while the randomness keeps a
+          single far-away outlier from being chosen every time. The paper proves
+          that this start alone is already good in expectation:
+        </p>
+        <div class="math-center">
+          $$ \mathbb{E}\big[W_{\text{k-means++}}\big] \;\le\; 8(\ln K + 2)\;
+          W_{\text{best}} $$
+        </div>
+        <p class="lead">
+          a guarantee that random starting points cannot give (their ratio to the
+          best can be unbounded). Lloyd's iterations afterwards can only improve
+          on it.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            k-means++ seeding on 12 groups. Dot size and color show each point's
+            chance of being picked as the next center. Points near a chosen center
+            (×) shrink to almost zero chance.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="inPlay">▶ Seed</button>
+            <button class="pill-btn" id="inStep">Pick next center</button>
+            <button class="pill-btn" id="inReset">Start again</button>
+          </div>
+          <div id="inSeed" style="min-height: 430px"></div>
+          <p class="viz-caption below"><span class="readout" id="inOut"></span></p>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The same 12-group data, Lloyd's algorithm run 100 times from random
+            starts and 100 times from k-means++ starts. Final W relative to the
+            best found: a bar at 1 is the best solution, anything to the right is
+            stuck in a worse local minimum.
+          </p>
+          <div id="inHist" style="min-height: 380px"></div>
+          <p class="viz-caption below"><span class="readout" id="inOut2"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="choosing-k" class="section has-note">
+        <h1>Choosing K</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>W always falls as K grows ⇒ can't just minimize it</li>
+            <li>Elbow: look for the kink in log W</li>
+            <li>Gap(K) = E[log W of no-cluster data] − log W</li>
+            <li>Silhouette s = (b − a) / max(a, b)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          \( W \) cannot tell us \( K \): more centroids always fit better, down to
+          \( W = 0 \) with one centroid per point. What changes is the <i>rate</i>
+          of improvement. While \( K \) is below the true number of groups, each
+          extra centroid splits a merged pair of groups and \( W \) falls sharply;
+          after that, it only splits a real group in two and \( W \) falls slowly.
+          Plotting \( \log W \) against \( K \) and looking for this kink is the
+          <b>elbow method</b>. It is often unclear in practice.
+        </p>
+        <p class="lead">
+          The <b>Gap statistic</b> (Tibshirani, Walther &amp; Hastie, 2001) makes
+          the elbow precise by comparing with data that have no clusters. Draw \(
+          B \) reference data sets uniformly over the range of the data, cluster
+          each one, and compare:
+        </p>
+        <div class="math-center">
+          $$ \text{Gap}(K) = \frac{1}{B}\sum_{b=1}^{B}\log W_K^{(b)} - \log W_K $$
+        </div>
+        <p class="lead">
+          A large gap means our data are much more tightly grouped than random
+          data with \( K \) clusters. Let \( s_K \) be the standard deviation of the
+          reference values times \( \sqrt{1 + 1/B} \). The rule picks the smallest
+          \( K \) with \( \text{Gap}(K) \ge \text{Gap}(K+1) - s_{K+1} \): the first \( K
+          \) after which adding a cluster no longer clearly helps.
+        </p>
+        <p class="lead">
+          The <b>silhouette</b> (Rousseeuw, 1987) scores each point instead. Let
+          \( a \) be its average distance to the other points in its own cluster and
+          \( b \) its average distance to the points of the nearest other cluster.
+          Then
+        </p>
+        <div class="math-center">
+          $$ s = \frac{b - a}{\max(a, b)} \in [-1, 1] $$
+        </div>
+        <p class="lead">
+          is near 1 when the point sits snugly in its cluster, near 0 on a
+          boundary, and negative if it would fit better elsewhere. The \( K \) with
+          the highest average silhouette is a common choice.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Data with 2, 4 or 6 true groups. Left: log W for our data and for
+            uniform "no-cluster" data (average of 10 reference sets). Right: their
+            difference, the Gap curve, with ±s error bars, and the average
+            silhouette.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">true groups</span>
+              <button class="pill-btn" data-ckt="2">2</button>
+              <button class="pill-btn active" data-ckt="4">4</button>
+              <button class="pill-btn" data-ckt="6">6</button></span>
+          </div>
+          <div class="viz-row">
+            <div id="ckPlot"></div>
+            <div id="ckGap"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="ckOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="scale" class="section has-note">
+        <h1>At Scale: Mini-batch K-means &amp; e-means</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Lloyd: every step reads all N points</li>
+            <li>Mini-batch: small random batches, centroid = running mean, step 1/count</li>
+            <li>Fast early, but stalls as steps shrink</li>
+            <li>e-means: EMA of counts and sums, c = S/N</li>
+            <li>Plus cosine step decay and reviving empty clusters</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Each Lloyd step computes the distance from all \( N \) points to all \( K
+          \) centroids. With a billion embedding vectors and a million clusters
+          (as in large search systems) that is very expensive, and the centroids
+          move only once per full pass over the data.
+        </p>
+        <h2>Mini-batch K-means</h2>
+        <p class="lead">
+          Sculley (2010) applied the idea of <b>stochastic gradient descent</b>
+          (Optimization page): use a small random <b>batch</b> of \( B \) points at a
+          time. Each centroid keeps a count \( v_k \) of the points it has received.
+          For each batch:
+        </p>
+        <ol class="lead">
+          <li>Assign every point in the batch to its nearest centroid.</li>
+          <li>
+            For each point \( \mathbf{x} \) assigned to centroid \( k \): increase \(
+            v_k \) by 1 and move the centroid toward the point,
+            $$ \mathbf{m}_k \leftarrow \mathbf{m}_k + \frac{1}{v_k}\,(\mathbf{x} -
+            \mathbf{m}_k). $$
+          </li>
+        </ol>
+        <p class="lead">
+          With step \( 1/v_k \), \( \mathbf{m}_k \) is exactly the running mean of
+          every point the centroid has ever received: after the first point it
+          equals that point, after the second it is the average of the two, and so
+          on. Each update is also a gradient step on that point's term \(
+          \tfrac{1}{2}\|\mathbf{x} - \mathbf{m}_k\|^2 \), whose gradient with respect to
+          \( \mathbf{m}_k \) is \( -(\mathbf{x} - \mathbf{m}_k) \). The price is that the
+          running mean remembers everything, including points assigned early on
+          when the centroids were still poor, and the steps \( 1/v_k \) become tiny,
+          so the centroids stop moving before they reach a good solution.
+        </p>
+        <h2>e-means: exponential moving averages</h2>
+        <p class="lead">
+          e-means (Bessa et al., 2026, FAIR at Meta) keeps the mini-batches but
+          changes what is averaged. Each cluster \( j \) keeps a smoothed
+          <b>count</b> \( N_j \) and a smoothed <b>sum</b> \( \mathbf{S}_j \) of its
+          points. For a batch, let \( n_j \) be the number of batch points
+          assigned to \( j \) and \( \mathbf{s}_j \) their sum. With a step size \(
+          \alpha \in (0, 1) \) and \( \gamma = 1 - \alpha \):
+        </p>
+        <div class="math-center">
+          $$ N_j \leftarrow \gamma N_j + \alpha\, n_j, \qquad \mathbf{S}_j \leftarrow
+          \gamma\,\mathbf{S}_j + \alpha\,\mathbf{s}_j, \qquad \mathbf{c}_j =
+          \frac{\mathbf{S}_j}{N_j} $$
+        </div>
+        <p class="lead">
+          These are <b>exponential moving averages</b> (EMAs): a batch seen \( t \)
+          steps ago carries weight \( \gamma^t \), so old, badly assigned points
+          fade away instead of being remembered forever. The centroid is never
+          stored, only read off as the ratio \( \mathbf{S}_j / N_j \): an average of
+          recent points weighted by how many each batch actually sent. Three more
+          ingredients complete the method:
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Step decay:</b> \( \alpha \) falls from \( \alpha_0 \) to \(
+            0.1\,\alpha_0 \) along a cosine curve, so early batches move the
+            centroids boldly and late ones fine-tune them.
+          </li>
+          <li>
+            <b>Reviving dead clusters:</b> every five batches, any cluster whose
+            count \( N_j \) has fallen below 0.1 times the average is moved next to
+            the most crowded cluster, splitting it in two. This rescues the
+            centroids Lloyd's algorithm would leave stranded.
+          </li>
+          <li>
+            <b>Finishing:</b> the final centroids are the plain means of the points
+            assigned to each cluster during the last pass.
+          </li>
+        </ul>
+        <p class="lead">
+          The authors also fit formulas that give \( \alpha_0 \) and the batch size
+          from the data size, \( K \) and the number of passes, so nothing needs
+          tuning. They report reaching the loss of a fully converged Lloyd run in
+          about 1.4 to 2.6 passes, with 10 to 45 times faster GPU run times than
+          leading implementations on data sets of up to billions of vectors, and
+          that plain mini-batch K-means is fast early but settles at a higher loss.
+          These are the authors' own results on high-dimensional embeddings, and
+          they note that their formulas are not tuned for small, low-dimensional
+          data.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A small race in your browser: 6,000 points in 2-D from 40 groups, K = 40,
+            the same random starting centroids for all three, average of 3 runs.
+            Batch size 64, \( \alpha_0 = 0.2 \) (hand-picked here, not from the
+            paper's formulas). Mini-batch races ahead after one pass and then
+            stalls; e-means keeps improving and ends below Lloyd.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">e-means without reviving dead clusters</span>
+              <button class="pill-btn active" data-rcrev="off">hide</button>
+              <button class="pill-btn" data-rcrev="on">show</button></span>
+          </div>
+          <div id="rcPlot" style="min-height: 420px"></div>
+          <p class="viz-caption below"><span class="readout" id="rcOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="limits" class="section has-note">
+        <h1>Limits &amp; Relatives</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Assumes round, similar-sized clusters</li>
+            <li>Straight-line boundaries only (convex regions)</li>
+            <li>Scale-dependent: standardize features</li>
+            <li>K-medoids: centers are data points, any dissimilarity</li>
+            <li>Soft K-means → Gaussian mixtures (EM)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Squared Euclidean distance to a single center quietly assumes a lot:
+          clusters that are roughly round, of similar spread, separated by
+          straight-line boundaries, and features measured on comparable scales.
+          When the data disagree, K-means still returns \( K \) clusters, just not
+          the ones you meant.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The best of 10 k-means++ runs (K = 2) on four shapes. The colors are
+            K-means' answer; the caption says what the real groups are.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">data</span>
+              <button class="pill-btn active" data-lm="elong">elongated</button>
+              <button class="pill-btn" data-lm="sizes">unequal sizes</button>
+              <button class="pill-btn" data-lm="scale">unscaled feature</button>
+              <button class="pill-btn" data-lm="rings">ring</button></span>
+          </div>
+          <div id="lmPlot" style="min-height: 420px"></div>
+          <p class="viz-caption below"><span class="readout" id="lmOut"></span></p>
+        </div>
+        <h2>K-medoids</h2>
+        <p class="lead">
+          K-means needs the mean of a cluster, so it only works with numeric
+          features and squared Euclidean distance, and a single extreme point drags
+          the mean. <b>K-medoids</b> restricts each center to be one of the data
+          points (the <b>medoid</b>: the member with the smallest total
+          dissimilarity to the rest of its cluster). It then works with any
+          dissimilarity, such as Manhattan distance, travel time between airports,
+          or a mismatch count for categorical data, and is more robust to
+          outliers. The cost is speed: finding a medoid compares every pair of
+          points in the cluster.
+        </p>
+        <h2>Soft K-means and Gaussian mixtures</h2>
+        <p class="lead">
+          K-means makes <b>hard</b> assignments: each point belongs 100% to one
+          cluster, even if it sits right on a boundary. A <b>soft</b> version gives
+          each point a share of every cluster, its <b>responsibility</b>. If each
+          cluster is a Gaussian with spread \( \sigma \) around its center, the
+          responsibility of cluster \( k \) for point \( \mathbf{x} \) is
+        </p>
+        <div class="math-center">
+          $$ r_k(\mathbf{x}) = \frac{\exp\!\big(-\|\mathbf{x} - \mathbf{m}_k\|^2 /
+          2\sigma^2\big)}{\sum_{l}\exp\!\big(-\|\mathbf{x} - \mathbf{m}_l\|^2 /
+          2\sigma^2\big)} $$
+        </div>
+        <p class="lead">
+          and each center becomes the responsibility-weighted mean of all points.
+          This is the <b>EM algorithm</b> for a Gaussian mixture, covered on the
+          next page. As \( \sigma \to 0 \), the nearest center's exponential dominates
+          all others, each responsibility becomes 0 or 1, and EM turns back into
+          K-means.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Two clusters with centers at −1 and +1. The curves show what share of
+            a point at position x each cluster takes. Shrink σ to watch the soft
+            split become K-means' hard rule.
+          </p>
+          <div class="ctrl-row">
+            <label>σ = <span class="readout" id="skSVal"></span><input type="range" id="skS" min="0.05" max="1.5" step="0.05" value="1" /></label>
+            <label>point x = <span class="readout" id="skXVal"></span><input type="range" id="skX" min="-2.5" max="2.5" step="0.05" value="0.5" /></label>
+          </div>
+          <div id="skPlot" style="min-height: 340px"></div>
+          <p class="viz-caption below"><span class="readout" id="skOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="vq" class="section has-note">
+        <h1>Compression: Vector Quantization</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Centroids = a codebook (palette)</li>
+            <li>Store each item as an index: log₂K bits</li>
+            <li>W = total compression error</li>
+            <li>Same idea powers vector search indexes</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          K-means is also a compression method, known in signal processing as
+          <b>vector quantization</b>. Treat the \( K \) centroids as a
+          <b>codebook</b> and replace every data point by the index of its nearest
+          centroid. Storing an index takes only \( \lceil\log_2 K\rceil \) bits, and
+          \( W \) is exactly the total squared error of the replacement, so K-means
+          finds the codebook with the least error. ESL compresses a photograph
+          this way. Here each pixel is a point in 3-D color space (red, green,
+          blue), and K-means picks the \( K \) colors that best represent the
+          image.
+        </p>
+        <p class="lead">
+          The same idea now runs at enormous scale: vector databases cluster
+          billions of embedding vectors so that a search only scans the few
+          clusters nearest the query, which is exactly the setting e-means was
+          built for.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: an image with thousands of distinct colors (24 bits per pixel).
+            Right: the same image redrawn with only K colors chosen by K-means on
+            the pixels; the palette is shown underneath. Gradients in the sky are
+            the first to break into bands.
+          </p>
+          <div class="ctrl-row">
+            <label>K = <span class="readout" id="vqKVal"></span> colors<input type="range" id="vqK" min="2" max="32" step="1" value="6" /></label>
+          </div>
+          <div class="viz-row">
+            <div><canvas id="vqOrig" style="width: 100%; image-rendering: auto; border-radius: 8px" aria-label="Original sunset image"></canvas></div>
+            <div><canvas id="vqQuant" style="width: 100%; image-rendering: auto; border-radius: 8px" aria-label="Image with K colors"></canvas></div>
+          </div>
+          <div id="vqPal" style="text-align: center; margin-top: 6px"></div>
+          <p class="viz-caption below"><span class="readout" id="vqOut"></span></p>
+        </div>
+        <p class="takeaway">
+          K-means splits unlabeled data into K groups by minimizing the total
+          squared distance from each point to its cluster's centroid. Lloyd's
+          algorithm alternates assigning points to the nearest centroid and moving
+          centroids to their means; neither step can increase the cost, so it
+          always stops, but only at a local minimum. Start it with k-means++, pick
+          K with the elbow, the Gap statistic or silhouettes, and standardize the
+          features. For very large data, mini-batches give speed, and e-means'
+          moving averages recover the accuracy. When clusters are not round
+          blobs, look to Gaussian mixtures, hierarchical clustering or DBSCAN.
+        </p>
+        <p class="refs">
+          <b>References:</b> Hastie, Tibshirani &amp; Friedman, <i>The Elements
+          of Statistical Learning</i>, chapter on unsupervised learning (cluster
+          analysis); Lloyd, "Least squares quantization in PCM" (1982); Arthur
+          &amp; Vassilvitskii, "k-means++: The Advantages of Careful Seeding"
+          (SODA 2007); Sculley, "Web-Scale K-Means Clustering" (WWW 2010);
+          Bessa, Mazaré, Szilvasy, Touvron, Picard, Douze &amp; Jégou, "e-means:
+          outperforming k-means (in one-tenth the epochs)", arXiv:2611.09501
+          (2026); Tibshirani, Walther &amp; Hastie, "Estimating the number of
+          clusters in a data set via the gap statistic" (2001); Rousseeuw,
+          "Silhouettes" (1987).
+        </p>
+        <nav class="page-nav">
+          <a href="../modern-boosting/modern-boosting.html">← XGBoost, LightGBM &amp; CatBoost</a>
+          <span class="soon">Next: Gaussian Mixtures &amp; EM (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="kmeans.js"></script>
+  </body>
+</html>

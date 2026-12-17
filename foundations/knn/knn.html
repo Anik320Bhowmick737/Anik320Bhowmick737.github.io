@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>k-Nearest Neighbors | AI Notes</title>
+    <meta name="description" content="k-nearest neighbors explained: majority vote and local averaging, choosing k and the bias-variance trade-off, the Cover-Hart bound, distance and feature scaling, kNN regression, the curse of dimensionality, and kd-tree search, with interactive animations." />
+    <meta property="og:title" content="k-Nearest Neighbors: Learning by Looking Around | AI Beyond the Surface" />
+    <meta property="og:description" content="Choosing k, why scaling matters, the curse of dimensionality and kd-trees, with interactive animations." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>k-Nearest Neighbors</h2>
+      <a href="#idea" class="nav">The Idea</a>
+      <a href="#choosek" class="nav">Choosing k</a>
+      <a href="#distance" class="nav">Distance &amp; Scaling</a>
+      <a href="#regression" class="nav">kNN Regression</a>
+      <a href="#curse" class="nav">Curse of Dimensionality</a>
+      <a href="#fast" class="nav">Making It Fast</a>
+      <a href="../index.html#supervised" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#supervised">Supervised</a>
+        <span>›</span>
+        <span>k-Nearest Neighbors</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="idea" class="section has-note">
+        <h1>k-Nearest Neighbors: Learning by Looking Around</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>No training: just store the data</li>
+            <li>Predict from the k closest training points</li>
+            <li>Classification: majority vote; regression: average</li>
+            <li>The vote share estimates \( P(y \mid \mathbf{x}) \)</li>
+            <li>Error rate = fraction of points misclassified</li>
+            <li>Bayes classifier: pick the most probable class; its error is the floor</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Every model so far compressed the training data into parameters: a
+          line, a tree, a margin. k-nearest neighbors keeps the data itself.
+          To make a prediction at a new point \( \mathbf{x}_0 \), find the \( k \)
+          training points closest to it and let them decide. ESL calls such
+          methods <b>memory-based</b>: they need no model to be fit.
+        </p>
+        <div class="math-center">
+          $$ \hat{y}(\mathbf{x}_0) = \text{majority vote of } \{y_i : \mathbf{x}_i \in
+          N_k(\mathbf{x}_0)\}, \qquad \hat{P}(y = c \mid \mathbf{x}_0) = \frac{1}{k}\sum_{\mathbf{x}_i
+          \in N_k(\mathbf{x}_0)} \mathbb{1}(y_i = c) $$
+        </div>
+        <p class="lead">
+          Here \( N_k(\mathbf{x}_0) \) is the set of the \( k \) nearest training
+          points. The fraction of neighbors in each class is a local estimate
+          of the class probability, so kNN approximates the Bayes classifier
+          (defined below) directly: it estimates \( P(y \mid \mathbf{x}) \) by looking at what
+          happened to similar cases.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            200 past flights, described by two standardized features. The star
+            is a new flight; the lines join it to its k nearest neighbors and
+            the dotted circle reaches the k-th one. Watch the prediction change
+            as it wanders, or steer it yourself.
+          </p>
+          <div class="ctrl-row">
+            <label>query x = <span class="readout" id="idXVal"></span>
+              <input type="range" id="idX" min="-3" max="3" step="0.05" value="0.3" /></label>
+            <label>y = <span class="readout" id="idYVal"></span>
+              <input type="range" id="idY" min="-3" max="3" step="0.05" value="0.2" /></label>
+            <label>k = <span class="readout" id="idKVal"></span>
+              <input type="range" id="idK" min="1" max="31" step="2" value="7" /></label>
+            <button class="pill-btn" id="idPlay">▶ Let it wander</button>
+          </div>
+          <div id="idPlot" style="min-height: 480px"></div>
+          <p class="viz-caption below"><span id="idVotes"></span></p>
+        </div>
+        <p class="lead">
+          The data here are simulated the way ESL builds its running example:
+          each class is a mixture of ten small Gaussian clusters. Because we
+          know the true densities, we can compute the best possible classifier
+          and see how close kNN gets.
+        </p>
+      
+
+        <h2 id="bayes-classifier">Two yardsticks: misclassification rate and the Bayes classifier</h2>
+        <p class="lead">
+          To judge any classifier we need a score. The simplest is the
+          <b>misclassification rate</b>: the fraction of points it gets wrong,
+        </p>
+        <div class="math-center">
+          $$ \text{error} = \frac{1}{n}\sum_{i=1}^{n}\mathbb{1}\big(\hat{y}_i \ne y_i\big) $$
+        </div>
+        <p class="lead">
+          where \( \mathbb{1}(\cdot) \) is 1 when the prediction \( \hat{y}_i \) differs
+          from the true label \( y_i \) and 0 otherwise. It matters <i>which</i>
+          points we count:
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Training error</b> is measured on the same 200 flights the model
+            remembers. It is optimistic: with \( k = 1 \) every training flight is
+            its own nearest neighbor, so the training error is exactly 0.
+          </li>
+          <li>
+            <b>Test error</b> is measured on 2,000 fresh flights drawn from the
+            same process that the model has never seen. It estimates how the
+            classifier will do on new flights, which is what we care about.
+          </li>
+        </ul>
+        <p class="lead">
+          How low can the test error go? Usually not to zero, because the
+          classes overlap: two flights with identical congestion and weather
+          can still end differently, one delayed and one on time. Suppose we
+          knew the true probability \( P(\text{delayed} \mid \mathbf{x}) \) at every
+          point. The best possible rule is then to predict whichever class is
+          more probable there:
+        </p>
+        <div class="math-center">
+          $$ \hat{y}_{\text{Bayes}}(\mathbf{x}) = \arg\max_{c}\; P(y = c \mid \mathbf{x}),
+          \qquad P(y = c \mid \mathbf{x}) = \frac{p(\mathbf{x} \mid c)\,P(c)}{\sum_{c'}
+          p(\mathbf{x} \mid c')\,P(c')} $$
+        </div>
+        <p class="lead">
+          This is the <b>Bayes classifier</b>, named after the Bayes' rule on the
+          right (see the <a href="../probability/probability.html#bayes">Probability</a>
+          page). At each point it is wrong only when the less likely class
+          happens, with probability \( 1 - \max_c P(y = c \mid \mathbf{x}) \). The
+          average of that over all flights is the <b>Bayes error</b>, the lowest
+          error rate any classifier can reach on this problem. No amount of
+          cleverness or data can beat it, because the remaining errors come from
+          the overlap itself, not from the model. Its decision boundary, where
+          the two classes are equally likely (\( P = 0.5 \)), is the <b>Bayes
+          boundary</b>.
+        </p>
+        <div class="viz-box important-box">
+          <p class="lead">
+            On real data we never know \( P(y \mid \mathbf{x}) \), so the Bayes
+            classifier is an unreachable ideal. Here we simulated the data
+            ourselves, so we know the true densities and can compute it exactly.
+            That lets the next chart draw the Bayes boundary and show how close
+            kNN gets to the best possible error, about 16% on this data.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="choosek" class="section has-note">
+        <h1>Choosing k: The Bias–Variance Dial</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>k = 1: zero training error, jagged boundary, high variance</li>
+            <li>Large k: smooth boundary, high bias</li>
+            <li>Effective number of parameters ≈ N/k</li>
+            <li>Pick k by cross-validation, never by training error</li>
+            <li>1-NN error ≤ 2 × Bayes error (asymptotically)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          \( k \) controls how local the estimate is. With \( k = 1 \) every training
+          point claims its own patch of the plane (the cells of a Voronoi
+          diagram), so the training error is exactly zero and the boundary
+          wraps around every noisy point. With large \( k \) each prediction
+          averages over a wide region, the boundary becomes smooth, and fine
+          structure is lost. This is the same <b>bias–variance trade-off</b> as on
+          the linear regression page, with \( k \) as the dial.
+        </p>
+        <p class="lead">
+          ESL gives a useful way to compare this with parametric models: kNN
+          has an <b>effective number of parameters of about \( N/k \)</b>. If the
+          neighborhoods did not overlap, there would be \( N/k \) of them, each
+          fitting one mean. So \( k = 1 \) on 200 points behaves like a 200-parameter
+          model, and \( k = 100 \) like a 2-parameter one.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: the kNN decision regions, with the Bayes boundary (dashed
+            purple), the best any classifier could do. Right: training and test
+            error against k, from simple (large k) on the left to complex
+            (small k) on the right. Training error keeps falling as k shrinks;
+            test error is U-shaped, with its bottom close to the Bayes error.
+            Press play to sweep k from 151 down to 1.
+          </p>
+          <div class="ctrl-row">
+            <label>k = <span class="readout" id="ckKVal"></span>
+              <input type="range" id="ckK" min="0" max="12" step="1" value="5" /></label>
+            <button class="pill-btn" id="ckPlay">▶ Sweep k from 151 to 1</button>
+          </div>
+          <div class="viz-row">
+            <div id="ckPlot"></div>
+            <div id="ckErr"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="ckOut"></span></p>
+        </div>
+        <h2>How good can 1-NN be?</h2>
+        <p class="lead">
+          A famous result of Cover and Hart (1967), discussed in ESL, says that
+          as the training set grows, the error of the <b>1-nearest-neighbor</b>
+          classifier is never more than <b>twice the Bayes error</b>. The idea for
+          two classes: in the limit the nearest neighbor sits right on top of
+          the query, so its label is an independent draw from the same \( P(y \mid
+          \mathbf{x}) \). The 1-NN rule errs when the two draws disagree, with
+          probability \( 2p(1 - p) \le 2\min(p, 1 - p) \), twice the Bayes error.
+          Letting \( k \) grow with \( N \) (with \( k/N \to 0 \)) closes the gap
+          entirely: kNN is <b>consistent</b>, approaching the Bayes error. The
+          catch is that "as \( N \) grows" can mean impossibly many points in high
+          dimensions, as we will see.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="distance" class="section has-note">
+        <h1>Distance &amp; Scaling: What "Near" Means</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>kNN is only as good as its distance</li>
+            <li>Standardize features first (mean 0, variance 1)</li>
+            <li>Big-unit features dominate raw Euclidean distance</li>
+            <li>L1, L2, cosine: different shapes of "near"</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The whole method rests on one choice: the distance. ESL uses
+          Euclidean distance \( d_i = \|\mathbf{x}_i - \mathbf{x}_0\| \) and adds that
+          one should typically <b>standardize each feature first</b>, to mean 0
+          and variance 1, since features can be measured in different units.
+          Without that step, a feature measured in thousands of kilometers
+          drowns out one measured in minutes, however informative the minutes
+          are.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Predicting whether a flight arrives late from its distance flown
+            (200–3,000 km) and its departure delay (0–60 minutes). In raw units a
+            few kilometers outweigh an hour of delay, so the "neighbors" form a
+            thin vertical strip: flights of the same length with any delay.
+            Standardize and the neighborhood becomes sensible. The bars show
+            leave-one-out accuracy for each choice.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">features</span>
+              <button class="pill-btn active" data-sc="raw">raw units</button>
+              <button class="pill-btn" data-sc="std">standardized</button></span>
+            <span class="pill-group"><span class="lbl">distance</span>
+              <button class="pill-btn active" data-scm="l2">Euclidean (L2)</button>
+              <button class="pill-btn" data-scm="l1">Manhattan (L1)</button></span>
+            <label>k = <span class="readout" id="scKVal"></span>
+              <input type="range" id="scK" min="1" max="31" step="2" value="15" /></label>
+          </div>
+          <div class="ctrl-row">
+            <label>query: distance <span class="readout" id="scKmVal"></span>
+              <input type="range" id="scKm" min="200" max="3000" step="10" value="1500" /></label>
+            <label>departure delay <span class="readout" id="scDepVal"></span>
+              <input type="range" id="scDep" min="0" max="60" step="1" value="30" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="scPlot"></div>
+            <div id="scAcc"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="scOut"></span></p>
+        </div>
+        <p class="lead">
+          Other choices of distance change the shape of the neighborhood: L1
+          gives a diamond, L2 a circle (the same unit balls as on the Linear
+          Algebra page). For text and embeddings, <b>cosine distance</b> compares
+          directions and ignores lengths. Better still, a distance can be
+          <i>learned</i>. ESL describes invariant metrics for handwritten digits,
+          where a slightly rotated "3" should still count as near, and modern
+          systems compare learned neural embeddings, which is kNN at the heart
+          of semantic search.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="regression" class="section has-note">
+        <h1>kNN Regression</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Prediction = average of the neighbors' targets</li>
+            <li>The fit is a step function</li>
+            <li>Distance weights favor the closest neighbors</li>
+            <li>Small k: wiggly, high variance; large k: flat, high bias</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For a numeric target, replace the vote by an average:
+        </p>
+        <div class="math-center">
+          $$ \hat{f}(\mathbf{x}_0) = \frac{1}{k}\sum_{\mathbf{x}_i \in N_k(\mathbf{x}_0)} y_i
+          \qquad\text{or, weighted,}\qquad \hat{f}(\mathbf{x}_0) = \frac{\sum
+          w_i\,y_i}{\sum w_i},\;\; w_i = \frac{1}{d(\mathbf{x}_i, \mathbf{x}_0)} $$
+        </div>
+        <p class="lead">
+          ESL uses exactly this as its first example of a flexible model: a
+          local average that approximates the regression function \(
+          \mathbb{E}[Y \mid X = \mathbf{x}] \), the best predictor from the
+          Probability page. Because the neighbor set only changes when a new
+          point becomes one of the k closest, the fit is a step function.
+          Distance weighting softens the steps and lets the closest points
+          count most; it is <code>weights="distance"</code> in scikit-learn.
+          Kernel regression replaces the hard neighborhood with smooth weights
+          altogether.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            60 noisy points from a wavy function. Slide k and compare plain and
+            distance-weighted averages. Then switch to "20 training sets" to
+            see the variance directly: small k gives fits that disagree wildly,
+            large k gives fits that agree but miss the waves.
+          </p>
+          <div class="ctrl-row">
+            <label>k = <span class="readout" id="rgKVal"></span>
+              <input type="range" id="rgK" min="1" max="40" step="1" value="5" /></label>
+            <span class="pill-group"><span class="lbl">average</span>
+              <button class="pill-btn active" data-rgw="uniform">plain</button>
+              <button class="pill-btn" data-rgw="distance">distance-weighted</button></span>
+            <span class="pill-group"><span class="lbl">show</span>
+              <button class="pill-btn active" data-rgm="one">one fit</button>
+              <button class="pill-btn" data-rgm="many">20 training sets</button></span>
+            <button class="pill-btn" id="rgPlay">▶ Sweep k</button>
+          </div>
+          <div id="rgPlot" style="min-height: 420px"></div>
+          <p class="viz-caption below"><span class="readout" id="rgOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="curse" class="section has-note">
+        <h1>The Curse of Dimensionality</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Covering a fraction r needs edge \( r^{1/p} \)</li>
+            <li>In 10-D: 10% of the data spans 80% of each axis</li>
+            <li>Distances concentrate: nearest ≈ farthest</li>
+            <li>"Local" stops being local in high dimensions</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          kNN's promise is that with enough data, every query has close
+          neighbors. In high dimensions that promise breaks. ESL's example:
+          for points spread uniformly in a \( p \)-dimensional unit cube, a
+          cube-shaped neighborhood that captures a fraction \( r \) of the data
+          has volume \( r \), so its edge length is
+        </p>
+        <div class="math-center">
+          $$ e_p(r) = r^{1/p} $$
+        </div>
+        <p class="lead">
+          In ten dimensions, capturing 1% of the data needs a cube spanning 63%
+          of every axis, and 10% needs 80%. Such neighborhoods are no longer
+          local. A second symptom is that <b>distances concentrate</b>: in high
+          dimensions the nearest and farthest points end up at almost the same
+          distance, so "nearest" carries little information.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: ESL's edge-length curves; the diamond marks your choice of p
+            and fraction. Right: distances from a random point to 500 others in
+            p dimensions, divided by the farthest. Press play to raise p: the
+            histogram slides to the right and narrows until every point is about
+            equally far away.
+          </p>
+          <div class="ctrl-row">
+            <label>dimensions p = <span class="readout" id="cuPVal"></span>
+              <input type="range" id="cuP" min="0" max="9" step="1" value="4" /></label>
+            <label>fraction of data = <span class="readout" id="cuRVal"></span>
+              <input type="range" id="cuR" min="0.01" max="0.5" step="0.01" value="0.1" /></label>
+            <button class="pill-btn" id="cuPlay">▶ Raise p from 1 to 1,000</button>
+          </div>
+          <div class="viz-row">
+            <div id="cuEdge"></div>
+            <div id="cuDist"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="cuOut"></span></p>
+        </div>
+        <p class="lead">
+          Why does kNN still work on images or text? Real data rarely fills its
+          space. It usually lies near a much lower-dimensional surface (a
+          manifold), and what matters is that <i>intrinsic</i> dimension.
+          Dimensionality reduction (PCA) or learned embeddings put the data in a
+          space where nearness means something again.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="fast" class="section has-note">
+        <h1>Making It Fast: kd-Trees &amp; Approximate Search</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Brute force: every query checks all N points</li>
+            <li>kd-tree: split space, skip cells that can't win</li>
+            <li>Great in low dimensions, fades in high ones</li>
+            <li>Approximate search (HNSW) powers vector databases</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          kNN is free to train and expensive to use: a naive query computes the
+          distance to all \( N \) training points. A <b>kd-tree</b> organizes the
+          points in advance by splitting space at the median, alternating
+          between axes, until each cell holds only a few points. To find a
+          nearest neighbor, descend to the query's cell, then backtrack, and
+          skip any cell that is farther away than the best point found so far.
+          Most of the tree is never touched.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Build the tree level by level, then search. Green cells are the
+            only ones the search had to open; every other cell was ruled out
+            because it lies entirely outside the dotted circle around the best
+            point so far.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="kdBuild">▶ Build the tree</button>
+            <button class="pill-btn" id="kdSearch">Search for the nearest point</button>
+            <label>query x = <span class="readout" id="kdXVal"></span>
+              <input type="range" id="kdX" min="0" max="1" step="0.01" value="0.62" /></label>
+            <label>y = <span class="readout" id="kdYVal"></span>
+              <input type="range" id="kdY" min="0" max="1" step="0.01" value="0.41" /></label>
+          </div>
+          <div id="kdPlot" style="min-height: 480px"></div>
+          <p class="viz-caption below"><span class="readout" id="kdOut"></span></p>
+        </div>
+        <p class="lead">
+          kd-trees and their cousins (ball trees) are what scikit-learn's
+          <code>algorithm="auto"</code> chooses between. They shine in low
+          dimensions, but the curse strikes again in high ones: the search
+          circle overlaps almost every cell, and pruning stops paying off.
+          There, <b>approximate nearest-neighbor</b> methods trade a little
+          accuracy for huge speed. Graph-based indexes such as HNSW find almost
+          the right neighbors among billions of vectors in milliseconds, and
+          they are the engine of vector databases. Retrieval for RAG systems,
+          "similar items" recommendations and semantic search are all kNN on
+          learned embeddings.
+        </p>
+        <h2>When to reach for kNN</h2>
+        <ul class="lead">
+          <li><b>Good:</b> few features, plenty of data, irregular boundaries, a quick baseline, or retrieval over a good embedding.</li>
+          <li><b>Bad:</b> many raw features (the curse), unscaled or irrelevant features (they pollute the distance), or when predictions must be fast without an index.</li>
+          <li><b>Always:</b> scale features, choose k by cross-validation, and consider distance weighting.</li>
+        </ul>
+        <p class="takeaway">
+          kNN predicts by asking similar past cases. The vote share estimates
+          the class probability; k trades variance (k = 1) for bias (large k),
+          behaving like a model with about N/k parameters; 1-NN is at most twice
+          the Bayes error in the limit. Everything depends on the distance, so
+          standardize, and remember that in high dimensions nothing is near.
+          That is why kNN today usually runs on learned embeddings with
+          approximate search.
+        </p>
+        <p class="refs">
+          <b>References:</b> Hastie, Tibshirani &amp; Friedman, <i>The Elements
+          of Statistical Learning</i> (chapters on overview of supervised
+          learning, and prototypes and nearest neighbors); Cover &amp; Hart,
+          "Nearest neighbor pattern classification" (1967); scikit-learn
+          documentation, <i>Nearest Neighbors</i>.
+        </p>
+        <nav class="page-nav">
+          <a href="../svm/svm.html">← SVM</a>
+          <a href="../discriminant-analysis/discriminant-analysis.html">Next: Discriminant Analysis →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="knn.js"></script>
+  </body>
+</html>

@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Naive Bayes | AI Notes</title>
+    <meta name="description" content="Naive Bayes explained: Bayes' rule as a classifier, conditional independence, why the naive assumption works, Gaussian naive Bayes, text classification with Laplace smoothing, and naive Bayes vs logistic regression, with interactive visualizations." />
+    <meta property="og:title" content="Naive Bayes: Bayes' Rule, One Feature at a Time | AI Beyond the Surface" />
+    <meta property="og:description" content="Evidence waterfalls, double counting, Gaussian naive Bayes, a type-your-own text classifier and learning curves against logistic regression." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Naive Bayes</h2>
+      <a href="#idea" class="nav">Bayes' Rule as a Classifier</a>
+      <a href="#naive" class="nav">Why "Naive" Works</a>
+      <a href="#gaussian" class="nav">Gaussian Naive Bayes</a>
+      <a href="#text" class="nav">Text &amp; Smoothing</a>
+      <a href="#vslogistic" class="nav">vs Logistic Regression</a>
+      <a href="../index.html#supervised" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#supervised">Supervised</a>
+        <span>›</span>
+        <span>Naive Bayes</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="idea" class="section has-note">
+        <h1>Naive Bayes: Bayes' Rule, One Feature at a Time</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Posterior ∝ prior × likelihood; pick the most probable class</li>
+            <li>Naive: features independent <i>given the class</i></li>
+            <li>Log-odds = prior + one term per feature</li>
+            <li>Generative: models how each class produces data</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <a href="../knn/knn.html#bayes-classifier">kNN page</a>
+          introduced the <b>Bayes classifier</b>: if we knew the true
+          probability \( P(y \mid \mathbf{x}) \) of each class at every point, the
+          best possible rule would be to predict the most probable class, and
+          no classifier could do better (its error rate is the <i>Bayes
+          error</i>). Naive Bayes tries to build that classifier
+          directly, using Bayes' rule from the
+          <a href="../probability/probability.html#bayes">Probability</a> page:
+        </p>
+        <div class="math-center">
+          $$ P(y = c \mid \mathbf{x}) = \frac{P(c)\;p(\mathbf{x} \mid c)}{\sum_{c'}
+          P(c')\;p(\mathbf{x} \mid c')} $$
+        </div>
+        <p class="lead">
+          The prior \( P(c) \) is easy: the fraction of training examples in each
+          class. The hard part is \( p(\mathbf{x} \mid c) \), a full distribution
+          over every combination of features. Naive Bayes makes one bold
+          simplification, which ESL states as: given the class, the features
+          are <b>independent</b>,
+        </p>
+        <div class="math-center">
+          $$ p(\mathbf{x} \mid c) = \prod_{j=1}^{d} p(x_j \mid c) $$
+        </div>
+        <p class="lead">
+          This is conditional independence from the Probability page. Each
+          feature now needs only its own one-dimensional distribution per
+          class, estimated by simple counting. Taking logs turns the product
+          into a sum, so the classifier's log-odds is a prior term plus one
+          independent "vote" per feature:
+        </p>
+        <div class="math-center">
+          $$ \log\frac{P(\text{delayed} \mid \mathbf{x})}{P(\text{on time} \mid \mathbf{x})} =
+          \underbrace{\log\frac{P(\text{delayed})}{P(\text{on time})}}_{\text{prior}} +
+          \sum_{j=1}^{d}\underbrace{\log\frac{p(x_j \mid \text{delayed})}{p(x_j \mid \text{on
+          time})}}_{\text{evidence from feature } j} $$
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A naive Bayes model trained on 2,000 past flights. Describe a new
+            flight and watch the evidence build up: each bar adds that
+            feature's log likelihood ratio to the running log-odds. Above zero
+            means "more likely delayed".
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">weather</span>
+              <button class="pill-btn" data-wfweather="0">clear</button>
+              <button class="pill-btn" data-wfweather="1">rain</button>
+              <button class="pill-btn active" data-wfweather="2">storm</button></span>
+            <span class="pill-group"><span class="lbl">time</span>
+              <button class="pill-btn" data-wftime="0">morning</button>
+              <button class="pill-btn active" data-wftime="1">afternoon</button>
+              <button class="pill-btn" data-wftime="2">evening</button></span>
+          </div>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">route</span>
+              <button class="pill-btn" data-wfroute="0">short domestic</button>
+              <button class="pill-btn" data-wfroute="1">long domestic</button>
+              <button class="pill-btn active" data-wfroute="2">international</button></span>
+            <span class="pill-group"><span class="lbl">day</span>
+              <button class="pill-btn active" data-wfday="0">weekday</button>
+              <button class="pill-btn" data-wfday="1">weekend</button></span>
+            <button class="pill-btn" id="wfPlay">▶ Add the evidence one by one</button>
+          </div>
+          <div id="wfPlot" style="min-height: 420px"></div>
+          <div class="ctrl-row">
+            <span>naive Bayes P(delayed) = <span class="readout" id="wfPost"></span></span>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="wfTable"></span></p>
+          <p class="viz-caption below"><span class="readout" id="wfExact"></span></p>
+        </div>
+        <p class="lead">
+          Each probability in the table is just a count. For instance,
+          P(storm | delayed) is the number of delayed flights in a storm
+          divided by the number of delayed flights, with one added to every
+          count (Laplace smoothing, explained in the text section). Training
+          is a single pass over the data.
+        </p>
+        <h2>Generative vs discriminative</h2>
+        <p class="lead">
+          Naive Bayes is a <b>generative</b> classifier: it models how each class
+          generates its data, \( p(\mathbf{x} \mid c) \), and then inverts with Bayes'
+          rule. Logistic regression is <b>discriminative</b>: it models \( P(y \mid
+          \mathbf{x}) \) directly and never says anything about how \( \mathbf{x} \) is
+          distributed. Both reach the same kind of decision by different
+          routes, and the last section races them.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="naive" class="section has-note">
+        <h1>Why "Naive" Works, and Where It Breaks</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Full joint: \( 2^d - 1 \) numbers per class; naive: \( d \)</li>
+            <li>Huge drop in variance for some bias</li>
+            <li>Decisions survive; probabilities don't</li>
+            <li>Correlated features get counted twice: overconfidence</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The independence assumption is almost never true: storms are more
+          common in the afternoon, so "storm" and "afternoon" are related even
+          among delayed flights. Why does it work so well anyway? ESL's answer
+          is the bias–variance trade-off. With \( d \) yes/no features, a full
+          table of \( p(\mathbf{x} \mid c) \) has \( 2^d - 1 \) probabilities per class,
+          far too many to estimate from any realistic dataset. Naive Bayes
+          needs only \( d \). As ESL puts it, the class densities may be biased,
+          but that bias "might not hurt the posterior probabilities as much,
+          especially near the decision regions".
+        </p>
+        <p class="lead">
+          The decision only needs the right class to come out on top, not the
+          exact probability. A biased estimate of \( p(\mathbf{x} \mid c) \) often
+          still ranks the classes correctly. That is why ESL notes that naive
+          Bayes often outperforms far more sophisticated alternatives,
+          especially when \( d \) is large.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: the cost of ignoring dependence. We copy the weather column
+            into the data several times. The copies carry no new information,
+            but naive Bayes treats each as independent evidence and multiplies
+            it in again. The decision stays the same while the probability is
+            pushed toward 100%. Right: why we accept that cost, counting the
+            numbers each approach must estimate.
+          </p>
+          <div class="ctrl-row">
+            <label>copies of the weather column = <span class="readout" id="dupMVal"></span>
+              <input type="range" id="dupM" min="1" max="10" step="1" value="1" /></label>
+            <button class="pill-btn" id="dupPlay">▶ Add copies</button>
+            <label>yes/no features d = <span class="readout" id="dupDVal"></span>
+              <input type="range" id="dupD" min="1" max="30" step="1" value="20" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="dupPlot"></div>
+            <div id="parPlot"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="dupOut"></span></p>
+          <p class="viz-caption below"><span class="readout" id="parOut"></span></p>
+        </div>
+        <div class="viz-box warning-box">
+          <p class="lead">
+            Naive Bayes' probabilities are usually <b>too extreme</b>, because
+            real features overlap in what they say. Trust its rankings and
+            decisions, not the raw numbers. If you need honest probabilities
+            (to set a threshold or combine with costs), recalibrate them, for
+            example with scikit-learn's <code>CalibratedClassifierCV</code>.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="gaussian" class="section has-note">
+        <h1>Gaussian Naive Bayes</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>One bell curve per feature per class</li>
+            <li>Separate variances: curved (quadratic) boundary</li>
+            <li>Shared variances: straight (linear) boundary</li>
+            <li>Axis-aligned: cannot see correlation</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For continuous features the original recipe, as ESL notes, models
+          each \( p(x_j \mid c) \) as a univariate Gaussian, with a mean \( \mu_{jc}
+          \) and variance \( \sigma_{jc}^2 \) estimated from that class's data:
+        </p>
+        <div class="math-center">
+          $$ \log\frac{P(1 \mid \mathbf{x})}{P(0 \mid \mathbf{x})} = \log\frac{\pi_1}{\pi_0} +
+          \sum_{j=1}^{d}\Big[\frac{(x_j - \mu_{j0})^2}{2\sigma_{j0}^2} - \frac{(x_j -
+          \mu_{j1})^2}{2\sigma_{j1}^2} + \log\frac{\sigma_{j0}}{\sigma_{j1}}\Big] $$
+        </div>
+        <p class="lead">
+          The log-odds is quadratic in each \( x_j \), so the boundary is curved.
+          If both classes share each feature's variance, the \( x_j^2 \) terms
+          cancel and the boundary becomes a <b>straight line</b>, the same form
+          as logistic regression. In multivariate-Gaussian terms (see the
+          Distributions page), naive Bayes uses a <b>diagonal</b> covariance
+          matrix: its contours are ellipses lined up with the axes. ESL also
+          points out that each one-dimensional density can be anything,
+          including a histogram for discrete features or a kernel density
+          estimate, which makes it easy to mix feature types.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Ellipses show the fitted per-feature bell curves (1σ and 2σ) for each
+            class, and shading shows naive Bayes' P(delayed). The solid line is
+            its decision boundary; the dashed purple line is the true Bayes
+            boundary. On independent features they nearly agree. In the
+            correlated example the two classes tilt in opposite directions,
+            forming an X. Seen one axis at a time they look almost identical,
+            so naive Bayes is nearly blind while the true Bayes rule separates
+            them well.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">data</span>
+              <button class="pill-btn active" data-gnbd="indep">independent features</button>
+              <button class="pill-btn" data-gnbd="corr">correlated features</button></span>
+            <span class="pill-group"><span class="lbl">variances</span>
+              <button class="pill-btn active" data-gnbv="separate">separate per class</button>
+              <button class="pill-btn" data-gnbv="shared">shared</button></span>
+          </div>
+          <div id="gnbPlot" style="min-height: 520px"></div>
+          <p class="viz-caption below"><span class="readout" id="gnbOut"></span></p>
+          <p class="viz-caption below"><span class="readout" id="gnbVar"></span></p>
+        </div>
+        <p class="lead">
+          Allowing a full covariance matrix per class gives quadratic
+          discriminant analysis (QDA), and a shared full covariance gives linear
+          discriminant analysis (LDA), both coming on the Discriminant Analysis
+          page. Naive Bayes is the cheapest member of this family, and in high
+          dimensions often the most reliable, because a full covariance matrix
+          needs about \( d^2/2 \) numbers per class.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="text" class="section has-note">
+        <h1>Text Classification: Words, Counts &amp; Smoothing</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Bag of words: a document is its word counts</li>
+            <li>Unseen word ⇒ probability 0 ⇒ veto</li>
+            <li>Laplace smoothing: add α to every count</li>
+            <li>Always work in log space</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Text is where naive Bayes made its name: spam filters, topic
+          labeling, sentiment. A document becomes a <b>bag of words</b>, its word
+          counts with order ignored, and the class-conditional distribution is
+          multinomial (see the Distributions page). Each word \( w \) gets a
+          probability per class, estimated by counting:
+        </p>
+        <div class="math-center">
+          $$ \hat{P}(w \mid c) = \frac{\text{count}(w, c) + \alpha}{\sum_{w'}\text{count}(w',
+          c) + \alpha\,|V|}, \qquad \log P(c \mid \text{doc}) = \log P(c) +
+          \sum_{w \in \text{doc}}\log\hat{P}(w \mid c) + \text{const} $$
+        </div>
+        <p class="lead">
+          Here \( |V| \) is the vocabulary size. The \( \alpha \) matters more than it
+          looks. Without it (\( \alpha = 0 \)), a word that never appeared in one
+          class's training documents gets probability exactly zero, and because
+          probabilities multiply, a single such word forces the whole document's
+          probability to zero, whatever else it says. Adding \( \alpha = 1 \) to
+          every count is <b>Laplace smoothing</b>, the same "pseudo-count" idea
+          as the Beta and Dirichlet priors on the Distributions page. It is the
+          posterior mean under a flat Dirichlet prior.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A tiny classifier trained on 24 short reports, half about
+            maintenance and half about weather. Type your own report (or pick
+            an example). Each word is colored by which class it points to, and
+            the bars show its log likelihood ratio. Set α to 0 and include a
+            word seen in only one class to watch it veto the rest.
+          </p>
+          <div class="ctrl-row" style="flex-wrap: wrap">
+            <input type="text" id="txIn" value="hydraulic leak found during heavy rain on approach" style="flex: 1 1 420px; min-width: 260px; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(148,163,184,0.5); background: transparent; color: inherit; font: inherit" aria-label="Type a report" />
+          </div>
+          <div class="ctrl-row">
+            <span class="lbl">examples:</span>
+            <button class="pill-btn" data-tx="engine vibration high during climb">engine vibration</button>
+            <button class="pill-btn" data-tx="strong crosswind and heavy rain at destination">crosswind and rain</button>
+            <button class="pill-btn" data-tx="hydraulic leak found during heavy rain on approach">mixed</button>
+            <button class="pill-btn" data-tx="tower reported fog so we replaced nothing">tricky</button>
+            <label>smoothing α = <span class="readout" id="txAVal"></span>
+              <input type="range" id="txA" min="0" max="4" step="1" value="3" /></label>
+          </div>
+          <p class="viz-caption below" id="txChips" style="font-size: 1.05em"></p>
+          <div id="txPlot" style="min-height: 360px"></div>
+          <p class="viz-caption below"><b>Verdict:</b> <span class="readout" id="txOut"></span></p>
+          <p class="viz-caption below"><span class="readout" id="txUnk"></span></p>
+          <p class="viz-caption below"><span class="readout" id="txRaw"></span></p>
+        </div>
+        <p class="lead">
+          The last line shows why implementations never multiply probabilities
+          directly: hundreds of numbers below 1 multiply to something smaller
+          than the computer can represent, and the result <b>underflows</b> to
+          exactly zero. Adding logarithms instead keeps every digit, which is
+          why scikit-learn's naive Bayes classes report
+          <code>predict_log_proba</code>.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="vslogistic" class="section has-note">
+        <h1>Naive Bayes vs Logistic Regression</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Same form: log-odds linear (or additive) in the features</li>
+            <li>NB: closed-form counts; LR: iterative fit</li>
+            <li>Little data: naive Bayes wins</li>
+            <li>Lots of data, wrong assumptions: logistic wins</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          With discrete features or shared Gaussian variances, naive Bayes'
+          log-odds is a linear function of the features, exactly the form of
+          logistic regression. More generally ESL notes that it has the form of
+          a generalized additive model: one term per feature, added up. The two
+          methods choose the coefficients differently:
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Naive Bayes</b> fits each class's feature distributions
+            separately, by counting or averaging, and accepts the independence
+            assumption. One pass, no optimization.
+          </li>
+          <li>
+            <b>Logistic regression</b> chooses the coefficients that best
+            predict the labels, by maximizing the conditional likelihood, so it
+            can correct for correlated features. It needs an iterative fit
+            (IRLS, see the logistic regression page).
+          </li>
+        </ul>
+        <p class="lead">
+          Ng and Jordan (2002) compared this generative–discriminative pair and
+          found a consistent pattern: naive Bayes approaches its (higher)
+          limiting error much faster, needing a number of examples that grows
+          only logarithmically with the number of features, while logistic
+          regression reaches a lower limiting error but needs more data to get
+          there.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Learning curves on simulated data with 20 mildly correlated
+            features, so the naive assumption is wrong. Naive Bayes uses shared
+            variances, so both methods draw a straight boundary. Each point is
+            the average test error over 16 training sets of that size, computed
+            live as you watch. Naive Bayes is better with few examples; logistic
+            regression overtakes it as data grows, while naive Bayes stalls at
+            the error its wrong assumption allows.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="lcPlay">▶ Replay</button>
+          </div>
+          <div id="lcPlot" style="min-height: 420px"></div>
+          <p class="viz-caption below"><span class="readout" id="lcOut"></span></p>
+        </div>
+        <h2>Naive Bayes in practice</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>scikit-learn class</th><th>Features</th><th>Typical use</th></tr></thead>
+            <tbody>
+              <tr><td><code>GaussianNB</code></td><td>continuous, one Gaussian per feature</td><td>quick baselines on numeric data</td></tr>
+              <tr><td><code>MultinomialNB</code></td><td>counts (word counts, TF-IDF)</td><td>text classification, spam</td></tr>
+              <tr><td><code>BernoulliNB</code></td><td>binary (word present or not)</td><td>short texts, binary indicators</td></tr>
+              <tr><td><code>ComplementNB</code></td><td>counts, estimated from the other classes</td><td>text with imbalanced classes</td></tr>
+              <tr><td><code>CategoricalNB</code></td><td>categorical values</td><td>tables like the flight example above</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="lead">
+          <li><b>Reach for it</b> when you have many features, little data, need training in one pass or online updates, or want a strong baseline for text.</li>
+          <li><b>Be careful</b> with strongly correlated features (they get double-counted) and with its probabilities (calibrate them).</li>
+          <li><b>Tune</b> the smoothing α (and <code>var_smoothing</code> for GaussianNB) by cross-validation.</li>
+        </ul>
+        <p class="takeaway">
+          Naive Bayes is Bayes' rule plus one bold shortcut: features are
+          independent given the class. That turns an impossible density
+          estimate into a few counts, makes the log-odds a sum of per-feature
+          votes, and trades some bias for a huge cut in variance. Its decisions
+          are often excellent, especially for text and with little data, while
+          its probabilities are overconfident. Smooth the counts, work in logs,
+          and expect logistic regression to overtake it once data is plentiful.
+        </p>
+        <p class="refs">
+          <b>References:</b> Hastie, Tibshirani &amp; Friedman, <i>The Elements
+          of Statistical Learning</i> (section on the naive Bayes classifier);
+          Ng &amp; Jordan, "On Discriminative vs. Generative Classifiers: A
+          comparison of logistic regression and naive Bayes" (NIPS 2002);
+          scikit-learn documentation, <i>Naive Bayes</i>.
+        </p>
+        <nav class="page-nav">
+          <a href="../discriminant-analysis/discriminant-analysis.html">← Discriminant Analysis</a>
+          <a href="../decision-trees/decision-trees.html">Next: Decision Trees →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="nb.js"></script>
+  </body>
+</html>

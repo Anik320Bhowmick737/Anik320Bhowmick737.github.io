@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Perceptron | AI Notes</title>
+    <meta name="description" content="The perceptron explained: a linear classifier that learns from mistakes, its update rule as stochastic gradient descent, the Novikoff convergence bound, many solutions and no margin, cycling and the averaged perceptron, XOR, and how it led to SVMs, logistic regression and neural networks, with interactive animations." />
+    <meta property="og:title" content="The Perceptron: The First Learning Machine | AI Beyond the Surface" />
+    <meta property="og:description" content="Watch a perceptron learn, see why it converges, why it fails on XOR, and how it led to SVMs and neural networks." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Perceptron</h2>
+      <a href="#model" class="nav">The Model</a>
+      <a href="#learning" class="nav">The Learning Rule</a>
+      <a href="#convergence" class="nav">Convergence</a>
+      <a href="#limits" class="nav">Limitations</a>
+      <a href="#legacy" class="nav">The Legacy</a>
+      <a href="../index.html#supervised" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#supervised">Supervised</a>
+        <span>›</span>
+        <span>Perceptron</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="model" class="section has-note">
+        <h1>The Perceptron: The First Learning Machine</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Output = sign(wᵀx + b): a weighted vote with a threshold</li>
+            <li>The boundary wᵀx + b = 0 is a line (hyperplane)</li>
+            <li>w points to the +1 side</li>
+            <li>The ancestor of every neural network</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In 1958 Frank Rosenblatt built a machine that learned to recognize
+          simple shapes, and the press announced the first step toward a
+          thinking machine. His <b>perceptron</b> is the simplest possible
+          neuron: multiply each input by a weight, add a bias, and output the
+          sign:
+        </p>
+        <div class="math-center">
+          $$ \hat{y} = \mathrm{sign}\big(\mathbf{w}^\top\mathbf{x} + b\big) =
+          \begin{cases} +1 &amp; \text{if } w_1x_1 + \dots + w_dx_d + b &gt; 0 \\ -1 &amp;
+          \text{otherwise} \end{cases} $$
+        </div>
+        <p class="lead">
+          Geometrically it is the same picture as every linear classifier on
+          this site: the boundary \( \mathbf{w}^\top\mathbf{x} + b = 0 \) is a line in 2-D
+          (a hyperplane in general), the weight vector \( \mathbf{w} \) is
+          perpendicular to it and points toward the +1 side, and \( |\mathbf{w}^\top\mathbf{x} +
+          b|/\|\mathbf{w}\| \) is the distance from the line (the Linear Algebra page's
+          projection). What makes the perceptron special is not the model but
+          how it <i>learns</i>.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: the perceptron as a neuron (green edges are positive weights,
+            red negative; thickness is size). Right: the same perceptron as a
+            line with a side. Change the weights to turn and move the line, or
+            move the input to cross it.
+          </p>
+          <div class="ctrl-row">
+            <label>w₁ = <span class="readout" id="mdW1Val"></span><input type="range" id="mdW1" min="-2" max="2" step="0.05" value="1" /></label>
+            <label>w₂ = <span class="readout" id="mdW2Val"></span><input type="range" id="mdW2" min="-2" max="2" step="0.05" value="0.6" /></label>
+            <label>b = <span class="readout" id="mdBVal"></span><input type="range" id="mdB" min="-2" max="2" step="0.05" value="-0.4" /></label>
+          </div>
+          <div class="ctrl-row">
+            <label>input x₁ = <span class="readout" id="mdX1Val"></span><input type="range" id="mdX1" min="-3" max="3" step="0.05" value="1.2" /></label>
+            <label>x₂ = <span class="readout" id="mdX2Val"></span><input type="range" id="mdX2" min="-3" max="3" step="0.05" value="-0.8" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="mdNeuron" style="display: flex; align-items: center"></div>
+            <div id="mdPlane"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="mdOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="learning" class="section has-note">
+        <h1>The Learning Rule</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Only mistakes cause updates</li>
+            <li>Update: w ← w + y x, b ← b + y</li>
+            <li>= stochastic gradient descent on −Σ yᵢ(wᵀxᵢ + b) over mistakes</li>
+            <li>Each update tilts the line toward the mistake</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          ESL describes the perceptron as trying to find a separating line by
+          minimizing how far the misclassified points are on the wrong side.
+          With labels \( y_i \in \{-1, +1\} \), a point is misclassified exactly when \(
+          y_i(\mathbf{w}^\top\mathbf{x}_i + b) &lt; 0 \), so the criterion is
+        </p>
+        <div class="math-center">
+          $$ D(\mathbf{w}, b) = -\sum_{i \in \mathcal{M}} y_i\,(\mathbf{w}^\top\mathbf{x}_i + b),
+          \qquad \mathcal{M} = \text{the misclassified points} $$
+        </div>
+        <p class="lead">
+          Each term is positive and proportional to that point's distance from
+          the line. Its gradient is \( -\sum_{\mathcal{M}} y_i\mathbf{x}_i \) for \( \mathbf{w}
+          \) and \( -\sum_{\mathcal{M}} y_i \) for \( b \). Rather than summing over all
+          mistakes, the perceptron takes a <b>stochastic gradient</b> step after
+          each misclassified point it meets (see the Optimization page):
+        </p>
+        <div class="math-center">
+          $$ \mathbf{w} \leftarrow \mathbf{w} + \rho\,y_i\,\mathbf{x}_i, \qquad b \leftarrow b +
+          \rho\,y_i \qquad \text{(only when point } i \text{ is misclassified)} $$
+        </div>
+        <p class="lead">
+          The learning rate \( \rho \) can be set to 1 without loss of generality,
+          as ESL notes, since rescaling \( \mathbf{w} \) and \( b \) does not move the line.
+          The rule is easy to picture: a +1 point on the wrong side pulls \(
+          \mathbf{w} \) toward itself (\( \mathbf{w} + \mathbf{x} \)), a −1 point pushes it away,
+          and after the update the point's score has improved by \( \|\mathbf{x}\|^2 + 1
+          \). Correctly classified points are ignored entirely.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            40 separable flights and a random starting line. Each step finds the
+            next misclassified point (red ring) and adds y·x to the weights; the
+            grey arrow is the old weight direction and the green arrow the new
+            one. Faint dotted lines show the last few boundaries.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="lrPlay">▶ Learn</button>
+            <button class="pill-btn" id="lrStep">One update</button>
+            <button class="pill-btn" id="lrNew">New random start</button>
+            <span class="readout" id="lrW"></span>
+          </div>
+          <div id="lrPlot" style="min-height: 500px"></div>
+          <p class="viz-caption below"><span class="readout" id="lrOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="convergence" class="section has-note">
+        <h1>Convergence: Why It Works on Separable Data</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Separable data: finitely many mistakes, guaranteed</li>
+            <li>Novikoff: mistakes ≤ (R/γ)²</li>
+            <li>R = data radius, γ = margin of the best separator</li>
+            <li>Small gap ⇒ potentially very many updates</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          If some line separates the classes, the perceptron is guaranteed to
+          find one in a finite number of updates. The classic bound, due to
+          Novikoff (1962), even says how many. Fold the bias into the weights by
+          appending a 1 to every input, let \( R = \max_i\|\mathbf{x}_i\| \), and suppose a unit
+          vector \( \mathbf{u} \) separates the data with margin \( \gamma \): \(
+          y_i\,\mathbf{u}^\top\mathbf{x}_i \ge \gamma \) for every \( i \). Starting from \( \mathbf{w} =
+          \mathbf{0} \), after \( k \) updates:
+        </p>
+        <ul class="lead">
+          <li>
+            each update adds \( y_i\mathbf{u}^\top\mathbf{x}_i \ge \gamma \) to \( \mathbf{u}^\top\mathbf{w}
+            \), so \( \mathbf{u}^\top\mathbf{w} \ge k\gamma \): the weights keep turning toward
+            the true separator;
+          </li>
+          <li>
+            each update changes \( \|\mathbf{w}\|^2 \) by \( 2y_i\mathbf{w}^\top\mathbf{x}_i +
+            \|\mathbf{x}_i\|^2 \le R^2 \), because the point was misclassified (\(
+            y_i\mathbf{w}^\top\mathbf{x}_i \le 0 \)), so \( \|\mathbf{w}\| \le R\sqrt{k} \): the
+            weights grow slowly.
+          </li>
+        </ul>
+        <p class="lead">
+          Since \( \mathbf{u}^\top\mathbf{w} \le \|\mathbf{w}\| \), we get \( k\gamma \le R\sqrt{k} \), that
+          is
+        </p>
+        <div class="math-center">
+          $$ k \;\le\; \left(\frac{R}{\gamma}\right)^2 $$
+        </div>
+        <p class="lead">
+          The bound does not depend on the number of points or the dimension,
+          only on how wide the gap is relative to the size of the data. This is
+          ESL's warning made precise: the "finite" number of steps can be very
+          large, and the smaller the gap, the longer it takes.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            80 points with an empty band of a chosen width around the true line.
+            For each gap, the perceptron is run on three datasets, each from 20
+            random orderings of the data. Updates needed (average and worst) against the Novikoff bound,
+            both on log scales: narrowing the gap multiplies the work.
+          </p>
+          <div id="cvPlot" style="min-height: 420px"></div>
+          <p class="viz-caption below"><span class="readout" id="cvOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="limits" class="section has-note">
+        <h1>Limitations</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Many separating lines; which one depends on the start</li>
+            <li>No margin: may stop right next to a point</li>
+            <li>Not separable ⇒ never converges, cycles</li>
+            <li>XOR cannot be solved by any single perceptron</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          ESL lists the perceptron's problems, following Ripley: when the data
+          are separable there are many solutions and the one found depends on the
+          starting values; the number of steps can be huge; and when the data are
+          not separable, the algorithm does not converge but cycles, possibly
+          for a long time.
+        </p>
+        <h2>Many solutions, and no margin</h2>
+        <p class="lead">
+          The perceptron stops as soon as nothing is misclassified, wherever the
+          line happens to be, often skimming past a point. Any small change in
+          the data could then flip that point. Choosing, among all separating
+          lines, the one with the <b>largest margin</b> fixes this, and that is
+          the idea of the support vector machine.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The same 30 points, eight random starts: eight different "solutions",
+            all with zero training error. Switch on the maximum-margin line to
+            see the one the SVM would choose, with its margin band (dashed).
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">maximum-margin line</span>
+              <button class="pill-btn active" data-ms="off">hide</button>
+              <button class="pill-btn" data-ms="on">show</button></span>
+          </div>
+          <div id="msPlot" style="min-height: 480px"></div>
+          <p class="viz-caption below"><span class="readout" id="msOut"></span></p>
+        </div>
+        <h2>Non-separable data and XOR</h2>
+        <p class="lead">
+          When no line separates the classes, there is always a mistake to
+          correct, so the weights never settle: the line keeps jumping. A simple
+          practical fix is the <b>averaged perceptron</b>: keep the running
+          average of all the weight vectors visited and predict with that. It
+          is far more stable, and it is how perceptrons are used in practice
+          (for example in classic natural language processing taggers).
+        </p>
+        <p class="lead">
+          The famous failure is <b>XOR</b> ("exclusive or"): +1 when exactly one
+          input is positive. The four corner points cannot be split by any line.
+          In 1969 Minsky and Papert's book <i>Perceptrons</i> analyzed such
+          limits rigorously, and enthusiasm for neural networks faded for more
+          than a decade. The way out was already visible: add a feature. With \(
+          x_1x_2 \) as a third input, XOR becomes linearly separable in three
+          dimensions, which is the seed of both kernel methods and hidden
+          layers.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Overlapping classes: the perceptron's line (dashed) keeps jumping
+            and the number of updates per epoch never reaches zero, while the
+            averaged perceptron (green) settles. XOR: no line works, until you
+            add the product feature x₁x₂, after which the perceptron solves it
+            with a curved boundary in the original plane.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">data</span>
+              <button class="pill-btn active" data-ns="overlap">overlapping classes</button>
+              <button class="pill-btn" data-ns="xor">XOR</button></span>
+            <span class="pill-group" id="nsFeatWrap" style="display: none"><span class="lbl">add feature x₁x₂</span>
+              <button class="pill-btn active" data-nsf="off">no</button>
+              <button class="pill-btn" data-nsf="on">yes</button></span>
+            <button class="pill-btn" id="nsPlay">▶ Run 60 epochs</button>
+          </div>
+          <div class="viz-row">
+            <div id="nsPlot"></div>
+            <div id="nsHist"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="nsOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="legacy" class="section has-note">
+        <h1>The Legacy: SVMs, Logistic Regression &amp; Neural Networks</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Perceptron loss max(0, −yf): no margin, no probabilities</li>
+            <li>Hinge loss adds a margin ⇒ SVM</li>
+            <li>Smooth logistic loss ⇒ probabilities</li>
+            <li>Stack perceptrons with smooth activations ⇒ neural networks</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Written as a loss on the margin \( m = y\,f(\mathbf{x}) \), the perceptron
+          minimizes \( \max(0, -m) \): zero as soon as a point is on the right side,
+          however close to the line. Its successors change exactly this one
+          thing:
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Three linear classifiers, three losses. The perceptron is satisfied
+            at margin 0; the SVM's hinge demands a margin of 1; logistic
+            regression never quite stops pushing, and in return gives
+            probabilities.
+          </p>
+          <div id="lsPlot" style="min-height: 400px"></div>
+        </div>
+        <ul class="lead">
+          <li>
+            <b>Support vector machine:</b> shift the kink to \( m = 1 \) (the hinge
+            loss) and add \( \|\mathbf{w}\|^2 \): the unique maximum-margin line from
+            the previous section. See the <a href="../svm/svm.html">SVM</a>
+            page.
+          </li>
+          <li>
+            <b>Logistic regression:</b> replace the sign by the sigmoid and the
+            loss by the log-loss: a smooth, convex objective that also gives
+            calibrated probabilities. See the
+            <a href="../logistic-regression/logistic-regression.html">logistic
+            regression</a> page.
+          </li>
+          <li>
+            <b>Neural networks:</b> one perceptron can only draw a line, but
+            layers of them can draw anything. XOR is OR and NOT-AND combined
+            with AND, so two hidden units solve it. The catch was training: a
+            sign has zero gradient almost everywhere. Replacing it with a smooth
+            activation and training with backpropagation (Matrix Calculus page)
+            made multi-layer networks learnable, the starting point of the Deep
+            Learning section.
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A two-layer network of perceptrons that computes XOR on inputs in
+            {0, 1}. Each unit outputs 1 if its weighted sum plus bias is positive.
+          </p>
+          <svg viewBox="0 0 620 230" width="100%" style="max-width: 620px; display: block; margin: auto; font-family: Inter, sans-serif" role="img" aria-label="A two-layer perceptron network computing XOR">
+            <g stroke="currentColor" stroke-opacity="0.55" stroke-width="2">
+              <line x1="95" y1="60" x2="275" y2="60" /><line x1="95" y1="60" x2="275" y2="170" />
+              <line x1="95" y1="170" x2="275" y2="60" /><line x1="95" y1="170" x2="275" y2="170" />
+              <line x1="325" y1="60" x2="495" y2="115" /><line x1="325" y1="170" x2="495" y2="115" />
+            </g>
+            <g font-size="12" fill="currentColor">
+              <text x="160" y="50">+1</text><text x="150" y="98">−1</text><text x="150" y="146">+1</text><text x="160" y="186">−1</text>
+              <text x="400" y="78">+1</text><text x="400" y="160">+1</text>
+            </g>
+            <g fill="none" stroke="#38bdf8" stroke-width="2.5"><circle cx="70" cy="60" r="24" /><circle cx="70" cy="170" r="24" /></g>
+            <g fill="none" stroke="#a78bfa" stroke-width="2.5"><circle cx="300" cy="60" r="26" /><circle cx="300" cy="170" r="26" /></g>
+            <circle cx="520" cy="115" r="26" fill="none" stroke="#4ade80" stroke-width="2.5" />
+            <g font-size="15" font-weight="600" fill="currentColor" text-anchor="middle">
+              <text x="70" y="65">x₁</text><text x="70" y="175">x₂</text>
+              <text x="300" y="65">OR</text><text x="300" y="175">NAND</text><text x="520" y="120">AND</text>
+            </g>
+            <g font-size="11.5" fill="currentColor" text-anchor="middle" opacity="0.85">
+              <text x="300" y="104">bias −0.5</text><text x="300" y="214">bias +1.5</text><text x="520" y="160">bias −1.5</text>
+              <text x="590" y="120">XOR</text>
+            </g>
+          </svg>
+          <p class="viz-caption below">
+            OR fires unless both inputs are 0; NAND fires unless both are 1; AND
+            of the two fires exactly when one input is 1. That is XOR.
+          </p>
+        </div>
+        <p class="takeaway">
+          The perceptron is a linear classifier that learns from its mistakes:
+          for every misclassified point, add y·x to the weights. It is stochastic
+          gradient descent on the distance of mistakes from the line, and on
+          separable data it provably stops after at most (R/γ)² mistakes. Its
+          weaknesses (an arbitrary solution with no margin, cycling on overlapping
+          data, and no way to represent XOR) led directly to the SVM's margin,
+          logistic regression's smooth loss, and neural networks' hidden layers.
+        </p>
+        <p class="refs">
+          <b>References:</b> Hastie, Tibshirani &amp; Friedman, <i>The Elements
+          of Statistical Learning</i>, section on Rosenblatt's perceptron
+          learning algorithm; Bishop, <i>Pattern Recognition and Machine
+          Learning</i>, section on the perceptron algorithm; Rosenblatt, "The
+          perceptron: a probabilistic model for information storage and
+          organization in the brain" (1958); Novikoff, "On convergence proofs on
+          perceptrons" (1962); Minsky &amp; Papert, <i>Perceptrons</i> (1969).
+        </p>
+        <nav class="page-nav">
+          <a href="../logistic-regression/logistic-regression.html">← Logistic Regression</a>
+          <a href="../svm/svm.html">Next: Support Vector Machines →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="perceptron.js"></script>
+  </body>
+</html>

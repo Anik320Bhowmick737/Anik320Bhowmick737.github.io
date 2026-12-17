@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Optimization | AI Notes</title>
+    <meta name="description" content="Optimization for machine learning: convexity, gradient descent and the condition number, momentum and Nesterov, Newton's method, stochastic gradient descent, Adam and adaptive methods, and Lagrange multipliers with KKT conditions, with interactive animations." />
+    <meta property="og:title" content="Optimization: How Models Find Their Parameters | AI Beyond the Surface" />
+    <meta property="og:description" content="Gradient descent, momentum, Newton, SGD and Adam raced on real landscapes, plus Lagrange multipliers and KKT, with interactive animations." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Optimization</h2>
+      <a href="#convexity" class="nav">The Problem &amp; Convexity</a>
+      <a href="#gd" class="nav">Gradient Descent</a>
+      <a href="#momentum" class="nav">Momentum</a>
+      <a href="#newton" class="nav">Newton's Method</a>
+      <a href="#sgd" class="nav">Stochastic Gradient Descent</a>
+      <a href="#adaptive" class="nav">Adaptive Methods &amp; Adam</a>
+      <a href="#constraints" class="nav">Constraints &amp; KKT</a>
+      <a href="../index.html#math" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#math">Math Refreshers</a>
+        <span>›</span>
+        <span>Optimization</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="convexity" class="section has-note">
+        <h1>Optimization: How Models Find Their Parameters</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Training = minimizing a loss over parameters</li>
+            <li>Convex: every chord lies above the graph</li>
+            <li>Convex ⇒ any local minimum is global</li>
+            <li>Deep learning losses are not convex, and it works anyway</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Every model on this site is fitted by solving \( \min_{\boldsymbol{\theta}}
+          L(\boldsymbol{\theta}) \): choose the parameters that make the loss
+          smallest. Least squares and ridge have a formula; logistic
+          regression, SVMs and neural networks need an algorithm that walks
+          downhill. The Matrix Calculus page gave us the gradients. This page
+          is about what to do with them, following Boyd &amp; Vandenberghe's
+          <i>Convex Optimization</i> and the optimization chapter of
+          <i>Mathematics for Machine Learning</i>.
+        </p>
+        <h2>Convexity: the property that makes it easy</h2>
+        <p class="lead">
+          A function is <b>convex</b> if the straight line between any two points
+          on its graph never dips below the graph:
+        </p>
+        <div class="math-center">
+          $$ f\big(\theta x + (1 - \theta)y\big) \le \theta f(x) + (1 - \theta)f(y),
+          \qquad 0 \le \theta \le 1 $$
+        </div>
+        <p class="lead">
+          For differentiable \( f \) this is equivalent to \( f(\mathbf{y}) \ge
+          f(\mathbf{x}) + \nabla f(\mathbf{x})^\top(\mathbf{y} - \mathbf{x}) \): every
+          tangent plane lies <i>below</i> the function. Set \( \nabla f(\mathbf{x}) =
+          \mathbf{0} \) in that inequality and you get \( f(\mathbf{y}) \ge f(\mathbf{x}) \)
+          for every \( \mathbf{y} \). So for a convex function, <b>any point with
+          zero gradient is a global minimum</b>, and there are no other valleys
+          to get stuck in. For twice-differentiable functions, convex means the
+          Hessian is positive semidefinite everywhere.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Drop nine balls and let each roll downhill by gradient descent. On
+            the convex function they all end in the same place. On the bumpy
+            one they get stuck in different valleys. Move the chord's ends to
+            test the definition yourself.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">function</span>
+              <button class="pill-btn active" data-cv="convex">convex</button>
+              <button class="pill-btn" data-cv="bumpy">non-convex</button></span>
+            <button class="pill-btn" id="cvDrop">▶ Drop the balls</button>
+          </div>
+          <div class="ctrl-row">
+            <label>chord from x = <span class="readout" id="cvAVal"></span>
+              <input type="range" id="cvA" min="-4" max="4" step="0.05" value="-2.5" /></label>
+            <label>to x = <span class="readout" id="cvBVal"></span>
+              <input type="range" id="cvB" min="-4" max="4" step="0.05" value="2" /></label>
+          </div>
+          <div id="cvxPlot" style="min-height: 420px"></div>
+          <p class="viz-caption below"><span class="readout" id="cvChord"></span></p>
+          <p class="viz-caption below"><span class="readout" id="cvBalls"></span></p>
+        </div>
+        <p class="lead">
+          Least squares, ridge, lasso, logistic regression and the SVM are all
+          convex, which is why they always give the same answer. Neural
+          network losses are not. Yet in very high dimensions most bad critical
+          points turn out to be saddles rather than poor minima, and the
+          methods below handle those well. In practice, deep networks train
+          reliably anyway.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="gd" class="section has-note">
+        <h1>Gradient Descent</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( \mathbf{x}_{k+1} = \mathbf{x}_k - \eta\nabla f(\mathbf{x}_k) \)</li>
+            <li>Stable only if \( \eta &lt; 2/L \), with \( L = \lambda_{\max} \)</li>
+            <li>Speed set by the condition number \( \kappa = \lambda_{\max}/\lambda_{\min} \)</li>
+            <li>Large \( \kappa \): zigzag across the valley, crawl along it</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The negative gradient is the direction of steepest descent, so take a
+          step that way:
+        </p>
+        <div class="math-center">
+          $$ \mathbf{x}_{k+1} = \mathbf{x}_k - \eta\,\nabla f(\mathbf{x}_k) $$
+        </div>
+        <p class="lead">
+          The <b>learning rate</b> (step size) \( \eta \) is the whole story. On a
+          quadratic bowl \( f = \tfrac12\mathbf{x}^\top A\mathbf{x} \) the analysis is
+          exact. In the eigenvector coordinates of \( A \), each coordinate is
+          multiplied by \( (1 - \eta\lambda_i) \) at every step. So:
+        </p>
+        <ul class="lead">
+          <li>
+            If \( \eta &gt; 2/\lambda_{\max} \), the steepest direction has \( |1 -
+            \eta\lambda_{\max}| &gt; 1 \) and the iterates <b>blow up</b>. The largest
+            eigenvalue \( L \) (the "smoothness constant") caps the learning rate.
+          </li>
+          <li>
+            With a safe \( \eta \approx 1/L \), the flattest direction shrinks by
+            only \( 1 - \lambda_{\min}/\lambda_{\max} = 1 - 1/\kappa \) per step. The
+            <b>condition number</b> \( \kappa \) sets the speed: a long thin valley
+            means many steps.
+          </li>
+        </ul>
+        <p class="lead">
+          Boyd's analysis for general strongly convex functions gives the same
+          picture: the error falls geometrically, at a rate governed by the
+          condition number of the sublevel sets. This is also why feature
+          scaling speeds up training: it makes the valley rounder.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Gradient descent on f = ½(x₁² + κx₂²). Raise the learning rate past
+            2/L and watch it explode; raise κ and watch it zigzag and crawl. The
+            right panel shows the error on a log scale, so steady progress is a
+            straight line.
+          </p>
+          <div class="ctrl-row">
+            <label>condition number κ = <span class="readout" id="gdKVal"></span>
+              <input type="range" id="gdK" min="0" max="1.7" step="0.05" value="1" /></label>
+            <label>learning rate η = <span class="readout" id="gdRVal"></span>
+              <input type="range" id="gdR" min="0.05" max="1.08" step="0.01" value="0.9" /></label>
+            <button class="pill-btn" id="gdPlay">▶ Run</button>
+          </div>
+          <div class="viz-row">
+            <div id="gdPlot"></div>
+            <div id="gdLoss"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="gdOut"></span></p>
+        </div>
+        <p class="lead">
+          In practice \( L \) is unknown, so \( \eta \) is tuned by trial or chosen
+          by a <b>line search</b>, which shrinks a trial step until the loss
+          decreases enough. Boyd's book uses backtracking line search
+          throughout; deep learning mostly uses a tuned \( \eta \) with a schedule.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="momentum" class="section has-note">
+        <h1>Momentum: Giving Descent Some Memory</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( \mathbf{v} \leftarrow \beta\mathbf{v} - \eta\nabla f \), then \( \mathbf{x} \leftarrow \mathbf{x} + \mathbf{v} \)</li>
+            <li>Zigzags cancel; steady downhill pushes add up</li>
+            <li>Steps on the order of \( \sqrt{\kappa} \) instead of \( \kappa \)</li>
+            <li>Nesterov: take the gradient at the look-ahead point</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In a long valley, gradient descent bounces between the walls while
+          making slow progress along the floor. <b>Momentum</b> (the "heavy
+          ball") keeps a running velocity:
+        </p>
+        <div class="math-center">
+          $$ \mathbf{v}_{k+1} = \beta\,\mathbf{v}_k - \eta\,\nabla f(\mathbf{x}_k), \qquad
+          \mathbf{x}_{k+1} = \mathbf{x}_k + \mathbf{v}_{k+1} $$
+        </div>
+        <p class="lead">
+          The velocity is an exponentially weighted sum of past gradients.
+          Components that flip sign every step (the zigzag across the valley)
+          cancel out, while components that keep pointing the same way (down
+          the valley) build up to about \( 1/(1 - \beta) \) times a single step. A
+          heavy ball, as MML puts it, is reluctant to change direction. With
+          well-chosen \( \eta \) and \( \beta \) the number of steps scales like \(
+          \sqrt{\kappa} \) rather than \( \kappa \), a huge saving when \( \kappa \) is
+          large. <b>Nesterov momentum</b> evaluates the gradient at the point
+          the velocity is about to carry you to, \( \nabla f(\mathbf{x}_k +
+          \beta\mathbf{v}_k) \), which corrects overshoot a little earlier.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A tilted ravine with condition number 40. All three methods use the
+            same learning rate η = 1/L. Plain gradient descent creeps along the
+            floor; momentum rolls down it. Try β = 0.99 to see a ball with too
+            much momentum overshoot and oscillate.
+          </p>
+          <div class="ctrl-row">
+            <label>momentum β = <span class="readout" id="momBVal"></span>
+              <input type="range" id="momB" min="0" max="0.99" step="0.01" value="0.75" /></label>
+            <button class="pill-btn" id="momPlay">▶ Race</button>
+          </div>
+          <div class="viz-row">
+            <div id="momPlot"></div>
+            <div id="momLoss"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="momOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="newton" class="section has-note">
+        <h1>Newton's Method: Use the Curvature</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Fit the quadratic Taylor model, jump to its minimum</li>
+            <li>Step: \( -H^{-1}\nabla f \)</li>
+            <li>Quadratic convergence: correct digits double per step</li>
+            <li>Costly for many parameters: \( H \) is \( n \times n \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Gradient descent uses only the slope. Newton's method also uses the
+          curvature: it fits the second-order Taylor model from the Matrix
+          Calculus page and jumps straight to that model's minimum,
+        </p>
+        <div class="math-center">
+          $$ \mathbf{x}_{k+1} = \mathbf{x}_k - H(\mathbf{x}_k)^{-1}\,\nabla f(\mathbf{x}_k) $$
+        </div>
+        <p class="lead">
+          On a quadratic bowl this lands on the minimum in one step, whatever the
+          condition number, because the model is exact. Near the minimum of any
+          smooth function the model becomes nearly exact, and the error is
+          roughly <b>squared</b> at each step: 10⁻² becomes 10⁻⁴, then 10⁻⁸, then
+          10⁻¹⁶. This is the method behind IRLS for logistic regression.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Minimizing f(x) = eˣ − 3x (minimum at x* = ln 3). Each step fits a
+            parabola (green) at the current point and jumps to its bottom. On
+            the right, Newton's error plunges while gradient descent's falls at a
+            steady rate. Now start far left (x₀ below −1): the parabola there is
+            almost flat, so the first jump overshoots wildly.
+          </p>
+          <div class="ctrl-row">
+            <label>starting point x₀ = <span class="readout" id="ntX0Val"></span>
+              <input type="range" id="ntX0" min="-2" max="3" step="0.05" value="0" /></label>
+            <button class="pill-btn" id="ntPlay">▶ Take Newton steps</button>
+          </div>
+          <div class="viz-row">
+            <div id="ntPlot"></div>
+            <div id="ntErr"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="ntTable"></span></p>
+        </div>
+        <p class="lead">
+          The catch is cost. For \( n \) parameters the Hessian has \( n^2 \)
+          entries and solving with it takes about \( n^3 \) operations, hopeless
+          for a network with millions of weights. <b>Quasi-Newton</b> methods
+          such as <b>L-BFGS</b> build a cheap approximation of the curvature from
+          recent gradients and are the default for medium-sized smooth problems
+          (scikit-learn's logistic regression uses L-BFGS). Far from the
+          minimum, or where the Hessian is not positive definite, Newton steps
+          can go the wrong way, so practical versions add a line search or
+          damping.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="sgd" class="section has-note">
+        <h1>Stochastic Gradient Descent</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Gradient from a random minibatch: unbiased but noisy</li>
+            <li>Many cheap steps beat a few exact ones</li>
+            <li>Noise sets a floor unless the learning rate decays</li>
+            <li>Batch size trades noise for cost per step</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          ML losses are averages over the training set, \( L(\boldsymbol{\theta}) =
+          \frac1N\sum_{i=1}^{N}\ell_i(\boldsymbol{\theta}) \), so an exact gradient
+          means a pass over all \( N \) examples, which is expensive when \( N \) is
+          in the millions. <b>Stochastic gradient descent</b> estimates the
+          gradient from a small random <b>minibatch</b> \( \mathcal{B} \):
+        </p>
+        <div class="math-center">
+          $$ \boldsymbol{\theta}_{k+1} = \boldsymbol{\theta}_k -
+          \eta_k\,\frac{1}{|\mathcal{B}|}\sum_{i \in \mathcal{B}}\nabla\ell_i(\boldsymbol{\theta}_k) $$
+        </div>
+        <p class="lead">
+          The estimate is unbiased (its average is the true gradient) but
+          noisy, with variance shrinking like \( 1/|\mathcal{B}| \), the same \(
+          \sigma^2/n \) as the law of large numbers. Early on, when you are far
+          from the minimum, a noisy direction is good enough, and you get \(
+          N/|\mathcal{B}| \) updates for the price of one full gradient. Near the
+          minimum the noise keeps the iterates bouncing around, so the learning
+          rate must <b>decay</b> to settle. The classical condition is \(
+          \sum\eta_k = \infty \) and \( \sum\eta_k^2 &lt; \infty \), for example \(
+          \eta_k \propto 1/k \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Fitting a line to 200 noisy points. Left: the path in parameter
+            space (slope, intercept). Right: excess loss against epochs, so both
+            methods get the same budget of example-gradients. Small batches
+            race ahead, then jitter around the optimum; a decaying learning
+            rate calms the jitter. With a big batch there are few updates, and
+            decaying the rate early only slows them down.
+          </p>
+          <div class="ctrl-row">
+            <label>batch size = <span class="readout" id="sgBVal"></span>
+              <input type="range" id="sgB" min="0" max="4" step="1" value="1" /></label>
+            <span class="pill-group"><span class="lbl">learning rate</span>
+              <button class="pill-btn active" data-sg="const">constant</button>
+              <button class="pill-btn" data-sg="decay">decaying</button></span>
+            <button class="pill-btn" id="sgPlay">▶ Train for 10 epochs</button>
+          </div>
+          <div class="viz-row">
+            <div id="sgdPlot"></div>
+            <div id="sgdLoss"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="sgOut"></span></p>
+        </div>
+        <p class="lead">
+          The noise is not only a nuisance. It helps escape saddle points and
+          sharp minima, and moderate batch sizes are often linked to better
+          generalization. In deep learning the standard recipe is minibatches of
+          tens to thousands of examples, a <b>warm-up</b> then a decaying
+          learning-rate schedule, and one of the adaptive methods below.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="adaptive" class="section has-note">
+        <h1>Adaptive Methods: AdaGrad, RMSProp &amp; Adam</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>One learning rate per parameter</li>
+            <li>Divide by the root-mean-square of recent gradients</li>
+            <li>Adam = momentum + RMSProp + bias correction</li>
+            <li>Default for deep learning; AdamW adds proper weight decay</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A single learning rate has to suit the steepest direction, so it is
+          too small for the flat ones. Adaptive methods give <b>every parameter
+          its own step size</b>, scaled by how large its gradients have been.
+        </p>
+        <ul class="lead">
+          <li>
+            <b>AdaGrad</b> divides each coordinate's step by the square root of
+            the sum of all its past squared gradients. Rarely updated features
+            (rare words, say) keep large steps, but the steps only ever shrink.
+          </li>
+          <li>
+            <b>RMSProp</b> uses an exponential moving average instead, \( s
+            \leftarrow 0.9\,s + 0.1\,g^2 \), and steps by \( \eta\,g/\sqrt{s} \), so
+            it keeps adapting.
+          </li>
+          <li>
+            <b>Adam</b> (Kingma &amp; Ba) combines this with momentum. It keeps
+            averages of the gradient and of its square, corrects them for
+            starting at zero, and steps by their ratio:
+          </li>
+        </ul>
+        <div class="math-center">
+          $$ \begin{aligned} \mathbf{m}_k &amp;= \beta_1\mathbf{m}_{k-1} + (1 - \beta_1)\,\mathbf{g}_k,
+          \qquad \mathbf{s}_k = \beta_2\mathbf{s}_{k-1} + (1 - \beta_2)\,\mathbf{g}_k^2 \\
+          \boldsymbol{\theta}_{k+1} &amp;= \boldsymbol{\theta}_k - \eta\,\frac{\mathbf{m}_k/(1 -
+          \beta_1^k)}{\sqrt{\mathbf{s}_k/(1 - \beta_2^k)} + \epsilon} \end{aligned} $$
+        </div>
+        <p class="lead">
+          with the usual defaults \( \beta_1 = 0.9 \), \( \beta_2 = 0.999 \). Dividing
+          by the root-mean-square gradient makes the step roughly \( \eta \) in
+          every coordinate, whatever its scale, a cheap stand-in for the
+          curvature information Newton's method uses.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Four optimizers, each with its learning rate tuned for the problem,
+            on three classic landscapes. On the badly scaled bowl, per-coordinate
+            scaling shines. The Rosenbrock banana has a curved valley that is
+            easy to find and hard to follow: plain gradient descent crawls along
+            it. At the saddle, plain gradient descent lingers because the
+            gradient there is almost zero, while the adaptive methods escape
+            fast. Notice that RMSProp never quite settles: its steps stay about
+            η in size until the learning rate is decayed.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">landscape</span>
+              <button class="pill-btn active" data-race="scaled">badly scaled bowl</button>
+              <button class="pill-btn" data-race="banana">Rosenbrock banana</button>
+              <button class="pill-btn" data-race="saddle">saddle point</button></span>
+            <button class="pill-btn" id="racePlay">▶ Race</button>
+            <span>step <span class="readout" id="raceStep"></span></span>
+          </div>
+          <div class="viz-row">
+            <div id="racePlot"></div>
+            <div id="raceLoss"></div>
+          </div>
+        </div>
+        <p class="lead">
+          No optimizer wins everywhere; well-tuned SGD with momentum still
+          matches or beats Adam on some vision tasks. Adam's strengths are
+          robustness and little tuning. <b>AdamW</b> applies weight decay
+          directly to the weights instead of mixing it into the gradient,
+          which works better with the adaptive scaling. It is the standard
+          choice for training transformers.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="constraints" class="section has-note">
+        <h1>Constraints: Lagrange Multipliers &amp; KKT</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>At a constrained optimum, \( \nabla f \) is parallel to \( \nabla g \)</li>
+            <li>Lagrangian: \( \mathcal{L} = f + \lambda g \)</li>
+            <li>KKT: stationarity, feasibility, \( \lambda \ge 0 \), \( \lambda g = 0 \)</li>
+            <li>Inactive constraint ⇒ \( \lambda = 0 \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Sometimes the parameters must satisfy constraints: probabilities sum
+          to 1, a norm stays below a budget, every SVM margin is at least 1. To
+          minimize \( f(\mathbf{x}) \) subject to \( g(\mathbf{x}) = 0 \), walk along the
+          constraint surface. You can still go downhill as long as \( -\nabla f \)
+          has a component along the surface. You must stop when it has none,
+          that is when \( \nabla f \) is perpendicular to the surface, parallel to
+          \( \nabla g \):
+        </p>
+        <div class="math-center">
+          $$ \nabla f(\mathbf{x}^\star) + \lambda\,\nabla g(\mathbf{x}^\star) = \mathbf{0}
+          \quad\Longleftrightarrow\quad \nabla_{\mathbf{x}}\,\mathcal{L}(\mathbf{x}^\star,
+          \lambda) = \mathbf{0}, \qquad \mathcal{L}(\mathbf{x}, \lambda) = f(\mathbf{x}) +
+          \lambda\,g(\mathbf{x}) $$
+        </div>
+        <p class="lead">
+          The <b>Lagrange multiplier</b> \( \lambda \) measures how hard the
+          constraint pushes back: it is the rate at which the optimal value
+          would improve if the constraint were relaxed.
+        </p>
+        <h2>Inequalities: the KKT conditions</h2>
+        <p class="lead">
+          For constraints \( g_i(\mathbf{x}) \le 0 \), Boyd gives the
+          <b>Karush–Kuhn–Tucker</b> conditions:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Condition</th><th>Statement</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td>stationarity</td><td>\( \nabla f + \sum_i\lambda_i\nabla g_i = \mathbf{0} \)</td><td>no allowed downhill direction</td></tr>
+              <tr><td>primal feasibility</td><td>\( g_i(\mathbf{x}) \le 0 \)</td><td>the constraints hold</td></tr>
+              <tr><td>dual feasibility</td><td>\( \lambda_i \ge 0 \)</td><td>constraints can only push, not pull</td></tr>
+              <tr><td>complementary slackness</td><td>\( \lambda_i\,g_i(\mathbf{x}) = 0 \)</td><td>a constraint that is not tight has \( \lambda_i = 0 \)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          For convex problems these conditions are not just necessary but
+          sufficient: any point satisfying them is the global optimum.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Minimize the distance to a target (open blue circle) while staying
+            on the unit circle, or inside the disk. Move P around the circle:
+            only where −∇f and ∇g line up can it be optimal. In the disk
+            version, drag the target inside and the multiplier drops to zero.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">constraint</span>
+              <button class="pill-btn active" data-lg="eq">on the circle (=)</button>
+              <button class="pill-btn" data-lg="ineq">inside the disk (≤)</button></span>
+            <button class="pill-btn" id="lgPlay">▶ Slide P around</button>
+          </div>
+          <div class="ctrl-row">
+            <label>target x = <span class="readout" id="lgCxVal"></span>
+              <input type="range" id="lgCx" min="-2.5" max="2.5" step="0.05" value="1.8" /></label>
+            <label>target y = <span class="readout" id="lgCyVal"></span>
+              <input type="range" id="lgCy" min="-2.5" max="2.5" step="0.05" value="1.2" /></label>
+            <label>point P at angle <span class="readout" id="lgThVal"></span>
+              <input type="range" id="lgTh" min="0" max="358" step="2" value="120" /></label>
+          </div>
+          <div id="lgPlot" style="min-height: 460px"></div>
+          <p class="viz-caption below"><span class="readout" id="lgAngle"></span></p>
+          <p class="viz-caption below"><span class="readout" id="lgLam"></span></p>
+        </div>
+        <h2>Where this appears in ML</h2>
+        <ul class="lead">
+          <li>
+            <b>The SVM.</b> Its dual is built from the Lagrangian of the margin
+            constraints, and complementary slackness is exactly why only the
+            <b>support vectors</b> (points on or inside the margin) have nonzero
+            multipliers. See the SVM page.
+          </li>
+          <li>
+            <b>Lasso and ridge</b> can be written as constrained problems, \(
+            \min\|\mathbf{y} - X\boldsymbol{\beta}\|^2 \) subject to \( \|\boldsymbol{\beta}\|_1 \le t
+            \) or \( \|\boldsymbol{\beta}\|_2^2 \le t \). The penalty weight \( \lambda \) is the
+            Lagrange multiplier, which is the "diamond vs circle" picture on the
+            linear regression page.
+          </li>
+          <li>
+            <b>Maximum entropy.</b> Maximizing entropy subject to known averages
+            gives the exponential family, with the natural parameters as the
+            multipliers (see the Distributions page).
+          </li>
+        </ul>
+        <p class="takeaway">
+          Training is walking downhill. Convexity guarantees one valley; the
+          condition number decides how long the walk is; momentum and Newton's
+          curvature shorten it; stochastic minibatches make each step cheap
+          enough for big data; adaptive methods like Adam give each parameter its
+          own pace; and Lagrange multipliers with the KKT conditions handle
+          constraints, the machinery behind the SVM.
+        </p>
+        <p class="refs">
+          <b>References:</b> Boyd &amp; Vandenberghe, <i>Convex Optimization</i>;
+          Deisenroth, Faisal &amp; Ong, <i>Mathematics for Machine Learning</i>,
+          chapter on continuous optimization; Kingma &amp; Ba, "Adam: A Method
+          for Stochastic Optimization" (2015).
+        </p>
+        <nav class="page-nav">
+          <a href="../matrix-calculus/matrix-calculus.html">← Matrix Calculus</a>
+          <span class="soon">Next: Information Theory (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="opt.js"></script>
+  </body>
+</html>

@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>XGBoost, LightGBM &amp; CatBoost | AI Notes</title>
+    <meta name="description" content="How XGBoost, LightGBM and CatBoost improve gradient boosting: second-order Newton steps and regularized split gain, histogram-based splits, leaf-wise growth, GOSS and EFB, ordered target statistics and ordered boosting, plus a tuning guide, with interactive visualizations." />
+    <meta property="og:title" content="Modern Gradient Boosting: XGBoost, LightGBM &amp; CatBoost | AI Beyond the Surface" />
+    <meta property="og:description" content="Split gain with gradients and Hessians, histograms, leaf-wise growth, GOSS and CatBoost's fix for target leakage, with interactive visualizations." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>XGBoost, LightGBM &amp; CatBoost</h2>
+      <a href="#intro" class="nav">What Changed</a>
+      <a href="#xgboost" class="nav">XGBoost</a>
+      <a href="#histogram" class="nav">Histograms &amp; Speed</a>
+      <a href="#lightgbm" class="nav">LightGBM</a>
+      <a href="#catboost" class="nav">CatBoost</a>
+      <a href="#compare" class="nav">Comparison &amp; Tuning</a>
+      <a href="../index.html#supervised" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#supervised">Supervised</a>
+        <span>›</span>
+        <span>XGBoost, LightGBM &amp; CatBoost</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="intro" class="section has-note">
+        <h1>Modern Gradient Boosting: XGBoost, LightGBM &amp; CatBoost</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Same core: gradient-boosted trees</li>
+            <li>XGBoost: second-order steps + regularized trees</li>
+            <li>LightGBM: histograms, leaf-wise growth, sampling tricks</li>
+            <li>CatBoost: categorical features without leakage</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <a href="../boosting/boosting.html">Boosting</a> page built
+          gradient boosting from ESL: fit each small tree to the negative
+          gradient, shrink it, add it. The three libraries that dominate
+          tabular machine learning today all keep that core and change how
+          each tree is found. Each answers a different question:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th></th><th>Main idea</th><th>Paper</th></tr></thead>
+            <tbody>
+              <tr><td><b>XGBoost</b></td><td>a better objective: second-order (Newton) steps, regularization written into the split criterion, plus missing-value handling and systems engineering</td><td>Chen &amp; Guestrin, 2016</td></tr>
+              <tr><td><b>LightGBM</b></td><td>speed: histogram-based splits, leaf-wise growth, and two tricks that skip work (GOSS and EFB)</td><td>Ke et al., 2017</td></tr>
+              <tr><td><b>CatBoost</b></td><td>correctness: encode categorical features and compute gradients without letting the target leak into training</td><td>Prokhorenkova et al., 2018</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          All three now share many features (each has histograms, handles
+          missing values, and supports categorical data in some form), so think
+          of the sections below as the ideas each one introduced.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="xgboost" class="section has-note">
+        <h1>XGBoost: Newton Steps &amp; Regularized Trees</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Objective: loss + \( \gamma T + \tfrac12\lambda\|\mathbf{w}\|^2 \)</li>
+            <li>Uses gradients \( g_i \) and Hessians \( h_i \)</li>
+            <li>Leaf weight \( w^* = -G/(H + \lambda) \)</li>
+            <li>Gain below \( \gamma \) ⇒ don't split</li>
+            <li>Learns a default direction for missing values</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          XGBoost writes down the objective for the next tree \( f_t \)
+          explicitly, with a penalty on the tree's complexity:
+        </p>
+        <div class="math-center">
+          $$ \mathcal{L}^{(t)} = \sum_{i=1}^{n} l\big(y_i,\; \hat{y}_i^{(t-1)} + f_t(\mathbf{x}_i)\big) +
+          \Omega(f_t), \qquad \Omega(f) = \gamma T + \tfrac{1}{2}\lambda\sum_{j=1}^{T} w_j^2 $$
+        </div>
+        <p class="lead">
+          Here \( T \) is the number of leaves and \( w_j \) the value in leaf \( j \).
+          Then comes the key step: a <b>second-order Taylor expansion</b> of the
+          loss around the current predictions (the Matrix Calculus page's
+          quadratic model), with \( g_i \) and \( h_i \) the first and second
+          derivatives of the loss for example \( i \):
+        </p>
+        <div class="math-center">
+          $$ \mathcal{L}^{(t)} \approx \sum_{j=1}^{T}\Big[G_j w_j + \tfrac{1}{2}(H_j + \lambda)w_j^2\Big]
+          + \gamma T, \qquad G_j = \sum_{i \in I_j} g_i,\;\; H_j = \sum_{i \in I_j} h_i $$
+        </div>
+        <p class="lead">
+          For a fixed tree shape each leaf is a separate one-variable quadratic,
+          minimized at
+        </p>
+        <div class="math-center">
+          $$ w_j^* = -\frac{G_j}{H_j + \lambda}, \qquad \text{Gain} = \frac{1}{2}\left[\frac{G_L^2}{H_L
+          + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda}\right]
+          - \gamma $$
+        </div>
+        <ul class="lead">
+          <li>
+            The leaf value is a <b>Newton step</b> (gradient divided by
+            curvature), not just a gradient step. For log-loss, \( g_i = p_i - y_i \)
+            and \( h_i = p_i(1 - p_i) \): leaves where the model is already confident
+            (small \( h \)) take bigger corrections.
+          </li>
+          <li>
+            \( \lambda \) shrinks every leaf value toward zero, like ridge
+            regression on the leaves.
+          </li>
+          <li>
+            \( \gamma \) is the price of an extra leaf: a split happens only if its
+            gain beats it, which builds pruning into the search.
+          </li>
+          <li>
+            Any loss with two derivatives works by changing only \( g_i \) and \(
+            h_i \): that is how XGBoost supports custom objectives.
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The first XGBoost tree on 60 flights (log-loss). Move the threshold
+            to see the gradient and Hessian sums on each side, the optimal leaf
+            values, and the gain. Raise λ to shrink the leaf values; raise γ
+            until no split is worth making.
+          </p>
+          <div class="ctrl-row">
+            <label>threshold = <span class="readout" id="xgTVal"></span>
+              <input type="range" id="xgT" min="0.1" max="9.9" step="0.05" value="4" /></label>
+            <button class="pill-btn" id="xgPlay">▶ Scan thresholds</button>
+            <label>λ (L2 on leaf values) = <span class="readout" id="xgLVal"></span>
+              <input type="range" id="xgL" min="0" max="20" step="0.5" value="1" /></label>
+            <label>γ (cost per leaf) = <span class="readout" id="xgGVal"></span>
+              <input type="range" id="xgG" min="0" max="16" step="0.1" value="0" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="xgPlot"></div>
+            <div id="xgGain"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="xgSums"></span></p>
+          <p class="viz-caption below"><span class="readout" id="xgOut"></span></p>
+        </div>
+        <h2>Missing values and sparsity</h2>
+        <p class="lead">
+          Real tables are full of missing entries and zeros. XGBoost's
+          sparsity-aware split finding tries sending all missing values left,
+          then right, keeps whichever gives more gain, and stores that as the
+          node's <b>default direction</b>. Missing values need no imputation,
+          and the search only visits the non-missing entries, so sparse data
+          is fast. For approximate splits it proposes candidate thresholds at
+          quantiles of the data <b>weighted by \( h_i \)</b>, since the Taylor expansion
+          makes each point act like a sample with weight \( h_i \). The rest of the
+          paper is systems work (column blocks, cache-aware access,
+          out-of-core training) that made it fast enough to win competitions.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="histogram" class="section has-note">
+        <h1>Histograms: Why Modern Boosting Is Fast</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Bin each feature once (≈ 255 bins)</li>
+            <li>Split search: \( O(\#\text{bins}) \), not \( O(n) \)</li>
+            <li>Little accuracy lost; acts as regularization</li>
+            <li>Sibling histogram = parent − child</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The classic exact algorithm sorts each feature and tries every
+          threshold. The LightGBM paper explains the alternative used by all
+          three libraries today: bucket each feature's values into a few hundred
+          <b>bins</b> once, before training. At each node, one pass over the data
+          adds every point's gradient (and Hessian) into its bin's total, and the
+          split search only scans bin edges. Building the histogram costs \(
+          O(\#\text{data} \times \#\text{features}) \); finding the split costs only \(
+          O(\#\text{bins} \times \#\text{features}) \). A further trick: a node's
+          histogram is the sum of its children's, so after building the smaller
+          child you get its sibling by subtraction.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            One feature, 5,000 points and their gradients. The grey line is the
+            gain at every possible threshold; purple dots are the only
+            thresholds a histogram method looks at. Bars show the average
+            gradient in each bin. Even 16 bins land close to the exact best
+            split.
+          </p>
+          <div class="ctrl-row">
+            <label>number of bins = <span class="readout" id="hiBVal"></span>
+              <input type="range" id="hiB" min="0" max="6" step="1" value="2" /></label>
+          </div>
+          <div id="hiPlot" style="min-height: 420px"></div>
+          <p class="viz-caption below"><span class="readout" id="hiOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="lightgbm" class="section has-note">
+        <h1>LightGBM: Leaf-wise Growth, GOSS &amp; EFB</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Leaf-wise: always split the best leaf</li>
+            <li>Lower loss per leaf, deeper trees: cap <code>num_leaves</code></li>
+            <li>GOSS: keep big gradients, sample small ones</li>
+            <li>EFB: merge features that are never nonzero together</li>
+          </ul>
+        </aside>
+        <h2>Leaf-wise vs level-wise growth</h2>
+        <p class="lead">
+          Classic implementations grow trees <b>level by level</b>: every node at
+          depth 1, then every node at depth 2, giving balanced trees. LightGBM
+          grows <b>leaf-wise</b> (best-first): at each step it splits whichever
+          leaf has the largest gain, wherever it is. With the same number of
+          leaves, leaf-wise trees reduce the loss more, because they spend
+          their splits where the structure is. The price is deep, lopsided trees
+          that can overfit small datasets, so LightGBM is tuned through
+          <code>num_leaves</code> (with <code>max_depth</code> and
+          <code>min_data_in_leaf</code> as guards) rather than depth alone.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            One regression tree fitted to 800 points whose structure is
+            concentrated in one corner (a sharp bump and a step). Colors show
+            each leaf's prediction. Leaf-wise growth (left) dives into the
+            corner; level-wise growth (right) spends splits evenly, including on
+            flat regions.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="gwPlay">▶ Grow both trees</button>
+            <label>splits so far = <span class="readout" id="gwKVal"></span>
+              <input type="range" id="gwK" min="0" max="15" step="1" value="7" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="gwLeaf"></div>
+            <div id="gwLevel"></div>
+          </div>
+          <div id="gwCurve" style="min-height: 320px"></div>
+          <p class="viz-caption below"><span class="readout" id="gwOut"></span></p>
+        </div>
+        <h2>GOSS: gradient-based one-side sampling</h2>
+        <p class="lead">
+          A point with a small gradient is already well fitted and contributes
+          little to the split gain. GOSS keeps the top fraction \( a \) of points
+          by \( |g_i| \), randomly samples a fraction \( b \) of the rest, and
+          multiplies the sampled small-gradient points by \( (1 - a)/b \) so the
+          totals stay unbiased. Each tree then sees a fraction \( a + b \) of the
+          data while the gain stays accurate, more accurate than a uniform
+          sample of the same size, because the informative points are never
+          dropped. It relies on large gradients being a minority: if the top
+          fraction \( a \) is smaller than the share of points that are still badly
+          fitted, some of them land in the upweighted sample and the estimate
+          becomes noisy.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Mid-way through training, most of 2,000 points are already well
+            fitted (tiny gradients) while one region is still wrong. The split
+            gain along a feature, computed on all the data (solid) and estimated
+            from six random samples: GOSS (amber) and plain uniform sampling of
+            the same size (blue dotted). GOSS hugs the true curve much more
+            closely, because it never drops the points that matter.
+          </p>
+          <div class="ctrl-row">
+            <label>keep top a = <span class="readout" id="goAVal"></span>
+              <input type="range" id="goA" min="0.05" max="0.5" step="0.05" value="0.2" /></label>
+            <label>sample b of the rest = <span class="readout" id="goBVal"></span>
+              <input type="range" id="goB" min="0.05" max="0.5" step="0.05" value="0.1" /></label>
+          </div>
+          <div id="goPlot" style="min-height: 420px"></div>
+          <p class="viz-caption below"><span class="readout" id="goOut"></span></p>
+        </div>
+        <h2>EFB: exclusive feature bundling</h2>
+        <p class="lead">
+          Data with thousands of sparse features (one-hot columns, text counts)
+          has many features that are <b>mutually exclusive</b>: they are never
+          nonzero for the same row. Such features can be packed into a single
+          column by giving each one its own range of bin values, so one
+          histogram replaces many. Finding the best bundling is a hard graph
+          coloring problem; LightGBM solves it greedily and allows a few small
+          conflicts. The result is far fewer histograms to build, with almost
+          no loss in accuracy.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="catboost" class="section has-note">
+        <h1>CatBoost: Categorical Features Without Leakage</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Target statistic: replace a category by its average label</li>
+            <li>Greedy version leaks the row's own label</li>
+            <li>Ordered TS: use only rows "before" it in a random order</li>
+            <li>Ordered boosting fixes the same leak in the gradients</li>
+            <li>Oblivious trees: one split per level</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A categorical feature such as an airline, airport or aircraft tail
+          number can have thousands of values. One-hot encoding creates one
+          column per value, which is wasteful and gives each rare value only a
+          few rows. The popular alternative is a <b>target statistic</b>: replace
+          each category by the average label of the rows in that category,
+          smoothed toward the overall rate \( p \) with a prior weight \( a \):
+        </p>
+        <div class="math-center">
+          $$ \hat{x}_k = \frac{\sum_{j} \mathbb{1}\{x_j = x_k\}\,y_j + a\,p}{\sum_{j}
+          \mathbb{1}\{x_j = x_k\} + a} $$
+        </div>
+        <p class="lead">
+          The CatBoost paper shows what is wrong with computing this
+          "greedily" over all training rows: the sum includes the row's
+          <b>own label</b> \( y_k \). For a rare category, the encoding mostly <i>is</i>
+          the label, so on the training data it looks extremely predictive,
+          while on new data it is not. The paper's extreme example: if every
+          category is unique and has a 50% delay rate, a single split on the
+          greedy statistic classifies the training set perfectly, and the test
+          accuracy is 50%. This is <b>target leakage</b>.
+        </p>
+        <p class="lead">
+          CatBoost's fix, the <b>ordered target statistic</b>, borrows from
+          online learning. Put the training rows in a random order, and encode
+          each row using only the rows that come <i>before</i> it. No row ever
+          sees its own label, yet every row is used. (A leave-one-out statistic
+          is not enough: it leaks in reverse, since the row's own label shifts
+          its encoding away from it.) Test rows use the statistics from all of
+          the training data.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A categorical feature with many rare values and a weak true
+            effect on delays. Histograms show the encoded value for delayed and
+            on-time rows, on training data (left) and test data (right). With
+            the greedy statistic the two classes separate on training data but
+            not on test data, and the training AUC is a lie. Switch to the
+            ordered statistic: training and test now look alike.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">encoding</span>
+              <button class="pill-btn active" data-ct="greedy">greedy</button>
+              <button class="pill-btn" data-ct="ordered">ordered (CatBoost)</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label>prior weight a = <span class="readout" id="ctAVal"></span>
+              <input type="range" id="ctA" min="0.1" max="20" step="0.1" value="1" /></label>
+            <label>number of categories = <span class="readout" id="ctKVal"></span>
+              <input type="range" id="ctK" min="1" max="3.3" step="0.1" value="3" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="ctPlot"></div>
+            <div id="ctTest"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="ctOut"></span></p>
+        </div>
+        <h2>Ordered boosting and oblivious trees</h2>
+        <p class="lead">
+          The paper finds the same leak in gradient boosting itself. The
+          residuals used to fit tree \( t \) come from a model that was trained on
+          those very rows, so they are systematically smaller than residuals on
+          new data, a <b>prediction shift</b>. <b>Ordered boosting</b> computes each
+          row's residual from a model trained only on the rows before it in a
+          random order, using several permutations to keep the cost
+          manageable. CatBoost also uses <b>oblivious (symmetric) trees</b>: every
+          node at the same depth uses the same split. They are less flexible,
+          but they resist overfitting and predict very fast, since a depth-\( d \)
+          tree becomes a lookup table indexed by \( d \) yes/no answers.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="compare" class="section has-note">
+        <h1>Comparison &amp; Tuning Guide</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Same knobs under different names</li>
+            <li>Small learning rate + early stopping</li>
+            <li>Many categorical features: CatBoost</li>
+            <li>Large data, speed: LightGBM</li>
+          </ul>
+        </aside>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Knob</th><th>XGBoost</th><th>LightGBM</th><th>CatBoost</th></tr></thead>
+            <tbody>
+              <tr><td>learning rate</td><td><code>eta</code> / <code>learning_rate</code></td><td><code>learning_rate</code></td><td><code>learning_rate</code></td></tr>
+              <tr><td>number of trees</td><td><code>n_estimators</code></td><td><code>n_estimators</code></td><td><code>iterations</code></td></tr>
+              <tr><td>tree size</td><td><code>max_depth</code> (or <code>max_leaves</code>)</td><td><code>num_leaves</code>, <code>max_depth</code></td><td><code>depth</code> (symmetric)</td></tr>
+              <tr><td>minimum leaf size</td><td><code>min_child_weight</code> (a sum of \( h_i \))</td><td><code>min_data_in_leaf</code></td><td><code>min_data_in_leaf</code></td></tr>
+              <tr><td>L2 on leaf values</td><td><code>lambda</code></td><td><code>lambda_l2</code></td><td><code>l2_leaf_reg</code></td></tr>
+              <tr><td>minimum split gain</td><td><code>gamma</code></td><td><code>min_gain_to_split</code></td><td>(no direct equivalent)</td></tr>
+              <tr><td>row subsampling</td><td><code>subsample</code></td><td><code>bagging_fraction</code> or GOSS</td><td><code>subsample</code> / bootstrap type</td></tr>
+              <tr><td>column subsampling</td><td><code>colsample_bytree</code></td><td><code>feature_fraction</code></td><td><code>rsm</code></td></tr>
+              <tr><td>categorical features</td><td>native support (recent versions)</td><td>native, split by category groups</td><td>ordered target statistics</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h2>A practical recipe</h2>
+        <ul class="lead">
+          <li><b>Start:</b> learning rate 0.05–0.1, early stopping on a validation set (50–100 rounds of patience), and let it choose the number of trees.</li>
+          <li><b>Then tune tree size:</b> depth 4–8 (XGBoost, CatBoost) or 15–255 leaves (LightGBM), together with the minimum leaf size.</li>
+          <li><b>Then randomness:</b> row and column subsampling around 0.6–0.9 usually helps.</li>
+          <li><b>Then regularization:</b> λ and γ (or their equivalents) when it still overfits.</li>
+          <li><b>Finally:</b> lower the learning rate and raise the number of trees for the last bit of accuracy.</li>
+        </ul>
+        <p class="lead">
+          Which one to use? All three are close once tuned. Rough guidance:
+          <b>LightGBM</b> for large datasets and fast iteration, <b>CatBoost</b>
+          when there are many categorical features or little time to tune (its
+          defaults are strong), and <b>XGBoost</b> for its maturity, flexibility
+          and custom objectives. On small datasets, the difference between them
+          is usually smaller than the difference good validation makes.
+        </p>
+        <p class="takeaway">
+          The three libraries keep ESL's gradient boosting and improve how each
+          tree is found. XGBoost takes Newton steps with gradients and Hessians,
+          and puts regularization into the split gain (leaf weight −G/(H + λ),
+          split only if the gain beats γ). LightGBM makes it fast with
+          histograms, leaf-wise growth, GOSS and feature bundling. CatBoost
+          makes it honest, using ordered target statistics and ordered boosting
+          so that no row ever learns from its own label.
+        </p>
+        <p class="refs">
+          <b>References:</b> Chen &amp; Guestrin, "XGBoost: A Scalable Tree
+          Boosting System" (KDD 2016); Ke et al., "LightGBM: A Highly Efficient
+          Gradient Boosting Decision Tree" (NeurIPS 2017); Prokhorenkova et al.,
+          "CatBoost: unbiased boosting with categorical features" (NeurIPS
+          2018); the XGBoost, LightGBM and CatBoost documentation.
+        </p>
+        <nav class="page-nav">
+          <a href="../boosting/boosting.html">← Boosting</a>
+          <a href="../kmeans/kmeans.html">Next: K-Means →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="mb.js"></script>
+  </body>
+</html>

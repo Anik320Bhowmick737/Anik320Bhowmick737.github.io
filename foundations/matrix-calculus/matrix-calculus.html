@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Matrix Calculus | AI Notes</title>
+    <meta name="description" content="Matrix calculus for machine learning: gradients, Jacobians and Hessians, derivatives as linear maps, matrix identities, gradients of ML losses, forward vs reverse mode, and an animated backpropagation graph." />
+    <meta property="og:title" content="Matrix Calculus: How Models Learn | AI Beyond the Surface" />
+    <meta property="og:description" content="Derivatives as linear maps, the gradients behind ML losses, and backpropagation animated on a computational graph." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Matrix Calculus</h2>
+      <a href="#shapes" class="nav">The Shapes of Derivatives</a>
+      <a href="#linear" class="nav">Derivatives as Linear Maps</a>
+      <a href="#gradient" class="nav">Gradient &amp; Hessian</a>
+      <a href="#laplacian" class="nav">Divergence &amp; Laplacian</a>
+      <a href="#rules" class="nav">Rules &amp; Identities</a>
+      <a href="#losses" class="nav">Gradients of ML Losses</a>
+      <a href="#chain" class="nav">Chain Rule &amp; Its Cost</a>
+      <a href="#backprop" class="nav">Backpropagation</a>
+      <a href="../index.html#math" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#math">Math Refreshers</a>
+        <span>›</span>
+        <span>Matrix Calculus</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="shapes" class="section has-note">
+        <h1>Matrix Calculus: How Models Learn</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Scalar from vector: gradient, same shape as the input</li>
+            <li>Vector from vector: Jacobian, one row per output</li>
+            <li>Second derivatives: the Hessian, a symmetric matrix</li>
+            <li>Check shapes before trusting any formula</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Training a model means nudging millions of parameters downhill on a
+          loss, and "downhill" is a derivative. Ordinary calculus handles one
+          number in and one number out. Machine learning needs derivatives
+          with respect to vectors and matrices, which is what this page
+          covers, following the MIT notes <i>Matrix Calculus (for Machine
+          Learning and Beyond)</i> by Bright, Edelman and Johnson, and the
+          vector-calculus chapter of <i>Mathematics for Machine Learning</i>.
+        </p>
+        <h2>Four shapes to know</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Function</th><th>Derivative</th><th>Shape</th><th>Example in ML</th></tr></thead>
+            <tbody>
+              <tr><td>scalar → scalar</td><td>\( f'(x) \)</td><td>a number</td><td>the sigmoid's slope \( \sigma(1 - \sigma) \)</td></tr>
+              <tr><td>vector \( \mathbf{x} \in \mathbb{R}^n \) → scalar</td><td>gradient \( \nabla f \)</td><td>vector, \( n \)</td><td>gradient of the loss w.r.t. the weights</td></tr>
+              <tr><td>vector \( \mathbb{R}^n \) → vector \( \mathbb{R}^m \)</td><td>Jacobian \( J \), \( J_{ij} = \partial f_i/\partial x_j \)</td><td>matrix, \( m \times n \)</td><td>a layer's outputs w.r.t. its inputs</td></tr>
+              <tr><td>vector → scalar, second order</td><td>Hessian \( H_{ij} = \partial^2 f/\partial x_i\partial x_j \)</td><td>symmetric \( n \times n \)</td><td>curvature of the loss (Newton's method)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          A gradient of a scalar with respect to a matrix \( W \) is a matrix of
+          the same shape as \( W \), one partial derivative per entry. That is
+          what a deep-learning framework stores in <code>W.grad</code>.
+        </p>
+        <div class="viz-box warning-box">
+          <p class="lead">
+            Books disagree on whether the gradient is a row or a column, the
+            "numerator" versus "denominator" layout. We follow the MIT notes:
+            the Jacobian has one row per output, and the gradient \( \nabla f \)
+            is a column vector, the transpose of the \( 1 \times n \) Jacobian of
+            a scalar function. When a formula from another source looks
+            transposed, this is usually why. The safe habit is to check that
+            the shapes match.
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="linear" class="section has-note">
+        <h1>Derivatives as Linear Maps</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( df = f'(x)[dx] \): a linear map applied to a small change</li>
+            <li>Gradient: the vector with \( df = \nabla f^\top dx \)</li>
+            <li>Zoom in far enough and every smooth map is linear</li>
+            <li>Product rule: \( d(AB) = dA\,B + A\,dB \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The cleanest way to think about any derivative, as the MIT notes
+          stress, is as the <b>linear map</b> that turns a small change in the
+          input into the resulting change in the output:
+        </p>
+        <div class="math-center">
+          $$ df = f(x + dx) - f(x) = f'(x)[dx] + (\text{terms smaller than } dx) $$
+        </div>
+        <p class="lead">
+          For a vector-to-vector function that linear map is the Jacobian
+          matrix, \( d\mathbf{f} = J\,d\mathbf{x} \). For a scalar function the
+          linear map takes \( d\mathbf{x} \) to a number, so it must be a dot
+          product with some vector, and that vector is <i>defined</i> to be the
+          gradient:
+        </p>
+        <div class="math-center">
+          $$ df = \nabla f^\top d\mathbf{x} = \nabla f \cdot d\mathbf{x} $$
+        </div>
+        <p class="lead">
+          This definition makes the gradient easy to find without ever writing
+          down a partial derivative: compute \( df \) with the usual rules,
+          rearrange it into the form (something)ᵀ \( d\mathbf{x} \), and read off
+          the something.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A curvy map f(x, y) = (x + 0.5 sin 1.5y, y + 0.35x²). Left: a small
+            square grid around the amber point. Right: what f does to it
+            (purple) next to what the Jacobian alone predicts (green dots).
+            Zoom in and the curved grid straightens until it matches the
+            linear prediction.
+          </p>
+          <div class="ctrl-row">
+            <label>point x = <span class="readout" id="zmXVal"></span>
+              <input type="range" id="zmX" min="-2" max="2" step="0.05" value="1.2" /></label>
+            <label>y = <span class="readout" id="zmYVal"></span>
+              <input type="range" id="zmY" min="-2" max="2" step="0.05" value="0.6" /></label>
+            <label>patch size = <span class="readout" id="zmRVal"></span>
+              <input type="range" id="zmR" min="-2.5" max="0.2" step="0.025" value="0.2" /></label>
+            <button class="pill-btn" id="zmPlay">▶ Zoom in</button>
+          </div>
+          <div class="viz-row">
+            <div id="zoomIn"></div>
+            <div id="zoomOut"></div>
+          </div>
+          <div class="ctrl-row">
+            <span class="readout" id="zmJ"></span>
+            <span>gap between true and linear: <span class="readout" id="zmErr"></span></span>
+          </div>
+        </div>
+        <p class="lead">
+          The gap shrinks in proportion to the patch size: halve the patch and
+          the relative error halves. That is exactly what "terms smaller than
+          \( dx \)" means, and it is why gradient descent works with small steps
+          and fails with huge ones.
+        </p>
+        <h2>The product rule for matrices</h2>
+        <p class="lead">
+          Expand \( (A + dA)(B + dB) - AB \) and drop the tiny \( dA\,dB \) term:
+        </p>
+        <div class="math-center">
+          $$ d(AB) = dA\,B + A\,dB $$
+        </div>
+        <p class="lead">
+          The order matters, because matrices do not commute. For example, \(
+          d(\mathbf{x}^\top A\mathbf{x}) = d\mathbf{x}^\top A\mathbf{x} +
+          \mathbf{x}^\top A\,d\mathbf{x} = \mathbf{x}^\top(A + A^\top)\,d\mathbf{x} \),
+          using that a number equals its own transpose. Reading off the
+          gradient gives \( \nabla(\mathbf{x}^\top A\mathbf{x}) = (A +
+          A^\top)\mathbf{x} \), or \( 2A\mathbf{x} \) for symmetric \( A \).
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="gradient" class="section has-note">
+        <h1>The Gradient &amp; the Hessian</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>\( \nabla f \) points uphill, steepest ascent</li>
+            <li>It is perpendicular to the level sets</li>
+            <li>Rate along a unit \( \mathbf{u} \): \( \nabla f \cdot \mathbf{u} \)</li>
+            <li>Hessian = curvature: \( f \approx f + \nabla f^\top d + \tfrac12 d^\top H d \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Moving a short distance \( \epsilon \) in a unit direction \( \mathbf{u}
+          \) changes \( f \) by \( df = \epsilon\,\nabla f \cdot \mathbf{u} =
+          \epsilon\,\|\nabla f\|\cos\theta \). This <b>directional derivative</b>
+          is largest when \( \mathbf{u} \) points along \( \nabla f \) (that is why
+          the gradient is the direction of steepest ascent, and \( -\nabla f
+          \) of steepest descent) and zero when \( \mathbf{u} \) is perpendicular
+          to it. Moving perpendicular to the gradient keeps \( f \) constant, so
+          the gradient is always <b>perpendicular to the contour lines</b>.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Contours of f(x) = 0.3x₁² + 0.6x₂² + sin(x₁ + 0.5x₂). The green
+            arrow is ∇f, the amber arrow a direction u you control. On the
+            right, the rate of change along u is a cosine curve, peaking along
+            ∇f and crossing zero along the contour. Switch on the Taylor model
+            to see the quadratic bowl the Hessian predicts.
+          </p>
+          <div class="ctrl-row">
+            <label>x₁ = <span class="readout" id="grXVal"></span>
+              <input type="range" id="grX" min="-2.8" max="2.8" step="0.05" value="0.8" /></label>
+            <label>x₂ = <span class="readout" id="grYVal"></span>
+              <input type="range" id="grY" min="-2.8" max="2.8" step="0.05" value="1.2" /></label>
+            <label>direction u = <span class="readout" id="grAngVal"></span>
+              <input type="range" id="grAng" min="0" max="358" step="2" value="200" /></label>
+            <button class="pill-btn" id="grSpin">▶ Spin u</button>
+            <span class="pill-group"><span class="lbl">Taylor model</span>
+              <button class="pill-btn active" data-tay="off">off</button>
+              <button class="pill-btn" data-tay="on">on</button></span>
+          </div>
+          <div class="viz-row">
+            <div id="gradPlot"></div>
+            <div id="dirPlot"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="grOut"></span></p>
+          <p class="viz-caption below"><span class="readout" id="grHess"></span></p>
+        </div>
+        <h2>Second derivatives: the Hessian</h2>
+        <p class="lead">
+          The Hessian is the derivative of the gradient, the Jacobian of \(
+          \nabla f \). It gives the second-order Taylor model
+        </p>
+        <div class="math-center">
+          $$ f(\mathbf{x} + \mathbf{d}) \approx f(\mathbf{x}) + \nabla f^\top\mathbf{d} +
+          \tfrac{1}{2}\,\mathbf{d}^\top H\,\mathbf{d} $$
+        </div>
+        <p class="lead">
+          a quadratic bowl (or saddle) fitted at \( \mathbf{x} \). Its eigenvalues,
+          as on the Linear Algebra page, say how the surface curves: all
+          positive means a local bowl, mixed signs mean a saddle. Jumping
+          straight to the bottom of this bowl, \( \mathbf{d} = -H^{-1}\nabla f \),
+          is <b>Newton's method</b>, the step behind the IRLS algorithm on the
+          logistic regression page.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="laplacian" class="section has-note">
+        <h1>Divergence &amp; the Laplacian</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Divergence: \( \nabla\cdot\mathbf{v} = \sum_i \partial v_i/\partial x_i = \mathrm{tr}(J) \)</li>
+            <li>Laplacian: \( \Delta f = \nabla\cdot\nabla f = \mathrm{tr}(H) \)</li>
+            <li>= sum of Hessian eigenvalues (total curvature)</li>
+            <li>\( \Delta f \approx \tfrac{4}{h^2}(\text{circle average} - f) \) in 2-D</li>
+            <li>\( \Delta f &lt; 0 \): hill, \( \Delta f &gt; 0 \): valley</li>
+            <li>Graph Laplacian \( L = D - A \); \( \mathbf{f}^\top L\mathbf{f} = \sum_{\text{edges}}(f_i - f_j)^2 \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The Hessian holds every second derivative. Often one number is
+          enough: how much \( f \) curves overall at a point. That number is the
+          <b>Laplacian</b>. To define it we need one more operation, applied to
+          a <b>vector field</b>: a function \( \mathbf{v}:\mathbb{R}^n \to \mathbb{R}^n \)
+          that attaches an arrow to every point, such as the gradient field \(
+          \nabla f \) of the previous section.
+        </p>
+        <h2>Divergence</h2>
+        <p class="lead">
+          The <b>divergence</b> of a vector field adds up how fast each component
+          changes along its own direction:
+        </p>
+        <div class="math-center">
+          $$ \nabla\cdot\mathbf{v} = \frac{\partial v_1}{\partial x_1} + \dots +
+          \frac{\partial v_n}{\partial x_n} = \mathrm{tr}\big(J_{\mathbf{v}}\big) $$
+        </div>
+        <p class="lead">
+          the trace (sum of the diagonal) of the Jacobian from the Derivatives
+          as Linear Maps section. If the arrows are a flow, divergence measures
+          net outflow from a tiny region: positive where the flow spreads out (a
+          source), negative where it converges (a sink). In machine learning it
+          appears in <b>continuous normalizing flows</b>, where points move along a
+          velocity field and the log-density changes at the rate \( -\nabla\cdot\mathbf{v}
+          \): a spreading flow thins out the probability.
+        </p>
+        <h2>The Laplacian is the trace of the Hessian</h2>
+        <p class="lead">
+          Take the divergence of the gradient. The \( i \)-th component of \(
+          \nabla f \) is \( \partial f/\partial x_i \); differentiating it by \( x_i \)
+          gives \( \partial^2 f/\partial x_i^2 \), a diagonal entry of the Hessian \(
+          H \). So
+        </p>
+        <div class="math-center">
+          $$ \Delta f = \nabla\cdot\nabla f = \sum_{i=1}^{n}\frac{\partial^2
+          f}{\partial x_i^2} = \mathrm{tr}(H) = \lambda_1 + \dots + \lambda_n $$
+        </div>
+        <p class="lead">
+          (also written \( \nabla^2 f \)). The last step uses the fact that the
+          trace of a symmetric matrix equals the sum of its eigenvalues (Linear
+          Algebra page). Each eigenvalue is the curvature along one principal
+          direction, so the Laplacian is the <b>total curvature</b>: positive for a
+          bowl, negative for a hill, and possibly zero for a saddle, where upward
+          and downward bending cancel. For example, \( f = x_1^2 + 2x_2^2 \) has \(
+          \Delta f = 2 + 4 = 6 \) everywhere, while \( f = x_1^2 - x_2^2 \) has \(
+          \Delta f = 2 - 2 = 0 \).
+        </p>
+        <h2>"Average of the neighbors minus the center"</h2>
+        <p class="lead">
+          The Laplacian has a simple picture. Average \( f \) over a small circle
+          of radius \( h \) around \( \mathbf{x} \) in 2-D, using the Taylor model
+          with \( \mathbf{d} = h\mathbf{u} \) for unit vectors \( \mathbf{u} \) around the
+          circle:
+        </p>
+        <ul class="lead">
+          <li>the constant term gives \( f(\mathbf{x}) \);</li>
+          <li>
+            the linear term \( h\,\nabla f^\top\mathbf{u} \) averages to zero, because
+            opposite points of the circle cancel;
+          </li>
+          <li>
+            the quadratic term \( \tfrac{h^2}{2}\mathbf{u}^\top H\mathbf{u} \) averages to \(
+            \tfrac{h^2}{2}\cdot\tfrac{1}{2}(H_{11} + H_{22}) = \tfrac{h^2}{4}\Delta f \),
+            since around a circle \( u_1^2 \) and \( u_2^2 \) each average \( \tfrac12
+            \) and \( u_1u_2 \) averages 0.
+          </li>
+        </ul>
+        <div class="math-center">
+          $$ \text{average of } f \text{ on the circle} \approx f(\mathbf{x}) +
+          \frac{h^2}{4}\,\Delta f(\mathbf{x}) \quad\Longrightarrow\quad \Delta
+          f(\mathbf{x}) \approx \frac{4}{h^2}\Big(\text{average} - f(\mathbf{x})\Big) $$
+        </div>
+        <p class="lead">
+          A negative Laplacian means the center is higher than its surroundings
+          (a hill top); a positive one means it is lower (a valley floor). On a
+          grid with spacing \( h \), the four neighbors play the role of the
+          circle, giving the classic <b>five-point stencil</b>, which follows from \(
+          f(x+h) + f(x-h) - 2f(x) \approx h^2 f''(x) \) in each direction:
+        </p>
+        <div class="math-center">
+          $$ \Delta f \approx \frac{f_{\text{left}} + f_{\text{right}} + f_{\text{up}} +
+          f_{\text{down}} - 4f_{\text{center}}}{h^2} $$
+        </div>
+        <p class="lead">
+          This is why the <b>heat equation</b> \( \partial f/\partial t = \Delta f \)
+          smooths things out: every point moves toward the average of its
+          neighbors, hills sink and valleys fill. Diffusion models in generative
+          AI are built on exactly this kind of smoothing, run forward to turn
+          data into noise and learned in reverse.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: a function f with a circle of radius h around a point you
+            control. Right: its Laplacian, red where the surface curves up
+            (valleys), blue where it curves down (hills). The readout compares
+            the circle shortcut with the exact value. Try the saddle: its
+            Laplacian is zero everywhere.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">f</span>
+              <button class="pill-btn active" data-lpf="peaks">peak &amp; dip</button>
+              <button class="pill-btn" data-lpf="bowl">bowl</button>
+              <button class="pill-btn" data-lpf="saddle">saddle</button></span>
+            <label>x₁ = <span class="readout" id="lpXVal"></span><input type="range" id="lpX" min="-2" max="2" step="0.05" value="1" /></label>
+            <label>x₂ = <span class="readout" id="lpYVal"></span><input type="range" id="lpY" min="-2" max="2" step="0.05" value="0" /></label>
+            <label>radius h = <span class="readout" id="lpHVal"></span><input type="range" id="lpH" min="0.05" max="1" step="0.05" value="0.3" /></label>
+          </div>
+          <div id="lpPlot" style="min-height: 430px"></div>
+          <p class="viz-caption below"><span class="readout" id="lpOut"></span></p>
+        </div>
+        <h2>The Laplacian in machine learning</h2>
+        <ul class="lead">
+          <li>
+            <b>Score matching and diffusion models.</b> These models learn the
+            <i>score</i> \( \mathbf{s}(\mathbf{x}) = \nabla_{\mathbf{x}}\log p(\mathbf{x}) \),
+            the direction in which the data density increases. Hyvärinen's
+            score-matching objective contains \( \nabla\cdot\mathbf{s} \), which is the
+            Laplacian of \( \log p \).
+          </li>
+          <li>
+            <b>Cheap traces.</b> Computing all of \( H \) costs \( n \) gradient
+            evaluations, far too many for a network with millions of inputs.
+            Hutchinson's trick avoids it: for a random vector \( \mathbf{v} \) with \(
+            \mathbb{E}[\mathbf{v}\mathbf{v}^\top] = I \) (for example random ±1 entries), \(
+            \mathbb{E}[\mathbf{v}^\top H\mathbf{v}] = \mathrm{tr}(H\,\mathbb{E}[\mathbf{v}\mathbf{v}^\top]) =
+            \mathrm{tr}(H) \), and \( H\mathbf{v} \) costs about one extra backward pass.
+          </li>
+          <li>
+            <b>Graphs.</b> Replace the grid neighbors by the neighbors in a
+            network, and the Laplacian becomes a matrix.
+          </li>
+        </ul>
+        <h2>The graph Laplacian</h2>
+        <p class="lead">
+          Take a network with \( n \) nodes, its <b>adjacency matrix</b> \( A \) (\(
+          A_{ij} = 1 \) if nodes \( i \) and \( j \) are linked) and the diagonal
+          <b>degree matrix</b> \( D \) (\( D_{ii} \) = number of links of node \( i
+          \)). Give every node a value \( f_i \). Mirroring "center minus
+          neighbors", the graph Laplacian is
+        </p>
+        <div class="math-center">
+          $$ (L\mathbf{f})_i = \sum_{j \sim i}(f_i - f_j) = D_{ii}f_i - \sum_j A_{ij}f_j
+          \quad\Longrightarrow\quad L = D - A $$
+        </div>
+        <p class="lead">
+          (the sign is flipped relative to \( \Delta \), so that \( L \) is positive
+          semidefinite). Its quadratic form adds up the squared differences
+          across every link, each counted once:
+        </p>
+        <div class="math-center">
+          $$ \mathbf{f}^\top L\,\mathbf{f} = \sum_{\text{links } (i,j)} (f_i - f_j)^2 \;\ge\;
+          0 $$
+        </div>
+        <p class="lead">
+          It is small when \( \mathbf{f} \) is nearly constant across links: a
+          measure of how <b>smooth</b> \( \mathbf{f} \) is on the graph. The constant
+          vector gives 0, so the smallest eigenvalue is always 0, and there are
+          as many zero eigenvalues as disconnected pieces. When the graph is
+          connected but has two dense groups joined by few links, the
+          eigenvector of the second-smallest eigenvalue is the smoothest
+          non-constant pattern: it stays almost flat inside each group and flips
+          sign between them. Splitting the nodes by its sign is the idea behind
+          <b>spectral clustering</b>.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Two groups of six airports, densely connected inside, joined by 0,
+            1 or 2 routes. Left: nodes colored by the second eigenvector of L.
+            Right: the matrix L = D − A (degrees on the diagonal, −1 for each
+            link).
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">routes between the groups</span>
+              <button class="pill-btn" data-glb="0">0</button>
+              <button class="pill-btn active" data-glb="1">1</button>
+              <button class="pill-btn" data-glb="2">2</button></span>
+          </div>
+          <div class="viz-row">
+            <div id="glPlot"></div>
+            <div id="glMat"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="glOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="rules" class="section has-note">
+        <h1>The Rules &amp; the Identities Worth Knowing</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Work with differentials, then read off the gradient</li>
+            <li>\( \mathrm{tr}(AB) = \mathrm{tr}(BA) \) moves \( dX \) to the end</li>
+            <li>Matrix gradient: \( df = \mathrm{tr}(G^\top dX) \)</li>
+            <li>Always check a gradient with finite differences</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For a scalar function of a matrix, the role of the dot product is
+          played by the trace: \( \langle A, B\rangle = \sum_{ij}A_{ij}B_{ij} =
+          \mathrm{tr}(A^\top B) \). So the gradient \( G = \nabla_X f \) is whatever
+          satisfies \( df = \mathrm{tr}(G^\top dX) \). The cyclic property \(
+          \mathrm{tr}(ABC) = \mathrm{tr}(CAB) \) lets you rotate \( dX \) to the end
+          of any product to put it in that form.
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Function</th><th>Differential</th><th>Gradient</th></tr></thead>
+            <tbody>
+              <tr><td>\( \mathbf{a}^\top\mathbf{x} \)</td><td>\( \mathbf{a}^\top d\mathbf{x} \)</td><td>\( \mathbf{a} \)</td></tr>
+              <tr><td>\( \mathbf{x}^\top A\mathbf{x} \)</td><td>\( \mathbf{x}^\top(A + A^\top)\,d\mathbf{x} \)</td><td>\( (A + A^\top)\mathbf{x} \)</td></tr>
+              <tr><td>\( \|A\mathbf{x} - \mathbf{b}\|^2 \)</td><td>\( 2(A\mathbf{x} - \mathbf{b})^\top A\,d\mathbf{x} \)</td><td>\( 2A^\top(A\mathbf{x} - \mathbf{b}) \)</td></tr>
+              <tr><td>\( \mathrm{tr}(AX) \)</td><td>\( \mathrm{tr}(A\,dX) \)</td><td>\( A^\top \)</td></tr>
+              <tr><td>\( X^{-1} \) (matrix-valued)</td><td>\( -X^{-1}\,dX\,X^{-1} \)</td><td>(a linear map, not a single matrix)</td></tr>
+              <tr><td>\( \log\det X \)</td><td>\( \mathrm{tr}(X^{-1}dX) \)</td><td>\( X^{-\top} \)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Two of these are worth deriving. Differentiating \( XX^{-1} = I \) with
+          the product rule gives \( dX\,X^{-1} + X\,d(X^{-1}) = 0 \), so \(
+          d(X^{-1}) = -X^{-1}\,dX\,X^{-1} \): the matrix version of \( d(1/x) =
+          -dx/x^2 \). And since \( \det(I + E) \approx 1 + \mathrm{tr}(E) \) for small
+          \( E \), writing \( X + dX = X(I + X^{-1}dX) \) gives \( d\log\det X =
+          \mathrm{tr}(X^{-1}dX) \). This one appears in every Gaussian likelihood
+          through the \( |\Sigma|^{-1/2} \) term.
+        </p>
+        <h2>Never trust a gradient you have not checked</h2>
+        <p class="lead">
+          The test is a <b>finite difference</b>: compare \( [f(\mathbf{x} +
+          h\mathbf{v}) - f(\mathbf{x})]/h \) with the predicted \( \nabla f \cdot
+          \mathbf{v} \) along a random direction \( \mathbf{v} \). Choosing \( h \)
+          is a balancing act. Too big, and the curvature you ignored
+          (truncation error, proportional to \( h \)) spoils the answer. Too
+          small, and subtracting two nearly equal floating-point numbers
+          loses digits (roundoff error, proportional to \( 1/h \)). The central
+          difference \( [f(\mathbf{x} + h\mathbf{v}) - f(\mathbf{x} -
+          h\mathbf{v})]/2h \) cancels the first-order error and does much better.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Live in your browser, on random 3 × 3 matrices: the relative error
+            of each finite difference against the exact formula from the table,
+            for step sizes from 10⁻⁰·⁵ down to 10⁻¹⁴. Try log det or the inverse
+            to see the full V shape.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">identity</span>
+              <button class="pill-btn active" data-fd="quad">xᵀAx</button>
+              <button class="pill-btn" data-fd="ls">‖Ax − b‖²</button>
+              <button class="pill-btn" data-fd="logdet">log det X</button>
+              <button class="pill-btn" data-fd="inv">inverse</button></span>
+          </div>
+          <div id="fdPlot" style="min-height: 420px"></div>
+          <div class="ctrl-row">
+            <span class="readout" id="fdLabel"></span>
+            <span>exact ∇f · v = <span class="readout" id="fdExact"></span></span>
+          </div>
+          <p class="viz-caption below">best accuracy: <span class="readout" id="fdBest"></span></p>
+        </div>
+        <p class="lead">
+          The forward difference bottoms out around \( 10^{-8} \), at \( h \approx
+          10^{-8} \), about the square root of machine precision. The central
+          difference does better, about \( 10^{-12} \) for log det and the inverse
+          at \( h \approx 10^{-5} \) to \( 10^{-6} \). For the two quadratics it has no
+          truncation error at all (their third derivative is zero), so only
+          roundoff remains and a large \( h \) is best. Either way, finite
+          differences are good enough to catch a wrong formula, which is off by
+          order 1, but never as precise as the formula itself, which is why we
+          compute gradients analytically.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="losses" class="section has-note">
+        <h1>Gradients of the Losses Behind ML</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Least squares: \( \nabla = 2X^\top(X\boldsymbol{\beta} - \mathbf{y}) \)</li>
+            <li>Logistic: \( \nabla = X^\top(\mathbf{p} - \mathbf{y}) \)</li>
+            <li>Softmax + cross-entropy: \( \partial L/\partial\mathbf{z} = \mathbf{p} - \mathbf{y} \)</li>
+            <li>Always: prediction minus target, times input</li>
+          </ul>
+        </aside>
+        <h2>Least squares and ridge</h2>
+        <p class="lead">
+          With residual \( \mathbf{r} = X\boldsymbol{\beta} - \mathbf{y} \), the
+          loss \( \|\mathbf{r}\|^2 \) has \( d(\|\mathbf{r}\|^2) = 2\mathbf{r}^\top
+          d\mathbf{r} = 2\mathbf{r}^\top X\,d\boldsymbol{\beta} \). So
+        </p>
+        <div class="math-center">
+          $$ \nabla_{\boldsymbol{\beta}}\|X\boldsymbol{\beta} - \mathbf{y}\|^2 =
+          2X^\top(X\boldsymbol{\beta} - \mathbf{y}) = \mathbf{0} \;\Longrightarrow\;
+          X^\top X\hat{\boldsymbol{\beta}} = X^\top\mathbf{y} $$
+        </div>
+        <p class="lead">
+          The normal equations again, this time from calculus rather than
+          geometry. Adding \( \lambda\|\boldsymbol{\beta}\|^2 \) adds \(
+          2\lambda\boldsymbol{\beta} \) to the gradient and gives ridge, \( (X^\top X
+          + \lambda I)\hat{\boldsymbol{\beta}} = X^\top\mathbf{y} \).
+        </p>
+        <h2>Logistic regression</h2>
+        <p class="lead">
+          With \( p_i = \sigma(\eta_i) \), \( \eta_i = \mathbf{x}_i^\top\boldsymbol{\beta}
+          \), and the negative log-likelihood \( L = -\sum_i[y_i\log p_i + (1 -
+          y_i)\log(1 - p_i)] \), the chain rule and \( \sigma' = \sigma(1 - \sigma) \)
+          make almost everything cancel: \( \partial L/\partial\eta_i = p_i - y_i \).
+          Then \( d\eta = X\,d\boldsymbol{\beta} \) gives
+        </p>
+        <div class="math-center">
+          $$ \nabla_{\boldsymbol{\beta}}L = X^\top(\mathbf{p} - \mathbf{y}), \qquad
+          H = X^\top W X,\;\; W = \mathrm{diag}\big(p_i(1 - p_i)\big) $$
+        </div>
+        <p class="lead">
+          The Hessian is positive semidefinite, so the loss is convex, and
+          Newton steps with this \( H \) are exactly IRLS.
+        </p>
+        <h2>Softmax and cross-entropy</h2>
+        <p class="lead">
+          For K classes, logits \( \mathbf{z} \) become probabilities \( p_k =
+          e^{z_k}/\sum_j e^{z_j} \), and the loss for true class \( c \) is \( L =
+          -\log p_c = -z_c + \log\sum_j e^{z_j} \). Differentiating the
+          log-sum-exp gives the softmax back, so
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial L}{\partial z_k} = p_k - y_k \qquad\text{(with } \mathbf{y}
+          \text{ the one-hot label)} $$
+        </div>
+        <p class="lead">
+          The same "prediction minus target" as linear and logistic
+          regression. This is no coincidence: all three are exponential-family
+          models with their canonical link (see the Distributions page). It is
+          also why frameworks fuse softmax and cross-entropy into one
+          operation: the combined gradient is simple and numerically stable.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Four logits for a flight's status. Bars show the softmax
+            probabilities, the one-hot label and the gradient p − y. The true
+            class gets a negative gradient (raise that logit); every other class
+            gets a positive one (lower it), in proportion to how much
+            probability it is stealing. Press play to run gradient descent on
+            the logits.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">true class</span>
+              <button class="pill-btn" data-sm="0">on time</button>
+              <button class="pill-btn active" data-sm="1">short delay</button>
+              <button class="pill-btn" data-sm="2">long delay</button>
+              <button class="pill-btn" data-sm="3">cancelled</button></span>
+            <button class="pill-btn" id="smPlay">▶ Train the logits</button>
+          </div>
+          <div class="ctrl-row">
+            <label>z₁ = <span class="readout" id="smZ1Val"></span><input type="range" id="smZ1" min="-6" max="6" step="0.05" value="2" /></label>
+            <label>z₂ = <span class="readout" id="smZ2Val"></span><input type="range" id="smZ2" min="-6" max="6" step="0.05" value="0.5" /></label>
+            <label>z₃ = <span class="readout" id="smZ3Val"></span><input type="range" id="smZ3" min="-6" max="6" step="0.05" value="0" /></label>
+            <label>z₄ = <span class="readout" id="smZ4Val"></span><input type="range" id="smZ4" min="-6" max="6" step="0.05" value="-1" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="smPlot"></div>
+            <div id="smLossPlot"></div>
+          </div>
+          <div class="ctrl-row">
+            <span>loss −log p(true class) = <span class="readout" id="smLoss"></span></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="chain" class="section has-note">
+        <h1>The Chain Rule &amp; Why Order Matters</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Chain rule = product of Jacobians</li>
+            <li>Same answer in any order, very different cost</li>
+            <li>Many inputs, one output: go left-to-right (reverse mode)</li>
+            <li>Few inputs, many outputs: forward mode</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For a composition \( f = f_L \circ \dots \circ f_2 \circ f_1 \), small
+          changes pass through each step's linear map in turn, so
+        </p>
+        <div class="math-center">
+          $$ df = J_L\,J_{L-1}\cdots J_2\,J_1\,d\mathbf{x} $$
+        </div>
+        <p class="lead">
+          Matrix multiplication is associative, so the product can be computed
+          in any order with the same result. The cost is a different story.
+          Multiplying an \( a \times b \) matrix by a \( b \times c \) one takes \( abc
+          \) multiplications. In machine learning, \( f \) is a scalar loss of
+          millions of parameters, so \( J_L \) is a single row (\( 1 \times m \))
+          while \( J_1 \) is huge.
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Right-to-left (forward mode)</b> starts from \( J_1 \) and carries a
+            full matrix with one column per input all the way through. The
+            cost grows with the number of inputs.
+          </li>
+          <li>
+            <b>Left-to-right (reverse mode)</b> starts from the single row \( J_L
+            \) and only ever multiplies a row vector by a matrix. The cost is
+            about that of one extra pass through the network, however many
+            inputs there are.
+          </li>
+        </ul>
+        <p class="lead">
+          The MIT notes put it in one line: with many inputs and few outputs,
+          multiply left-to-right; with few inputs and many outputs,
+          right-to-left. Reverse mode is what deep learning calls
+          <b>backpropagation</b>.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A chain of Jacobians from n inputs through hidden layers to one
+            scalar loss. Count the scalar multiplications each order needs.
+            Push the number of inputs up and watch the gap explode.
+          </p>
+          <div class="ctrl-row">
+            <label>inputs n = <span class="readout" id="chNVal"></span>
+              <input type="range" id="chN" min="0" max="6" step="0.25" value="3" /></label>
+            <label>hidden width = <span class="readout" id="chWVal"></span>
+              <input type="range" id="chW" min="0" max="3" step="0.25" value="2" /></label>
+            <label>layers = <span class="readout" id="chLVal"></span>
+              <input type="range" id="chL" min="2" max="8" step="1" value="4" /></label>
+            <button class="pill-btn" id="chPlay">▶ Step through the products</button>
+          </div>
+          <div id="chStrip" style="margin: 8px 0"></div>
+          <div id="chainPlot" style="min-height: 380px"></div>
+          <p class="viz-caption below"><span class="readout" id="chOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="backprop" class="section has-note">
+        <h1>Backpropagation on a Computational Graph</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Forward pass: compute and store every value</li>
+            <li>Backward pass: adjoint \( \bar{v} = \partial L/\partial v \), from the loss back</li>
+            <li>Each node: its adjoint × its local derivative, sent to its inputs</li>
+            <li>Inputs used twice: add the incoming adjoints</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Real networks are not neat chains; they are graphs of simple
+          operations. Reverse mode on a graph works node by node. First the
+          <b>forward pass</b> computes every intermediate value and keeps it.
+          Then the <b>backward pass</b> starts from \( \partial L/\partial L = 1 \)
+          and walks back. Each node takes the gradient it received (its
+          <i>adjoint</i>, \( \bar{v} = \partial L/\partial v \)), multiplies it by its own
+          local derivative, and passes the result to its inputs:
+        </p>
+        <div class="math-center">
+          $$ \bar{u} \;=\; \sum_{v\,:\,u \to v} \bar{v}\,\frac{\partial v}{\partial u} $$
+        </div>
+        <p class="lead">
+          The sum covers the case where \( u \) feeds several nodes: their
+          contributions add. Every local derivative is cheap (a multiply node
+          passes back the other input; an add node passes the adjoint through
+          unchanged; a sigmoid multiplies by \( a(1 - a) \)), so the whole
+          gradient costs a small constant times the forward pass. That is why we
+          can train networks with billions of parameters.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            One neuron with a squared-error loss, as a graph. Run the forward
+            pass (values flow right, blue), then the backward pass (gradients
+            flow left, amber; each edge shows the local derivative it
+            multiplies by). Green nodes are the parameters. "Take a gradient
+            step" moves them downhill and the loss drops.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="bpFwd">▶ Forward pass</button>
+            <button class="pill-btn" id="bpBwd">◀ Backward pass</button>
+            <button class="pill-btn" id="bpStep">Take a gradient step (η = 2)</button>
+          </div>
+          <div class="ctrl-row">
+            <label>x₁ = <span class="readout" id="bpX1Val"></span><input type="range" id="bpX1" min="-2" max="2" step="0.05" value="1.5" /></label>
+            <label>x₂ = <span class="readout" id="bpX2Val"></span><input type="range" id="bpX2" min="-2" max="2" step="0.05" value="0.5" /></label>
+            <label>w₁ = <span class="readout" id="bpW1Val"></span><input type="range" id="bpW1" min="-3" max="3" step="0.01" value="-0.8" /></label>
+            <label>w₂ = <span class="readout" id="bpW2Val"></span><input type="range" id="bpW2" min="-3" max="3" step="0.01" value="0.4" /></label>
+            <label>b = <span class="readout" id="bpBVal"></span><input type="range" id="bpB" min="-3" max="3" step="0.01" value="0.1" /></label>
+            <label>target y = <span class="readout" id="bpYVal"></span><input type="range" id="bpY" min="0" max="1" step="0.05" value="1" /></label>
+          </div>
+          <div id="bpGraph"></div>
+          <div class="ctrl-row">
+            <span>loss L = <span class="readout" id="bpLoss"></span></span>
+            <span>check: <span class="readout" id="bpCheck"></span></span>
+          </div>
+          <p class="viz-caption below">loss after each step: <span class="readout" id="bpHist"></span></p>
+        </div>
+        <p class="lead">
+          Frameworks like PyTorch and JAX do exactly this automatically
+          (<b>automatic differentiation</b>). As you write the forward
+          computation they record the graph, and <code>loss.backward()</code>
+          runs the backward pass. It is neither symbolic algebra nor finite
+          differences: it applies the chain rule to the actual numbers, in
+          reverse order.
+        </p>
+        <p class="takeaway">
+          A derivative is the linear map from a small change in the input to
+          the change in the output. Write df with the product rule, rearrange
+          it into (gradient)ᵀ dx, and read off the gradient. Almost every ML loss
+          has gradient "prediction minus target, times input". The chain rule
+          multiplies Jacobians, and doing it from the loss backwards (reverse
+          mode, backpropagation) makes the full gradient cost about as much as
+          one extra forward pass.
+        </p>
+        <p class="refs">
+          <b>References:</b> Paige Bright, Alan Edelman &amp; Steven G. Johnson,
+          <i>Matrix Calculus (for Machine Learning and Beyond)</i>, MIT lecture
+          notes (arXiv 2501.14787); Deisenroth, Faisal &amp; Ong, <i>Mathematics
+          for Machine Learning</i>, chapter on vector calculus; Petersen &amp;
+          Pedersen, <i>The Matrix Cookbook</i>.
+        </p>
+        <nav class="page-nav">
+          <a href="../linear-algebra/linear-algebra.html">← Linear Algebra</a>
+          <a href="../optimization/optimization.html">Next: Optimization →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="matcalc.js"></script>
+  </body>
+</html>

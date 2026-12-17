@@ -306,7 +306,9 @@
 
     function beta() {
       const a = (+th.value * Math.PI) / 180, s = +st.value;
-      return [+of.value, s * Math.cos(a), s * Math.sin(a)];
+      // the shift slider is the boundary's offset in distance units (β₀/‖β‖),
+      // so changing the steepness never moves the boundary
+      return [+of.value * s, s * Math.cos(a), s * Math.sin(a)];
     }
     function draw() {
       const B = beta(), t = PT();
@@ -383,7 +385,7 @@
       if (a < 0) a += 360;
       th.value = Math.round(a);
       st.value = Math.hypot(mle[1], mle[2]).toFixed(2);
-      of.value = mle[0].toFixed(2);
+      of.value = (mle[0] / Math.hypot(mle[1], mle[2])).toFixed(2);
       draw();
     };
     window.onRetheme.push(draw);
@@ -599,5 +601,73 @@
     };
     window.onRetheme.push(draw);
     reset();
+  })();
+  /* =========================================================
+     NEWTON IN 1-D: the parabola q(β) at the current guess, and its top
+  ========================================================= */
+  (function () {
+    const host = $("nwPlot");
+    if (!host) return;
+    // one feature, no intercept: 40 points drawn with true β = 1.5
+    const r = rng(12), X = [], Y = [];
+    for (let i = 0; i < 40; i++) { const x = -2 + 4 * r(); X.push(x); Y.push(r() < sig(1.5 * x) ? 1 : 0); }
+    const ll = (b) => X.reduce((s, x, i) => s + Y[i] * b * x - (b * x > 0 ? b * x + Math.log1p(Math.exp(-b * x)) : Math.log1p(Math.exp(b * x))), 0);
+    const der = (b) => { let g = 0, h = 0; X.forEach((x, i) => { const p = sig(b * x); g += x * (Y[i] - p); h -= x * x * p * (1 - p); }); return [g, h]; };
+    const B = Array.from({ length: 241 }, (_, i) => -3 + (7.5 * i) / 240);
+    const LL = B.map(ll);
+    const lo = Math.min(...LL) - 2, hi = Math.max(...LL) + 3;
+    let path = [];
+    const start = $("nwStart");
+    function reset() { path = [+start.value]; $("nwStartVal").textContent = fmt(+start.value); draw(); }
+    function step() {
+      const b = path[path.length - 1];
+      if (!Number.isFinite(b) || Math.abs(b) > 50) return false;
+      const [g, h] = der(b);
+      path.push(b - g / h);
+      draw();
+      return Math.abs(g / h) > 1e-6 && Math.abs(path[path.length - 1]) <= 50;
+    }
+    function draw() {
+      const t = PT(), b = path[path.length - 1];
+      const tr = [{ type: "scatter", mode: "lines", x: B, y: LL, name: "log-likelihood ℓ(β)", line: { color: "#a78bfa", width: 3 } }];
+      const inView = Number.isFinite(b) && b >= -3 && b <= 4.5;
+      let txt, yTop = hi;
+      if (inView) {
+        const [g, h] = der(b), f0 = ll(b);
+        const q = (x) => f0 + g * (x - b) + 0.5 * h * (x - b) ** 2;
+        const top = b - g / h;
+        tr.push({ type: "scatter", mode: "lines", x: B, y: B.map(q), name: "parabola q(β) at the current guess", line: { color: t.amber, width: 2, dash: "dash" } });
+        tr.push({ type: "scatter", mode: "markers", x: [b], y: [f0], name: "current guess", marker: { size: 12, color: t.amber, line: { color: t.fg, width: 1 } } });
+        if (top >= -3 && top <= 4.5) yTop = Math.max(hi, q(top) + 0.08 * (hi - lo)); // keep the parabola's top on the chart
+        if (top >= -3 && top <= 4.5) tr.push({ type: "scatter", mode: "markers", x: [top], y: [q(top)], name: "top of the parabola = next guess", marker: { size: 13, symbol: "diamond", color: "#4ade80", line: { color: t.fg, width: 1 } } });
+        txt = `Guess ${path.length - 1}: β = ${fmt(b, 3)}, slope ℓ′ = ${fmt(Math.abs(g) < 5e-4 ? 0 : g, 3)}, curvature ℓ″ = ${fmt(h, 2)}. Top of the parabola: β − ℓ′/ℓ″ = ${fmt(top, 3)}.` +
+          (Math.abs(g) < 1e-6 ? " The slope is zero: the parabola's top is where we already stand, so we are at the maximum of ℓ." : "") +
+          (top < -3 || top > 4.5 ? " Far from the peak the curve is almost flat (tiny curvature), so the parabola is very wide and its top is far off the chart: the step overshoots." : "");
+      } else {
+        txt = `The guesses have run off to β = ${Number.isFinite(b) ? fmt(b, 1) : "∞"}: starting far out on the flat tail, each parabola overshoots more. This is why IRLS usually starts at β = 0 and practical solvers shrink the step whenever ℓ would go down.`;
+      }
+      const vis = path.filter((v) => Number.isFinite(v) && v >= -3 && v <= 4.5);
+      tr.push({ type: "scatter", mode: "markers", x: vis, y: vis.map(ll), name: "earlier guesses", marker: { size: 7, color: t.fg, opacity: 0.5 }, showlegend: false });
+      Plotly.react(host, tr, baseLayout({
+        height: 400,
+        xaxis: { title: "β", range: [-3, 4.5], gridcolor: t.grid, zeroline: false },
+        yaxis: { title: "ℓ(β)", range: [lo, yTop], gridcolor: t.grid },
+      }), cfg);
+      $("nwOut").textContent = txt;
+    }
+    let tid = null;
+    const btn = $("nwPlay"), label = btn.textContent;
+    const stop = () => { if (tid) clearInterval(tid); tid = null; btn.textContent = label; btn.classList.remove("active"); };
+    btn.addEventListener("click", () => {
+      if (tid) return stop();
+      if (path.length > 1) reset();
+      btn.textContent = "❚❚ Pause"; btn.classList.add("active");
+      tid = setInterval(() => { if (!step()) stop(); }, 1100);
+    });
+    $("nwStep").addEventListener("click", () => { stop(); step(); });
+    start.addEventListener("input", () => { stop(); reset(); });
+    reset();
+    window.onRetheme.push(draw);
+    window.__nw = (s, n = 8) => { start.value = s; reset(); for (let k = 0; k < n; k++) if (!step()) break; return path.map((v) => +v.toFixed(4)); };
   })();
 })();

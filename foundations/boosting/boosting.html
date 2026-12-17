@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boosting | AI Notes</title>
+    <meta name="description" content="Boosting explained: AdaBoost with decision stumps, forward stagewise additive modeling and exponential loss, gradient boosting on residuals, shrinkage, subsampling and tree size, feature importance and partial dependence, with interactive animations." />
+    <meta property="og:title" content="Boosting: Many Weak Learners, One Strong Model | AI Beyond the Surface" />
+    <meta property="og:description" content="AdaBoost animated, the loss it secretly minimizes, gradient boosting on residuals, and how to tune it, with interactive animations." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Boosting</h2>
+      <a href="#idea" class="nav">The Idea</a>
+      <a href="#adaboost" class="nav">AdaBoost</a>
+      <a href="#loss" class="nav">Why It Works: Loss</a>
+      <a href="#gradient" class="nav">Gradient Boosting</a>
+      <a href="#tuning" class="nav">Tuning</a>
+      <a href="#interpret" class="nav">Interpretation &amp; Practice</a>
+      <a href="../index.html#supervised" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#supervised">Supervised</a>
+        <span>›</span>
+        <span>Boosting</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="idea" class="section has-note">
+        <h1>Boosting: Many Weak Learners, One Strong Model</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Add simple models one at a time</li>
+            <li>Each new one focuses on what is still wrong</li>
+            <li>Forests average to cut variance; boosting adds to cut bias</li>
+            <li>Gradient-boosted trees lead on tabular data</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <a href="../random-forest/random-forest.html">Random Forest</a>
+          page built a strong model by averaging many deep trees grown
+          independently. Boosting builds one the other way round: it adds
+          <b>small, weak</b> models <b>one after another</b>, and each new model is
+          trained to fix the mistakes of the ensemble so far. ESL describes the
+          original idea as combining the outputs of many "weak" classifiers,
+          each barely better than random guessing, to produce a powerful
+          "committee".
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th></th><th>Random forest (bagging)</th><th>Boosting</th></tr></thead>
+            <tbody>
+              <tr><td>trees built</td><td>independently, in parallel</td><td>in sequence, each depending on the last</td></tr>
+              <tr><td>each tree</td><td>deep, low bias, high variance</td><td>shallow (a few splits), high bias</td></tr>
+              <tr><td>combined by</td><td>averaging</td><td>a weighted sum</td></tr>
+              <tr><td>mainly reduces</td><td>variance</td><td>bias</td></tr>
+              <tr><td>more trees</td><td>never hurts</td><td>can overfit: the number of trees must be tuned</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Boosted trees (XGBoost, LightGBM, CatBoost) are the default winners on
+          tabular data in practice. This page builds the idea from the
+          beginning, following ESL's chapter on boosting: AdaBoost, the loss it
+          secretly minimizes, gradient boosting, and how to tune it. The modern
+          libraries get a page of their own.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="adaboost" class="section has-note">
+        <h1>AdaBoost: Reweight the Mistakes</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Weak learner: a stump (one split)</li>
+            <li>Misclassified points get heavier</li>
+            <li>Vote \( \alpha_m = \log\frac{1 - \text{err}_m}{\text{err}_m} \)</li>
+            <li>Training error falls; test error often keeps falling</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          AdaBoost (Freund and Schapire, 1997) is the algorithm that made
+          boosting famous. For two classes coded \( y \in \{-1, +1\} \), ESL's
+          version runs as follows:
+        </p>
+        <div class="viz-box important-box">
+          <ol class="lead">
+            <li>Start with equal weights \( w_i = 1/N \) on the training points.</li>
+            <li>For \( m = 1, \dots, M \):
+              <ul>
+                <li>fit a weak classifier \( G_m(\mathbf{x}) \) to the <b>weighted</b> data;</li>
+                <li>compute its weighted error \( \text{err}_m = \sum_i w_i\,\mathbb{1}(y_i \ne G_m(\mathbf{x}_i)) / \sum_i w_i \);</li>
+                <li>give it a vote \( \alpha_m = \log\big((1 - \text{err}_m)/\text{err}_m\big) \);</li>
+                <li>multiply the weight of every misclassified point by \( e^{\alpha_m} \).</li>
+              </ul>
+            </li>
+            <li>Predict with the weighted vote \( G(\mathbf{x}) = \mathrm{sign}\big(\sum_m \alpha_m G_m(\mathbf{x})\big) \).</li>
+          </ol>
+        </div>
+        <p class="lead">
+          A better classifier (smaller error) gets a bigger vote, and a weak
+          learner only needs to beat a coin flip (\( \text{err}_m &lt; 0.5 \), so \(
+          \alpha_m &gt; 0 \)). After each round the points it got wrong weigh more,
+          so the next learner is forced to concentrate on them.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Two classes split by a circle, and stumps that can only draw one
+            straight horizontal or vertical cut. Point size shows its current
+            weight; the red line is the newest stump; shading is the committee's
+            vote so far. No single stump can draw a circle, but a few hundred
+            weighted cuts can approximate one. Add 10% label noise to watch
+            AdaBoost pile weight onto the mislabeled points.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="abPlay">▶ Boost</button>
+            <label>rounds = <span class="readout" id="abMVal"></span>
+              <input type="range" id="abM" min="0" max="300" step="1" value="0" /></label>
+            <span class="pill-group"><span class="lbl">labels</span>
+              <button class="pill-btn active" data-abn="0">clean</button>
+              <button class="pill-btn" data-abn="10">10% flipped</button></span>
+          </div>
+          <div class="viz-row">
+            <div id="abPlot"></div>
+            <div id="abErr"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="abOut"></span></p>
+        </div>
+        <p class="lead">
+          Two things stand out. The training error drops to zero, yet the test
+          error often keeps <i>improving</i> afterwards, which puzzled
+          researchers for years. And with noisy labels, the weights of the
+          mislabeled points grow without limit, because no honest classifier
+          can get them right. Both are explained by the loss function AdaBoost
+          turns out to be minimizing.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="loss" class="section has-note">
+        <h1>Why It Works: Additive Models &amp; Exponential Loss</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Boosting fits an additive model \( \sum_m \beta_m b(\mathbf{x}; \gamma_m) \)</li>
+            <li>One term at a time: forward stagewise</li>
+            <li>AdaBoost = stagewise fit of exponential loss</li>
+            <li>Estimates half the log-odds</li>
+            <li>Exponential loss is fragile with noisy labels</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The committee is an <b>additive model</b>: a sum of simple "basis
+          functions", here stumps, \( f(\mathbf{x}) = \sum_{m=1}^{M} \beta_m\,b(\mathbf{x};
+          \gamma_m) \). Fitting all of them jointly is hard, so boosting adds them
+          <b>one at a time</b>, never revisiting earlier ones:
+        </p>
+        <div class="math-center">
+          $$ (\beta_m, \gamma_m) = \arg\min_{\beta, \gamma}\sum_{i=1}^{N} L\big(y_i,\;
+          f_{m-1}(\mathbf{x}_i) + \beta\,b(\mathbf{x}_i; \gamma)\big), \qquad f_m = f_{m-1} +
+          \beta_m b(\cdot\,; \gamma_m) $$
+        </div>
+        <p class="lead">
+          ESL calls this <b>forward stagewise additive modeling</b> and shows that
+          with the <b>exponential loss</b> \( L(y, f) = e^{-yf} \) it gives exactly
+          AdaBoost. Write \( w_i = e^{-y_i f_{m-1}(\mathbf{x}_i)} \): each point's
+          current loss acts as its weight, and choosing the next stump to
+          minimize the weighted exponential loss reproduces the algorithm's
+          weights, \( \alpha_m \) and all.
+        </p>
+        <p class="lead">
+          What does the exponential loss estimate? Minimizing \( \mathbb{E}[e^{-Yf(\mathbf{x})}
+          \mid \mathbf{x}] \) at each point gives
+        </p>
+        <div class="math-center">
+          $$ f^*(\mathbf{x}) = \tfrac{1}{2}\log\frac{P(Y = 1 \mid \mathbf{x})}{P(Y = -1 \mid \mathbf{x})} $$
+        </div>
+        <p class="lead">
+          <b>half the log-odds</b>, the same target as logistic regression. So
+          AdaBoost is secretly estimating class probabilities, and its sign is
+          the Bayes classifier. The quantity \( y\,f(\mathbf{x}) \) is the
+          <b>margin</b>: positive means correct, and larger means more confident.
+          Exponential loss keeps rewarding larger margins even after every
+          training point is correct, which is why the test error can keep
+          improving.
+        </p>
+        <h2>Loss functions and robustness</h2>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: common classification losses as a function of the margin y·f.
+            Right: how strongly each loss pulls on a point, which is the weight
+            that point gets in the next round. For a badly misclassified point
+            (very negative margin), the exponential pull explodes while the
+            binomial deviance's levels off. Slide the margin to compare.
+          </p>
+          <div class="ctrl-row">
+            <label>margin y·f = <span class="readout" id="lsMVal"></span>
+              <input type="range" id="lsM" min="-2" max="2" step="0.05" value="-2" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="lossPlot"></div>
+            <div id="lossW"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="lsOut"></span></p>
+        </div>
+        <p class="lead">
+          ESL's conclusion: exponential loss puts enormous weight on points with
+          large negative margins, so its performance degrades badly with
+          mislabeled data, as in the noisy-label animation above. The
+          <b>binomial deviance</b> (the logistic regression loss) grows only
+          linearly for bad mistakes and is far more robust. That is one reason
+          modern boosting uses deviance for classification, and why it needs a
+          more general recipe: gradient boosting.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="gradient" class="section has-note">
+        <h1>Gradient Boosting: Fit the Residuals</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Each tree fits the negative gradient of the loss</li>
+            <li>Squared loss: the negative gradient is the residual</li>
+            <li>Gradient descent in function space</li>
+            <li>Any differentiable loss works</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Friedman's insight was to view boosting as <b>gradient descent</b>,
+          from the Optimization page, carried out in the space of functions.
+          The parameters are the model's predictions at the training points, \(
+          f(\mathbf{x}_1), \dots, f(\mathbf{x}_N) \), and the steepest-descent direction for
+          the loss is the vector of <b>negative gradients</b>, the
+          "pseudo-residuals":
+        </p>
+        <div class="math-center">
+          $$ r_{im} = -\left[\frac{\partial L(y_i, f(\mathbf{x}_i))}{\partial f(\mathbf{x}_i)}\right]_{f =
+          f_{m-1}} $$
+        </div>
+        <p class="lead">
+          A step along \( \mathbf{r} \) would only change predictions at the training
+          points, so instead we fit a small regression tree to \( \mathbf{r} \). The
+          tree generalizes the step to new points. ESL's gradient tree boosting
+          algorithm is:
+        </p>
+        <div class="viz-box important-box">
+          <ol class="lead">
+            <li>Start from a constant, \( f_0(\mathbf{x}) = \arg\min_\gamma\sum_i L(y_i, \gamma) \) (the mean, for squared loss).</li>
+            <li>For \( m = 1, \dots, M \): compute the pseudo-residuals \( r_{im} \); fit a regression tree to them; set each leaf's value to the best constant for the loss in that leaf; add the tree, \( f_m = f_{m-1} + \nu\cdot\text{tree}_m \).</li>
+          </ol>
+        </div>
+        <p class="lead">
+          For squared loss \( \tfrac12(y - f)^2 \), the negative gradient is just \( y -
+          f \), the ordinary <b>residual</b>, so each tree literally fits what the
+          model still gets wrong. For classification with deviance it is \( y - p
+          \), "label minus predicted probability", the same expression as in
+          logistic regression's gradient. Changing the loss changes only this one
+          line.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Gradient boosting on 80 noisy points. Right: the residuals that
+            remain before the newest tree, and the tree (green steps) fitted to
+            them. Left: the model so far. Each round the residuals shrink toward
+            pure noise. Play it with stumps and a small learning rate, then try ν
+            = 1 with deeper trees.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="gbPlay">▶ Add trees</button>
+            <label>trees M = <span class="readout" id="gbMVal"></span>
+              <input type="range" id="gbM" min="0" max="200" step="1" value="12" /></label>
+            <label>learning rate ν = <span class="readout" id="gbNuVal"></span>
+              <input type="range" id="gbNu" min="0.05" max="1" step="0.05" value="0.3" /></label>
+            <label>tree depth = <span class="readout" id="gbDVal"></span>
+              <input type="range" id="gbD" min="1" max="3" step="1" value="1" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="gbFit"></div>
+            <div id="gbRes"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="gbOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="tuning" class="section has-note">
+        <h1>Tuning: Tree Size, Shrinkage, Subsampling &amp; M</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Small learning rate ν + more trees = better test error</li>
+            <li>Pick M by validation / early stopping</li>
+            <li>Subsample rows (e.g. half) each round</li>
+            <li>Tree size = order of interactions; 4–8 leaves usually enough</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Boosting keeps reducing training error, so it can overfit, and ESL
+          lists the levers that control it:
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Shrinkage.</b> Add each tree scaled by a learning rate \( 0 &lt; \nu \le 1
+            \). Smaller \( \nu \) needs more trees but, empirically, gives better test
+            error. ESL's advice is to set \( \nu \) very small (below 0.1) and then
+            choose the number of trees \( M \) by early stopping on validation
+            data. It is the same idea as a small step size in gradient descent.
+          </li>
+          <li>
+            <b>Subsampling.</b> Grow each tree on a random fraction of the rows
+            (typically half). This <i>stochastic gradient boosting</i> adds
+            randomness like a random forest, reduces variance and speeds things
+            up. ESL observes that subsampling without shrinkage does poorly; the
+            two work together.
+          </li>
+          <li>
+            <b>Tree size.</b> A tree with \( J \) leaves can capture interactions
+            among up to \( J - 1 \) features. Stumps (\( J = 2 \)) give a purely additive
+            model with no interactions. ESL finds that \( 4 \le J \le 8 \) works well
+            in most applications.
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Predicting arrival delay (in minutes) from five features in a
+            simulated flight dataset: 400 training flights, 2,000 test flights.
+            Test error against the number of trees for three settings. Without
+            shrinkage the error bottoms out after a handful of trees and then
+            climbs as the model fits noise. With ν = 0.1 it improves slowly,
+            reaches a much lower minimum and rises only gently afterwards;
+            subsampling lowers it further. Stumps (depth 1) cannot capture the
+            interaction in the data; very deep trees overfit faster.
+          </p>
+          <div class="ctrl-row">
+            <label>tree depth = <span class="readout" id="tuDVal"></span>
+              <input type="range" id="tuD" min="1" max="4" step="1" value="2" /></label>
+          </div>
+          <div id="tuPlot" style="min-height: 420px"></div>
+          <p class="viz-caption below" id="tuOut"></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="interpret" class="section has-note">
+        <h1>Interpretation &amp; Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Importance: total loss reduction from each feature's splits</li>
+            <li>Partial dependence: the average effect of one feature</li>
+            <li>Default choice for tabular data</li>
+            <li>Tune ν, M (early stopping), depth, subsampling</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A sum of hundreds of trees cannot be read directly, but two tools
+          from ESL make it interpretable:
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Relative importance</b> adds up, for each feature, the
+            improvement in squared error from every split that uses it, across
+            all trees, and scales the largest to 100. It is the boosting version
+            of the MDI importance on the Random Forest page.
+          </li>
+          <li>
+            A <b>partial dependence plot</b> shows how the prediction changes with
+            one feature, averaging over the others: set that feature to a value
+            for every training row, predict, and average. If the model is close
+            to additive in that feature, this recovers its true effect.
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A boosted model (250 depth-3 trees, ν = 0.1, half subsampling) fitted
+            to the flight simulation, where we know the truth. Left: relative
+            importance; the weekend flag has no effect at all, and the model
+            agrees. Right: partial dependence for a chosen feature (amber)
+            against the true one (dashed), computed the same way from the
+            noise-free function: a straight line for departure delay, an
+            evening rise for departure hour (with a step after 18:00 from its
+            interaction with departure delay), and a curve for crosswind.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">feature</span>
+              <button class="pill-btn" data-pi="0">departure delay</button>
+              <button class="pill-btn" data-pi="1">distance</button>
+              <button class="pill-btn active" data-pi="2">departure hour</button>
+              <button class="pill-btn" data-pi="3">crosswind</button>
+              <button class="pill-btn" data-pi="4">weekend</button></span>
+          </div>
+          <div class="viz-row">
+            <div id="piImp"></div>
+            <div id="piPdp"></div>
+          </div>
+        </div>
+        <h2>Boosting in practice</h2>
+        <ul class="lead">
+          <li><b>scikit-learn:</b> <code>GradientBoostingRegressor</code>/<code>Classifier</code> implement ESL's algorithm directly; <code>HistGradientBoosting*</code> bins the features first and is much faster on large data.</li>
+          <li><b>Start with</b> learning rate 0.05–0.1, depth 3–6 (or 8–64 leaves), subsample 0.5–0.8, and as many trees as early stopping allows.</li>
+          <li><b>Watch for</b> noisy labels (prefer deviance or a robust loss such as Huber) and leakage: boosting is very good at finding it.</li>
+          <li><b>Versus random forests:</b> boosting usually scores higher once tuned; forests are harder to break with default settings.</li>
+        </ul>
+        <p class="takeaway">
+          Boosting adds weak learners one at a time, each fixing what the
+          ensemble still gets wrong. AdaBoost does this by reweighting points,
+          which is forward stagewise fitting of an exponential loss that
+          estimates half the log-odds. Gradient boosting generalizes it to any
+          loss by fitting each tree to the negative gradient, the residuals for
+          squared loss. Keep the learning rate small, stop early, subsample, and
+          use small trees, and it becomes the strongest off-the-shelf method for
+          tabular data.
+        </p>
+        <p class="refs">
+          <b>References:</b> Hastie, Tibshirani &amp; Friedman, <i>The Elements
+          of Statistical Learning</i>, chapter on boosting and additive trees;
+          Freund &amp; Schapire, "A decision-theoretic generalization of on-line
+          learning and an application to boosting" (1997); Friedman, "Greedy
+          function approximation: a gradient boosting machine" (2001).
+        </p>
+        <nav class="page-nav">
+          <a href="../random-forest/random-forest.html">← Random Forest</a>
+          <a href="../modern-boosting/modern-boosting.html">Next: XGBoost, LightGBM &amp; CatBoost →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="boost.js"></script>
+  </body>
+</html>

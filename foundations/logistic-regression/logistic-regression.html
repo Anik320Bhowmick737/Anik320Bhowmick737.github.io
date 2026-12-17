@@ -258,7 +258,10 @@
           = 0\big) $$
         </div>
         <p class="lead">
-          The observations are independent, so multiply and take logs:
+          The observations are independent, so the likelihood is the product of
+          these probabilities. Taking logs turns the product into a sum, the
+          <b>log-likelihood</b> \( \ell(\boldsymbol{\beta}) \) (here the log-likelihood of
+          a Bernoulli model):
         </p>
         <div class="math-center">
           $$ \ell(\boldsymbol{\beta}) = \sum_{i=1}^{n} \Big[\, y_i \log p_i +
@@ -313,7 +316,8 @@
           <ul>
             <li>Predict 1 when \( p \ge \tfrac12 \iff \eta \ge 0 \)</li>
             <li>Boundary \( \beta_0 + \boldsymbol{\beta}^T x = 0 \) is linear</li>
-            <li>Direction of \( \boldsymbol{\beta} \) sets the orientation; \( \|\boldsymbol{\beta}\| \) sets the confidence</li>
+            <li>Direction of \( \boldsymbol{\beta} \) sets the orientation of the boundary</li>
+            <li>\( \|\boldsymbol{\beta}\| \) sets the steepness of the S-curve: slope \( \|\boldsymbol{\beta}\|/4 \) at the boundary</li>
             <li>Other thresholds shift the line in parallel</li>
           </ul>
         </aside>
@@ -342,16 +346,36 @@
           $$ p(x) = \sigma\big(\|\boldsymbol{\beta}\|\cdot d(x)\big) $$
         </div>
         <p class="lead">
-          The probability depends only on how far a point is from the
-          boundary, and \( \|\boldsymbol{\beta}\| \) is a <b>confidence
-          dial</b>: large weights make the transition sharp, small weights
-          make it gentle.
+          So the probability depends on only two things: the point's signed
+          distance \( d(x) \) from the boundary, and the length \(
+          \|\boldsymbol{\beta}\| \). Read along a line crossing the boundary at
+          right angles, \( p \) is an S-curve in \( d \), and \(
+          \|\boldsymbol{\beta}\| \) is its <b>steepness</b>. At the boundary the
+          slope is
+        </p>
+        <div class="math-center">
+          $$ \frac{dp}{dd}\Big|_{d=0} = \|\boldsymbol{\beta}\|\,\sigma'(0) =
+          \frac{\|\boldsymbol{\beta}\|}{4} $$
+        </div>
+        <p class="lead">
+          (using \( \sigma' = \sigma(1-\sigma) \) and \( \sigma(0) = \tfrac12 \)).
+          A long \( \boldsymbol{\beta} \) gives a steep S: one unit past the
+          boundary, a point already gets a probability near 0 or 1, so the
+          model is very sure of itself. A short \( \boldsymbol{\beta} \) gives a
+          gentle S: probabilities stay near 0.5 for a wide band around the
+          boundary. For example, at distance \( d = 1 \), \( \|\boldsymbol{\beta}\| =
+          0.5 \) gives \( p = \sigma(0.5) \approx 0.62 \), while \(
+          \|\boldsymbol{\beta}\| = 4 \) gives \( p = \sigma(4) \approx 0.98 \).
+          Scaling \( \boldsymbol{\beta} \) and \( \beta_0 \) together never moves the
+          boundary; it only changes how confident the probabilities are.
         </p>
 
         <div class="viz-box">
           <p class="viz-caption">
-            Rotate β (angle), change its length (confidence) and shift the
-            boundary (β₀). The colour shows p(class 1). Then jump to the
+            Rotate β (angle), change its length (steepness) and shift the
+            boundary (β₀/‖β‖, the offset in distance units, so changing the
+            steepness leaves the line where it is). The color shows p(class 1): watch the band of
+            in-between colors shrink as ‖β‖ grows. Then jump to the
             maximum-likelihood fit.
           </p>
           <div class="ctrl-row">
@@ -360,11 +384,11 @@
               <input type="range" id="bdTheta" min="0" max="359" step="1" value="120"
             /></label>
             <label
-              >‖β‖ (confidence): <span class="readout" id="bdSteepVal"></span>
+              >‖β‖ (steepness): <span class="readout" id="bdSteepVal"></span>
               <input type="range" id="bdSteep" min="0.1" max="6" step="0.05" value="1"
             /></label>
             <label
-              >β₀ (shift): <span class="readout" id="bdOffVal"></span>
+              >shift β₀/‖β‖: <span class="readout" id="bdOffVal"></span>
               <input type="range" id="bdOff" min="-4" max="4" step="0.05" value="0"
             /></label>
             <button class="pill-btn" id="bdFit">Jump to the best fit</button>
@@ -391,9 +415,11 @@
         <aside class="key-note" aria-label="Key points">
           <div class="key-note-title">📌 Key points</div>
           <ul>
-            <li>Gradient \( \mathbf{X}^T(\mathbf{y} - \mathbf{p}) \): same shape as the normal equations</li>
-            <li>Hessian \( -\mathbf{X}^T\mathbf{W}\mathbf{X} \): concave, one peak</li>
-            <li>Newton step = weighted least squares (IRLS)</li>
+            <li>Gradient \( \nabla\ell = \mathbf{X}^T(\mathbf{y} - \mathbf{p}) \): same shape as the normal equations</li>
+            <li>Hessian \( \mathbf{H} = -\mathbf{X}^T\mathbf{W}\mathbf{X} \)</li>
+            <li>H is symmetric and negative semidefinite ⇒ concave, one peak</li>
+            <li>Newton: \( \boldsymbol{\beta} - \mathbf{H}^{-1}\nabla\ell \)</li>
+            <li>For logistic, each Newton step = weighted least squares (IRLS)</li>
             <li>Weights \( p_i(1-p_i) \) are largest near the boundary</li>
           </ul>
         </aside>
@@ -412,10 +438,15 @@
         <div class="math-center">
           $$ \frac{\partial}{\partial\boldsymbol{\beta}}\Big[y_i\eta_i -
           \log(1 + e^{\eta_i})\Big] = y_i\mathbf{x}_i - p_i\mathbf{x}_i
-          \;\;\Rightarrow\;\; \frac{\partial \ell}{\partial
+          \;\;\Rightarrow\;\; \nabla\ell = \frac{\partial \ell}{\partial
           \boldsymbol{\beta}} = \sum_{i=1}^{n} \mathbf{x}_i\,(y_i - p_i) =
           \mathbf{X}^T(\mathbf{y} - \mathbf{p}) $$
         </div>
+        <p class="lead">
+          This vector of all \( p+1 \) partial derivatives \( \partial\ell/\partial\beta_j \)
+          is the <b>gradient</b>, written \( \nabla\ell \) ("del ell" or "grad ell").
+          It points in the direction in which the log-likelihood rises fastest.
+        </p>
         <div class="viz-box important-box">
           <p class="lead">
             Compare with the normal equations of linear regression, \(
@@ -430,58 +461,249 @@
 
         <h2>The Hessian: one single peak</h2>
         <p class="lead">
-          Differentiate again, using \( \sigma' = \sigma(1 - \sigma) \):
+          Differentiate again. The matrix of all second partial derivatives is
+          the <b>Hessian</b>, written \( \mathbf{H} \) (or \( \nabla^2\ell \)), with
+          entries \( H_{jk} = \partial^2\ell/\partial\beta_j\,\partial\beta_k \). It
+          describes the curvature of \( \ell \). Using \( \sigma' = \sigma(1 - \sigma) \):
         </p>
         <div class="math-center">
-          $$ \frac{\partial^2 \ell}{\partial\boldsymbol{\beta}\,\partial
+          $$ \mathbf{H} = \frac{\partial^2 \ell}{\partial\boldsymbol{\beta}\,\partial
           \boldsymbol{\beta}^T} = -\sum_{i=1}^{n} p_i(1 - p_i)\,
           \mathbf{x}_i\mathbf{x}_i^T = -\mathbf{X}^T\mathbf{W}\mathbf{X},
           \qquad \mathbf{W} = \mathrm{diag}\big(p_i(1 - p_i)\big) $$
         </div>
         <p class="lead">
-          For any vector \( \mathbf{v} \), \( \mathbf{v}^T(-\mathbf{X}^T
+          Some properties of \( \mathbf{H} \):
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Square:</b> it is \( (p+1) \times (p+1) \), one row and one column per
+            coefficient.
+          </li>
+          <li>
+            <b>Symmetric:</b> \( H_{jk} = H_{kj} \), because the order of
+            differentiation does not matter for smooth functions; in the formula,
+            each \( \mathbf{x}_i\mathbf{x}_i^T \) is symmetric. So it has real
+            eigenvalues and can be inverted with a Cholesky factorization.
+          </li>
+          <li>
+            <b>Independent of \( \mathbf{y} \):</b> the labels drop out; only the
+            inputs and the current probabilities enter, through the weights \(
+            p_i(1-p_i) \), which are largest for points with \( p_i \) near 0.5.
+          </li>
+          <li>
+            <b>Negative semidefinite</b> (shown next), and negative definite when
+            the columns of \( \mathbf{X} \) are linearly independent, since every \(
+            p_i(1-p_i) &gt; 0 \).
+          </li>
+        </ul>
+        <p class="lead">
+          For any vector \( \mathbf{v} \), \( \mathbf{v}^T\mathbf{H}\mathbf{v} = \mathbf{v}^T(-\mathbf{X}^T
           \mathbf{W}\mathbf{X})\mathbf{v} = -\sum_i p_i(1-p_i)(\mathbf{x}_i^T
           \mathbf{v})^2 \le 0 \). The log-likelihood is therefore
           <b>concave</b>: any point where the gradient vanishes is the global
-          maximum, and with linearly independent columns (and classes that are
+          maximum (the multivariable version of "second derivative \( \le 0 \)"), and with linearly independent columns (and classes that are
           not perfectly separable, more on that soon) it is unique.
         </p>
 
         <h2>Newton's method becomes weighted least squares</h2>
         <p class="lead">
-          Newton's method fits a quadratic to \( \ell \) at the current point
-          and jumps to its peak:
+          Start with Newton's method in general (see the
+          <a href="../optimization/optimization.html#newton">Optimization</a>
+          page). The idea in one sentence: <b>replace \( \ell \) by the parabola
+          (quadratic) that best matches it at the current guess, jump to the top
+          of that parabola, and repeat.</b> The figure below shows it for a model
+          with a single coefficient \( \beta \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The log-likelihood ℓ(β) of a one-coefficient logistic model (purple)
+            and, at the current guess (amber dot), the parabola q(β) with the
+            same value, slope and curvature (dashed). Its top (green diamond) is
+            the next guess. Step a few times: the parabola fits better and better
+            near the peak, and the guesses land on the maximum in a handful of
+            steps. Then try a start far out on the right (β = 3), where ℓ is
+            almost flat: the parabola is too wide and Newton overshoots.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="nwStep">Newton step</button>
+            <button class="pill-btn" id="nwPlay">▶ Run</button>
+            <label>start β = <span class="readout" id="nwStartVal"></span><input type="range" id="nwStart" min="-2" max="4" step="0.05" value="-1" /></label>
+          </div>
+          <div id="nwPlot" style="min-height: 400px"></div>
+          <p class="viz-caption below"><span class="readout" id="nwOut"></span></p>
+        </div>
+        <p class="lead">
+          Now in symbols, with many coefficients. Let \( \boldsymbol{\beta}^{\text{old}} \)
+          be the current guess and let \( \nabla\ell \) and \( \mathbf{H} \) be the
+          gradient and Hessian evaluated there; from now on they are fixed
+          numbers. The second-order Taylor expansion of \( \ell \) around \(
+          \boldsymbol{\beta}^{\text{old}} \) is the quadratic
         </p>
         <div class="math-center">
-          $$ \boldsymbol{\beta}^{\text{new}} = \boldsymbol{\beta}^{\text{old}} +
+          $$ q(\boldsymbol{\beta}) = \ell(\boldsymbol{\beta}^{\text{old}}) +
+          \nabla\ell^T(\boldsymbol{\beta} - \boldsymbol{\beta}^{\text{old}}) +
+          \tfrac{1}{2}\,(\boldsymbol{\beta} - \boldsymbol{\beta}^{\text{old}})^T\mathbf{H}\,(\boldsymbol{\beta} -
+          \boldsymbol{\beta}^{\text{old}}) \;\approx\; \ell(\boldsymbol{\beta}) $$
+        </div>
+        <p class="lead">
+          It is a function of the same \( \boldsymbol{\beta} \) as \( \ell \): the dashed
+          parabola in the figure. At \( \boldsymbol{\beta} = \boldsymbol{\beta}^{\text{old}} \) it
+          has the same value, slope and curvature as \( \ell \). Because \(
+          \mathbf{H} \) is negative definite, \( q \) is a downward-opening bowl with
+          exactly one top, and Newton's next guess is that top. The top is where
+          the slope of \( q \) is zero, so differentiate \( q \) with respect to \(
+          \boldsymbol{\beta} \), term by term:
+        </p>
+        <ul class="lead">
+          <li>
+            \( \ell(\boldsymbol{\beta}^{\text{old}}) \) is a fixed number, so its derivative
+            is \( \mathbf{0} \);
+          </li>
+          <li>
+            \( \nabla\ell^T(\boldsymbol{\beta} - \boldsymbol{\beta}^{\text{old}}) \) is linear in \(
+            \boldsymbol{\beta} \) (like \( g\,(\beta - \beta^{\text{old}}) \) in one variable),
+            so its derivative is \( \nabla\ell \);
+          </li>
+          <li>
+            the last term has derivative \( \tfrac{1}{2}(\mathbf{H} + \mathbf{H}^T)(\boldsymbol{\beta}
+            - \boldsymbol{\beta}^{\text{old}}) \) (see the
+            <a href="../matrix-calculus/matrix-calculus.html#rules">Matrix Calculus</a>
+            page, rule for \( \mathbf{x}^T A\mathbf{x} \)), which is \( \mathbf{H}(\boldsymbol{\beta}
+            - \boldsymbol{\beta}^{\text{old}}) \) because \( \mathbf{H} \) is symmetric. This is
+            the analogue of \( \tfrac{1}{2}h\,(\beta - \beta^{\text{old}})^2 \to h\,(\beta -
+            \beta^{\text{old}}) \).
+          </li>
+        </ul>
+        <p class="lead">
+          Setting the slope of the <i>parabola</i> to zero and solving for \(
+          \boldsymbol{\beta} \):
+        </p>
+        <div class="math-center">
+          $$ \nabla q(\boldsymbol{\beta}) = \nabla\ell + \mathbf{H}(\boldsymbol{\beta} -
+          \boldsymbol{\beta}^{\text{old}}) = \mathbf{0} \quad\Longrightarrow\quad
+          \boldsymbol{\beta} = \boldsymbol{\beta}^{\text{old}} - \mathbf{H}^{-1}\nabla\ell $$
+        </div>
+        <p class="lead">
+          Note what is and is not assumed. We are not claiming \(
+          \boldsymbol{\beta}^{\text{old}} \) is at the top: there the slope of \( q \) is \(
+          \nabla\ell \), usually not zero. We are finding where the parabola peaks.
+          Because the parabola only approximates \( \ell \), its top is not exactly
+          the top of \( \ell \), so we move there, fit a new parabola, and repeat.
+          The iterations stop when \( \nabla\ell = \mathbf{0} \): then the new guess
+          equals the old one, and we are at the maximum of \( \ell \) itself. In
+          one variable this is the familiar vertex of a parabola, \( \beta^{\text{new}}
+          = \beta^{\text{old}} - \ell'/\ell'' \). So the <b>general Newton update</b> is
+        </p>
+        <div class="math-center">
+          $$ \boldsymbol{\beta}^{\text{new}} = \boldsymbol{\beta}^{\text{old}} -
+          \mathbf{H}^{-1}\,\nabla\ell $$
+        </div>
+        <p class="lead">
+          The same formula serves maximization and minimization: here \(
+          \mathbf{H} \) is negative definite (the log-likelihood is concave, as shown above), so
+          the quadratic has a peak and the step climbs toward it. Compare plain
+          gradient ascent, \( \boldsymbol{\beta} + \alpha\,\nabla\ell \), which uses
+          a hand-picked step size \( \alpha \); Newton's method lets the curvature
+          set both the size and the direction of the step. Now substitute the
+          two derivatives we just computed, \( \nabla\ell =
+          \mathbf{X}^T(\mathbf{y} - \mathbf{p}) \) and \( \mathbf{H} =
+          -\mathbf{X}^T\mathbf{W}\mathbf{X} \). The two minus signs cancel:
+        </p>
+        <div class="math-center">
+          $$ \boldsymbol{\beta}^{\text{new}} = \boldsymbol{\beta}^{\text{old}} -
+          \big(-\mathbf{X}^T\mathbf{W}\mathbf{X}\big)^{-1}\mathbf{X}^T(\mathbf{y} -
+          \mathbf{p}) = \boldsymbol{\beta}^{\text{old}} +
           (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T(\mathbf{y} -
           \mathbf{p}) $$
         </div>
         <p class="lead">
-          Now a little algebra. Write \( \boldsymbol{\beta}^{\text{old}} =
-          (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W}
-          \mathbf{X}\boldsymbol{\beta}^{\text{old}} \) and pull out the common
-          factor:
+          Now a little algebra to reveal what this step really is. Since \(
+          (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}(\mathbf{X}^T\mathbf{W}\mathbf{X}) = I \), we
+          can write \( \boldsymbol{\beta}^{\text{old}} =
+          (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W}\,
+          \mathbf{X}\boldsymbol{\beta}^{\text{old}} \). Both terms now start with \(
+          (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W} \) (for the second,
+          slip in \( \mathbf{W}\mathbf{W}^{-1} = I \) before \( (\mathbf{y} - \mathbf{p})
+          \)), so pull it out:
         </p>
         <div class="math-center">
           $$ \boldsymbol{\beta}^{\text{new}} =
           (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W}
           \underbrace{\Big(\mathbf{X}\boldsymbol{\beta}^{\text{old}} +
-          \mathbf{W}^{-1}(\mathbf{y} - \mathbf{p})\Big)}_{\mathbf{z}\;
-          (\text{adjusted response})} =
+          \mathbf{W}^{-1}(\mathbf{y} - \mathbf{p})\Big)}_{\mathbf{z}} =
           (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W}\mathbf{z}
           $$
         </div>
+        <p class="lead">
+          <b>What is \( \mathbf{z} \)?</b> Look at one row. The \( i \)-th entry of \(
+          \mathbf{X}\boldsymbol{\beta}^{\text{old}} \) is \( \mathbf{x}_i^T\boldsymbol{\beta}^{\text{old}}
+          = \eta_i \), which by the model's definition is the <b>current
+          log-odds</b> \( \log\frac{p_i}{1-p_i} \) of point \( i \). The \( i \)-th
+          entry of \( \mathbf{W}^{-1}(\mathbf{y} - \mathbf{p}) \) is the residual divided
+          by the weight, because \( \mathbf{W} \) is diagonal. So
+        </p>
+        <div class="math-center">
+          $$ z_i = \underbrace{\eta_i}_{\text{current log-odds}} +
+          \underbrace{\frac{y_i - p_i}{p_i(1 - p_i)}}_{\text{correction}} $$
+        </div>
+        <p class="lead">
+          <b>Where does the correction come from?</b> A linear regression needs
+          a target on the same scale as its predictions. Here the predictions \(
+          \mathbf{x}_i^T\boldsymbol{\beta} \) are log-odds, but the labels \( y_i \) are 0
+          or 1, whose log-odds are \( -\infty \) and \( +\infty \): useless as targets.
+          So instead we ask a smaller question: <i>starting from the current
+          log-odds \( \eta_i \), how far should they move to fix the error \( y_i -
+          p_i \)?</i> Call that move \( \Delta\eta \). Three steps answer it.
+        </p>
+        <ol class="lead">
+          <li>
+            The probability is \( p = \sigma(\eta) \), and its slope with respect
+            to the log-odds is \( \sigma'(\eta) = p(1-p) \) (shown earlier).
+          </li>
+          <li>
+            For a small move, follow the tangent line, just as \( f(x + h)
+            \approx f(x) + f'(x)\,h \): after moving the log-odds by \( \Delta\eta \),
+            the probability becomes about \( p_i + p_i(1 - p_i)\,\Delta\eta \).
+          </li>
+          <li>
+            We want that to equal the label \( y_i \). Solve \( p_i + p_i(1 -
+            p_i)\,\Delta\eta = y_i \) for \( \Delta\eta \):
+          </li>
+        </ol>
+        <div class="math-center">
+          $$ \Delta\eta = \frac{y_i - p_i}{p_i(1 - p_i)} \qquad\Longrightarrow\qquad
+          z_i = \eta_i + \Delta\eta $$
+        </div>
+        <p class="lead">
+          <b>Why "weighted least squares"?</b> Not because of \(
+          \mathbf{X}^T\mathbf{W}\mathbf{X} \) alone, but because the whole expression is
+          the solution of a weighted least-squares problem. Ordinary least
+          squares minimizes \( \sum_i (z_i - \mathbf{x}_i^T\boldsymbol{\beta})^2 \); give
+          each squared error a weight \( w_i = p_i(1 - p_i) \) instead:
+        </p>
+        <div class="math-center">
+          $$ \min_{\boldsymbol{\beta}}\; \sum_{i} w_i\,(z_i -
+          \mathbf{x}_i^T\boldsymbol{\beta})^2 = (\mathbf{z} -
+          \mathbf{X}\boldsymbol{\beta})^T\mathbf{W}(\mathbf{z} - \mathbf{X}\boldsymbol{\beta}) $$
+        </div>
+        <p class="lead">
+          Its gradient is \( -2\mathbf{X}^T\mathbf{W}(\mathbf{z} - \mathbf{X}\boldsymbol{\beta}) \).
+          Setting it to zero gives \( \mathbf{X}^T\mathbf{W}\mathbf{X}\,\boldsymbol{\beta} =
+          \mathbf{X}^T\mathbf{W}\mathbf{z} \), so \( \boldsymbol{\beta} =
+          (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W}\mathbf{z} \): exactly
+          the Newton step. With all weights equal to 1 it is the familiar \(
+          (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{z} \) of linear regression.
+        </p>
         <div class="viz-box important-box">
           <p class="lead">
-            Put this next to \( (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T
-            \mathbf{y} \) from linear regression. Each Newton step
-            <b>is a weighted least-squares fit</b> to a working response \(
-            \mathbf{z} \): the current log-odds plus a correction. As \(
-            \mathbf{p} \) changes, so do \( \mathbf{W} \) and \( \mathbf{z}
-            \), and we refit. This is <b>Iteratively Reweighted Least Squares
-            (IRLS)</b>: logistic regression is solved by running linear
-            regression over and over.
+            So each Newton step <b>is a weighted linear regression</b> of the
+            working response \( \mathbf{z} \) (current log-odds plus correction) on
+            \( \mathbf{X} \), with weights \( p_i(1 - p_i) \). After the fit, \(
+            \mathbf{p} \) changes, so do \( \mathbf{W} \) and \( \mathbf{z} \), and we fit
+            again. This is <b>Iteratively Reweighted Least Squares (IRLS)</b>:
+            logistic regression is solved by running linear regression over and
+            over.
           </p>
         </div>
         <p class="lead">
@@ -749,7 +971,7 @@
 
         <nav class="page-nav">
           <a href="../linear-regression/linear-regression.html">← Linear Regression</a>
-          <a href="../decision-trees/decision-trees.html">Next: Decision Trees →</a>
+          <a href="../perceptron/perceptron.html">Next: Perceptron →</a>
         </nav>
       </section>
 
