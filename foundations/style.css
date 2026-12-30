@@ -484,3 +484,11 @@ html { overflow-x: clip; }
 
 /* a sideways two-finger swipe moves the slider, never the browser's history */
 html, body { overscroll-behavior-x: none; }
+
+/* same iPhone Safari fix as the landing page: no backdrop blur on cards that
+   move (slider, reveal and hover animations) */
+.gs-track .card,
+.gs-track .card .badge {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

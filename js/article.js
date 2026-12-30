@@ -70,34 +70,7 @@ window.onRetheme = window.onRetheme || [];
   }
   window.addEventListener("resize", resizeAll);
 
-  // A figure's box can change size without the window changing: the sidebar
-  // opening, side-by-side figures stacking on a phone, the key-note column
-  // appearing, fonts or equations loading above it. Watch every figure box and
-  // refit just that figure (batched to one redraw per frame).
-  if (typeof ResizeObserver !== "undefined") {
-    const pending = new Set();
-    let queued = false;
-    const ro = new ResizeObserver((entries) => {
-      entries.forEach((e) => { if (e.target.classList.contains("js-plotly-plot")) pending.add(e.target); });
-      if (queued || !pending.size) return;
-      queued = true;
-      requestAnimationFrame(() => {
-        queued = false;
-        if (window.Plotly) pending.forEach((el) => { if (el.offsetWidth) Plotly.Plots.resize(el); });
-        pending.clear();
-      });
-    });
-    const watch = (root) => root.querySelectorAll && root.querySelectorAll(".js-plotly-plot").forEach((el) => {
-      if (!el.__roWatched) { el.__roWatched = true; ro.observe(el); }
-    });
-    // figures are drawn lazily, so pick them up as they appear
-    let scan = null;
-    new MutationObserver(() => {
-      if (scan) return;
-      scan = setTimeout(() => { scan = null; watch(document); }, 200);
-    }).observe(document.body, { childList: true, subtree: true });
-    watch(document);
-  }
+  // (each figure also refits when its own box changes size: see theme.js)
 
   document.addEventListener("themechange", () => {
     if (!window.Plotly) return;

@@ -881,3 +881,15 @@ body.home .about.reveal { transition-delay: 0.75s; }
 
 /* a sideways two-finger swipe moves the slider, never the browser's history */
 html, body.home { overscroll-behavior-x: none; }
+
+/* iPhone Safari draws a stray dark rectangle when a backdrop blur sits inside
+   something that is animating (the slider's fade-up on first load). The blur
+   added nothing visible here, so it is switched off on the landing page; the
+   cards get a solid enough fill of their own instead. */
+body.home .card,
+body.home .car-track .card .badge,
+body.home details.about[open] .about-text {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body.home .car-track .card { background: rgba(11, 18, 32, 0.88); }
