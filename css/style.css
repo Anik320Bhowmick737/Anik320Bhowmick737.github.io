@@ -893,3 +893,15 @@ body.home details.about[open] .about-text {
   backdrop-filter: none;
 }
 body.home .car-track .card { background: rgba(11, 18, 32, 0.88); }
+
+/* About me back in the site's normal typeface: the script font was hard to read */
+.about-text p,
+.about-text p b {
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 400;
+  line-height: 1.75;
+  letter-spacing: 0;
+}
+.about-text p b { font-weight: 600; }
+.about-text p.connect { font-weight: 500; }
