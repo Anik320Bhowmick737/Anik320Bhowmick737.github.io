@@ -37,6 +37,7 @@
     const cur = idx(pos);
     tabs.forEach((t, i) => t.setAttribute("aria-current", i === cur ? "true" : "false"));
     if (cur !== lastCur) {
+      if (lastCur !== -1) dismissHint();
       lastCur = cur;
       const nav = tabs[cur] && tabs[cur].parentElement;
       if (nav && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: tabs[cur].offsetLeft - 8, behavior: reduce ? "auto" : "smooth" });
@@ -57,6 +58,20 @@
     raf = requestAnimationFrame(animate);
   }
   const settle = () => { if (!raf) raf = requestAnimationFrame(animate); };
+  // one-time hint under the tabs; gone for good after the first change of group
+  const hint = document.getElementById("gsHint");
+  const HINT_KEY = "ai-notes-group-hint-seen";
+  let seen = false;
+  try { seen = localStorage.getItem(HINT_KEY) === "1"; } catch (e) {}
+  if (hint) { if (seen) hint.remove(); else requestAnimationFrame(() => hint.classList.add("show")); }
+  function dismissHint() {
+    if (!hint || !hint.isConnected) return;
+    try { localStorage.setItem(HINT_KEY, "1"); } catch (e) {}
+    hint.classList.remove("show");
+    hint.classList.add("gone");
+    setTimeout(() => hint.remove(), 700);
+  }
+
   function goTo(i) { target = Math.round(target) + wrap(i - idx(target)); settle(); }
   const step = (k) => { target = Math.round(target) + k; settle(); };
 
