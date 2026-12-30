@@ -58,18 +58,29 @@
     raf = requestAnimationFrame(animate);
   }
   const settle = () => { if (!raf) raf = requestAnimationFrame(animate); };
-  // one-time hint under the tabs; gone for good after the first change of group
+  // one-time hint under the tabs; gone for good after the first change of group.
+  // It fades in with the rest of the page (animations.js) and wiggles once in.
   const hint = document.getElementById("gsHint");
   const HINT_KEY = "ai-notes-group-hint-seen";
   let seen = false;
   try { seen = localStorage.getItem(HINT_KEY) === "1"; } catch (e) {}
-  if (hint) { if (seen) hint.remove(); else requestAnimationFrame(() => hint.classList.add("show")); }
+  if (hint) {
+    if (seen) hint.remove();
+    else {
+      const mouse = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
+      if (mouse) hint.firstElementChild.textContent = "⟷ Use the arrows or swipe for more groups · ↓ Scroll for more chapters";
+      hint.hidden = false;
+      setTimeout(() => hint.classList.add("wiggle"), 2600);
+    }
+  }
   function dismissHint() {
     if (!hint || !hint.isConnected) return;
     try { localStorage.setItem(HINT_KEY, "1"); } catch (e) {}
-    hint.classList.remove("show");
-    hint.classList.add("gone");
-    setTimeout(() => hint.remove(), 700);
+    hint.style.transition = "opacity 0.5s ease, max-height 0.6s ease 0.3s, margin 0.6s ease 0.3s";
+    hint.style.opacity = "0";
+    hint.style.maxHeight = "0";
+    hint.style.margin = "0";
+    setTimeout(() => hint.remove(), 1000);
   }
 
   function goTo(i) { target = Math.round(target) + wrap(i - idx(target)); settle(); }

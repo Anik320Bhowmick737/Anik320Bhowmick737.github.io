@@ -493,26 +493,22 @@ html, body { overscroll-behavior-x: none; }
   backdrop-filter: none;
 }
 
-/* one-time hint under the group tabs */
+/* one-time hint under the group tabs: starts hidden and fades up with the
+   other page items (animations.js), then gives one small wiggle */
 .gs-hint {
   text-align: center;
   font-size: 0.85rem;
   color: #7dd3fc;
   margin: 2px 0 0;
-  opacity: 0;
   max-height: 3em;
-  transition: opacity 0.6s ease 0.8s, max-height 0.6s ease, margin 0.6s ease;
+  opacity: 0;
+  transform: translateY(16px);
 }
-.gs-hint.show { opacity: 0.9; animation: gsHintPulse 2.4s ease-in-out 1.6s 2; }
-.gs-hint.gone { opacity: 0; max-height: 0; margin: 0; transition-delay: 0s; }
-.gs-hint-mouse { display: none; }
-@media (hover: hover) and (pointer: fine) {
-  .gs-hint-touch { display: none; }
-  .gs-hint-mouse { display: inline; }
-}
-@keyframes gsHintPulse {
+.gs-hint > span { display: inline-block; }
+.gs-hint.wiggle > span { animation: gsHintWiggle 1.8s ease-in-out 2; }
+@keyframes gsHintWiggle {
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(-6px); }
   75% { transform: translateX(6px); }
 }
-@media (prefers-reduced-motion: reduce) { .gs-hint.show { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gs-hint.wiggle > span { animation: none; } }

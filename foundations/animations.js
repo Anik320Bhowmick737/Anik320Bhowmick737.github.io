@@ -29,7 +29,7 @@ window.addEventListener("DOMContentLoaded", () => {
   // in reading order, once the hero animation has finished
   // -------------------------
   const items = Array.from(
-    document.querySelectorAll(".group-nav, .group-title, .group-desc, .subgroup, .card, .site-footer"),
+    document.querySelectorAll(".group-nav, .gs-hint:not([hidden]), .group-title, .group-desc, .subgroup, .card, .site-footer"),
   );
   let queue = [];
   let scheduled = false;
