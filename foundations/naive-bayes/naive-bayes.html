@@ -102,7 +102,7 @@
           The prior \( P(c) \) is easy: the fraction of training examples in each
           class. The hard part is \( p(\mathbf{x} \mid c) \), a full distribution
           over every combination of features. Naive Bayes makes one bold
-          simplification, which ESL states as: given the class, the features
+          simplification: given the class, the features
           are <b>independent</b>,
         </p>
         <div class="math-center">
@@ -188,19 +188,15 @@
         <p class="lead">
           The independence assumption is almost never true: storms are more
           common in the afternoon, so "storm" and "afternoon" are related even
-          among delayed flights. Why does it work so well anyway? ESL's answer
-          is the bias–variance trade-off. With \( d \) yes/no features, a full
+          among delayed flights. Why does it work so well anyway? The answer is the bias–variance trade-off. With \( d \) yes/no features, a full
           table of \( p(\mathbf{x} \mid c) \) has \( 2^d - 1 \) probabilities per class,
           far too many to estimate from any realistic dataset. Naive Bayes
-          needs only \( d \). As ESL puts it, the class densities may be biased,
-          but that bias "might not hurt the posterior probabilities as much,
-          especially near the decision regions".
+          needs only \( d \). The class densities may be biased, but that bias does much less damage to the posterior probabilities, especially near the decision boundary.
         </p>
         <p class="lead">
           The decision only needs the right class to come out on top, not the
           exact probability. A biased estimate of \( p(\mathbf{x} \mid c) \) often
-          still ranks the classes correctly. That is why ESL notes that naive
-          Bayes often outperforms far more sophisticated alternatives,
+          still ranks the classes correctly. That is why naive Bayes often outperforms far more sophisticated alternatives,
           especially when \( d \) is large.
         </p>
         <div class="viz-box">
@@ -250,7 +246,7 @@
           </ul>
         </aside>
         <p class="lead">
-          For continuous features the original recipe, as ESL notes, models
+          For continuous features the original recipe models
           each \( p(x_j \mid c) \) as a univariate Gaussian, with a mean \( \mu_{jc}
           \) and variance \( \sigma_{jc}^2 \) estimated from that class's data:
         </p>
@@ -265,8 +261,7 @@
           cancel and the boundary becomes a <b>straight line</b>, the same form
           as logistic regression. In multivariate-Gaussian terms (see the
           Distributions page), naive Bayes uses a <b>diagonal</b> covariance
-          matrix: its contours are ellipses lined up with the axes. ESL also
-          points out that each one-dimensional density can be anything,
+          matrix: its contours are ellipses lined up with the axes. Each one-dimensional density can also be anything,
           including a histogram for discrete features or a kernel density
           estimate, which makes it easy to mix feature types.
         </p>
@@ -388,7 +383,7 @@
         <p class="lead">
           With discrete features or shared Gaussian variances, naive Bayes'
           log-odds is a linear function of the features, exactly the form of
-          logistic regression. More generally ESL notes that it has the form of
+          logistic regression. More generally, it has the form of
           a generalized additive model: one term per feature, added up. The two
           methods choose the coefficients differently:
         </p>

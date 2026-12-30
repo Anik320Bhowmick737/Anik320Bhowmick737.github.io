@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PCA | AI Notes</title>
+    <meta name="description" content="Principal component analysis explained: maximum variance and minimum reconstruction error, why both give the eigenvectors of the covariance matrix, computing PCA with the SVD, choosing k with explained variance, pitfalls, kernel PCA, probabilistic PCA and autoencoders, with interactive animations." />
+    <meta property="og:title" content="Principal Component Analysis | AI Beyond the Surface" />
+    <meta property="og:description" content="Spin a direction and watch variance kept versus lost, compress digits with eigen-digits, and unfold two rings with kernel PCA." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css" />
+    <link rel="stylesheet" href="../../css/theme.css" />
+    <script src="../../js/theme.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: {
+          fontCache: "global",
+        },
+        startup: {
+          pageReady: () => {
+            // Only MathJax should run here
+            return MathJax.startup.defaultPageReady();
+          },
+        },
+      };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>PCA</h2>
+      <a href="#goal" class="nav">The Goal</a>
+      <a href="#variance" class="nav">Maximum Variance</a>
+      <a href="#error" class="nav">Minimum Error</a>
+      <a href="#svd" class="nav">Computing It: the SVD</a>
+      <a href="#choosing-k" class="nav">Choosing k</a>
+      <a href="#pitfalls" class="nav">Pitfalls</a>
+      <a href="#beyond" class="nav">Beyond Linear</a>
+      <a href="../index.html#unsupervised" class="nav back-link">← All Foundations</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Foundations</a>
+        <span>›</span>
+        <a href="../index.html#unsupervised">Unsupervised</a>
+        <span>›</span>
+        <span>PCA</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="goal" class="section has-note">
+        <h1>Principal Component Analysis</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Replace d correlated features by k ≤ d new ones</li>
+            <li>New features = projections on orthogonal directions</li>
+            <li>Keep the directions where the data vary most</li>
+            <li>Always center the data first</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Real data sets often have many features that move together. A
+          flight's departure delay and arrival delay are strongly correlated; so
+          are the pixels of an image, or the answers to related survey
+          questions. Storing, plotting or modeling all of them wastes effort on
+          repeated information. <b>Principal component analysis (PCA)</b>
+          replaces \( d \) correlated features by a few new ones, chosen to keep
+          as much of the information as possible.
+        </p>
+        <p class="lead">
+          Each new feature is a <b>projection</b>: pick a unit vector \( \mathbf{u}
+          \) (a direction, \( \|\mathbf{u}\| = 1 \)) and give each data point the
+          number \( \mathbf{u}^\top\mathbf{x} \), its coordinate along that direction
+          (see projections on the
+          <a href="../linear-algebra/linear-algebra.html#projection">Linear Algebra</a>
+          page). PCA chooses \( k \) such directions, at right angles to each
+          other, called the <b>principal components</b>. Keeping \( k \) of them
+          turns every point into \( k \) numbers, its <b>scores</b>.
+        </p>
+        <p class="lead">
+          Throughout, write the data as \( n \) points \( \mathbf{x}_1, \dots,
+          \mathbf{x}_n \in \mathbb{R}^d \), their mean as \( \bar{\mathbf{x}} =
+          \frac{1}{n}\sum_i\mathbf{x}_i \), and the <b>covariance matrix</b> as
+        </p>
+        <div class="math-center">
+          $$ S = \frac{1}{n-1}\sum_{i=1}^{n}(\mathbf{x}_i -
+          \bar{\mathbf{x}})(\mathbf{x}_i - \bar{\mathbf{x}})^\top $$
+        </div>
+        <p class="lead">
+          a \( d \times d \) symmetric matrix whose diagonal holds each feature's
+          variance and whose off-diagonal entries hold the covariances between
+          pairs of features (see the multivariate Gaussian on the
+          <a href="../distributions/distributions.html#mvn">Distributions</a>
+          page). PCA always works with the <b>centered</b> data \( \mathbf{x}_i -
+          \bar{\mathbf{x}} \): the goal is to describe how the points spread around
+          their middle, not where the middle is. The first figure below shows
+          what goes wrong without centering.
+        </p>
+        <p class="lead">
+          What counts as "keeping the most information" has two natural answers,
+          and the next two sections show that they lead to the same directions.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="variance" class="section has-note">
+        <h1>View 1: Maximum Variance</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Variance along u: \( \mathbf{u}^\top S\mathbf{u} \)</li>
+            <li>Maximize with \( \|\mathbf{u}\| = 1 \) ⇒ \( S\mathbf{u} = \lambda\mathbf{u} \)</li>
+            <li>PC1 = top eigenvector of S; its variance = top eigenvalue</li>
+            <li>Next PCs: next eigenvectors, all orthogonal</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A good direction is one along which the points are well spread out:
+          if all points had nearly the same score, that score would carry little
+          information. So look for the unit vector \( \mathbf{u} \) that maximizes
+          the variance of the scores. The score of point \( i \), measured from the
+          mean, is \( \mathbf{u}^\top(\mathbf{x}_i - \bar{\mathbf{x}}) \), and its variance is
+        </p>
+        <div class="math-center">
+          $$ \frac{1}{n-1}\sum_{i}\big(\mathbf{u}^\top(\mathbf{x}_i -
+          \bar{\mathbf{x}})\big)^2 = \frac{1}{n-1}\sum_{i}\mathbf{u}^\top(\mathbf{x}_i -
+          \bar{\mathbf{x}})(\mathbf{x}_i - \bar{\mathbf{x}})^\top\mathbf{u} =
+          \mathbf{u}^\top S\,\mathbf{u} $$
+        </div>
+        <p class="lead">
+          (a number squared equals the number times itself, \( (\mathbf{u}^\top\mathbf{a})^2 =
+          \mathbf{u}^\top\mathbf{a}\,\mathbf{a}^\top\mathbf{u} \), and \( \mathbf{u} \) comes out of the
+          sum). Without a constraint this could be made as large as we like by
+          making \( \mathbf{u} \) longer, so we require \( \mathbf{u}^\top\mathbf{u} = 1 \). A
+          constrained maximum is found with a <b>Lagrange multiplier</b> \(
+          \lambda \) (see the
+          <a href="../optimization/optimization.html#constraints">Optimization</a>
+          page): set the gradient of \( \mathbf{u}^\top S\mathbf{u} - \lambda(\mathbf{u}^\top\mathbf{u}
+          - 1) \) to zero. Using \( \nabla_{\mathbf{u}}(\mathbf{u}^\top S\mathbf{u}) = 2S\mathbf{u} \)
+          for symmetric \( S \):
+        </p>
+        <div class="math-center">
+          $$ 2S\mathbf{u} - 2\lambda\mathbf{u} = \mathbf{0} \quad\Longrightarrow\quad
+          S\mathbf{u} = \lambda\mathbf{u} $$
+        </div>
+        <p class="lead">
+          So the best direction must be an <b>eigenvector</b> of \( S \) (see the
+          <a href="../linear-algebra/linear-algebra.html#eigen">Linear Algebra</a>
+          page). Which one? Multiply both sides by \( \mathbf{u}^\top \): the variance
+          along it is \( \mathbf{u}^\top S\mathbf{u} = \lambda\,\mathbf{u}^\top\mathbf{u} = \lambda \). The
+          variance captured by an eigenvector <i>is</i> its eigenvalue, so the
+          winner is the eigenvector with the largest eigenvalue \( \lambda_1 \): the
+          <b>first principal component</b>.
+        </p>
+        <p class="lead">
+          The second component is the direction of largest variance among those
+          at right angles to the first, and so on. Because \( S \) is symmetric,
+          its eigenvectors are orthogonal, and the answer is simply the
+          eigenvectors in order of decreasing eigenvalue \( \lambda_1 \ge \lambda_2 \ge
+          \dots \ge \lambda_d \ge 0 \) (all non-negative, since a variance can't be
+          negative). The scores on different components are uncorrelated.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            80 flights: departure delay against arrival delay. Turn the direction
+            u. Green dots are each flight's position along u (what is kept); red
+            segments are what is lost. Right: the variance kept and the squared
+            distance lost, for every angle. Then switch centering off.
+          </p>
+          <div class="ctrl-row">
+            <label>angle of u = <span class="readout" id="vrAngVal"></span><input type="range" id="vrAng" min="0" max="180" step="1" value="100" /></label>
+            <button class="pill-btn" id="vrBest">Jump to PC1</button>
+            <span class="pill-group"><span class="lbl">center the data</span>
+              <button class="pill-btn active" data-vrc="on">yes</button>
+              <button class="pill-btn" data-vrc="off">no</button></span>
+          </div>
+          <div class="viz-row">
+            <div id="vrPlot"></div>
+            <div id="vrCurve"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="vrOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="error" class="section has-note">
+        <h1>View 2: Minimum Reconstruction Error</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Rebuild each point from its k scores</li>
+            <li>Kept + lost = total, for every direction (Pythagoras)</li>
+            <li>Min lost ⇔ max kept: same answer as View 1</li>
+            <li>Total error = \( (n-1)\sum_{j>k}\lambda_j \)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The second answer asks how well each point can be <b>rebuilt</b> from
+          its scores. With orthonormal directions \( \mathbf{u}_1, \dots, \mathbf{u}_k \),
+          the best rebuild of \( \mathbf{x}_i \) is its projection onto the subspace
+          they span, shifted back by the mean:
+        </p>
+        <div class="math-center">
+          $$ \tilde{\mathbf{x}}_i = \bar{\mathbf{x}} + \sum_{j=1}^{k} z_{ij}\,\mathbf{u}_j,
+          \qquad z_{ij} = \mathbf{u}_j^\top(\mathbf{x}_i - \bar{\mathbf{x}}) $$
+        </div>
+        <p class="lead">
+          and the <b>reconstruction error</b> is the squared distance \(
+          \|\mathbf{x}_i - \tilde{\mathbf{x}}_i\|^2 \) (the red segments in the figure
+          above). The projection meets the error at a right angle, so
+          Pythagoras splits each centered point's squared length into a kept
+          part and a lost part:
+        </p>
+        <div class="math-center">
+          $$ \|\mathbf{x}_i - \bar{\mathbf{x}}\|^2 = \underbrace{\sum_{j=1}^{k}
+          z_{ij}^2}_{\text{kept}} + \underbrace{\|\mathbf{x}_i -
+          \tilde{\mathbf{x}}_i\|^2}_{\text{lost}} $$
+        </div>
+        <p class="lead">
+          The left side does not depend on the directions at all; it is fixed by
+          the data. So <b>making the lost part as small as possible is the same
+          as making the kept part as large as possible</b>, and the kept part,
+          summed over points, is \( (n-1) \) times the variance captured. That is
+          exactly View 1. In the figure, the green and red curves always add up
+          to the dotted line, and the green peak sits right above the red
+          trough.
+        </p>
+        <p class="lead">
+          Summing over all points also gives the size of the error. The total of
+          the left side is \( (n-1)\,\mathrm{tr}(S) = (n-1)(\lambda_1 + \dots +
+          \lambda_d) \) (the trace of a symmetric matrix is the sum of its
+          eigenvalues), and the kept part with the top \( k \) eigenvectors is \(
+          (n-1)(\lambda_1 + \dots + \lambda_k) \), so
+        </p>
+        <div class="math-center">
+          $$ \sum_i \|\mathbf{x}_i - \tilde{\mathbf{x}}_i\|^2 = (n-1)\sum_{j=k+1}^{d}
+          \lambda_j $$
+        </div>
+        <p class="lead">
+          the error is just the eigenvalues you threw away.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="svd" class="section has-note">
+        <h1>Computing It: the SVD</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Centered \( X = U\Sigma V^\top \)</li>
+            <li>Components = columns of V</li>
+            <li>Variances \( \lambda_j = \sigma_j^2/(n-1) \)</li>
+            <li>Scores \( Z = XV_k = U_k\Sigma_k \)</li>
+            <li>SVD avoids forming \( X^\top X \): more accurate</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Stack the centered points as the rows of an \( n \times d \) matrix \( X \).
+          Then \( S = \frac{1}{n-1}X^\top X \). Rather than building \( S \) and
+          finding its eigenvectors, software takes the <b>singular value
+          decomposition</b> of \( X \) itself (see the
+          <a href="../linear-algebra/linear-algebra.html#svd">Linear Algebra</a>
+          page): \( X = U\Sigma V^\top \), with orthonormal columns in \( U \) and \( V
+          \) and singular values \( \sigma_1 \ge \sigma_2 \ge \dots \ge 0 \) on the
+          diagonal of \( \Sigma \). Substituting,
+        </p>
+        <div class="math-center">
+          $$ S = \frac{1}{n-1}V\Sigma U^\top U\Sigma V^\top =
+          V\,\frac{\Sigma^2}{n-1}\,V^\top $$
+        </div>
+        <p class="lead">
+          because \( U^\top U = I \). This is the eigendecomposition of \( S \): the
+          columns of \( V \) are the principal components, and the eigenvalues are
+          \( \lambda_j = \sigma_j^2/(n-1) \). The scores come for free too: with \(
+          V_k \) the first \( k \) columns of \( V \), \( Z = XV_k = U_k\Sigma_k \).
+        </p>
+        <p class="lead">
+          Why bother? Forming \( X^\top X \) squares the singular values, which
+          squares the condition number and can wipe out small but real
+          components in floating-point arithmetic (see conditioning on the
+          <a href="../linear-algebra/linear-algebra.html#conditioning">Linear Algebra</a>
+          page). The SVD works on \( X \) directly. When \( d \) is huge (images,
+          genes), it is also far cheaper to compute only the top \( k \) singular
+          vectors than a full \( d \times d \) matrix.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            150 flights described by three features: departure delay, arrival
+            delay and taxi-out time. Left (drag to rotate): the three principal
+            components from the mean, scaled by their spread, and the plane of
+            PC1 and PC2. Right: each flight's two scores, the cloud seen
+            face-on from the direction of PC3.
+          </p>
+          <div class="viz-row">
+            <div id="sv3d" style="min-height: 440px"></div>
+            <div id="sv2d" style="min-height: 440px"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="svOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="choosing-k" class="section has-note">
+        <h1>Choosing k</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Explained variance of PC j: \( \lambda_j / \sum_l\lambda_l \)</li>
+            <li>Scree plot: look for the elbow</li>
+            <li>Or keep enough for e.g. 90–95% cumulative</li>
+            <li>Or tune k for the downstream task</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Each component's share of the total variance, its <b>explained
+          variance ratio</b> \( \lambda_j / (\lambda_1 + \dots + \lambda_d) \), says how much it
+          adds. Three common ways to pick \( k \):
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Scree plot:</b> plot the ratios in order and stop at the
+            <i>elbow</i>, where the bars flatten into a long tail of small, mostly
+            noise components.
+          </li>
+          <li>
+            <b>Cumulative threshold:</b> keep the smallest \( k \) whose cumulative
+            share reaches a target such as 90% or 95%.
+          </li>
+          <li>
+            <b>Downstream performance:</b> if the scores feed a model, treat \( k \)
+            as a tuning parameter and pick it by cross-validation.
+          </li>
+        </ul>
+        <p class="lead">
+          Images make the components visible. Below, 400 small images of the
+          digits 0 to 9 (12 × 12 pixels, so \( d = 144 \)) go through PCA. Each
+          component is itself a 144-pixel image, an "eigen-digit", and every
+          digit is rebuilt as the mean image plus a weighted sum of the first \( k
+          \) of them.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Top: explained variance per component (green = kept) and the
+            cumulative share. Middle: eight digits and their reconstructions from \(
+            k \) components. Bottom: the mean image and the first eight
+            components (red = positive weights, blue = negative).
+          </p>
+          <div class="ctrl-row">
+            <label>k = <span class="readout" id="dgKVal"></span> components<input type="range" id="dgK" min="1" max="60" step="1" value="8" /></label>
+          </div>
+          <div id="dgScree" style="min-height: 360px"></div>
+          <div style="overflow-x: auto; text-align: center; margin-top: 10px"><canvas id="dgCanvas" aria-label="Original digits and their reconstructions"></canvas></div>
+          <div style="overflow-x: auto; text-align: center; margin-top: 6px"><canvas id="dgComps" aria-label="Mean image and first eight principal components"></canvas></div>
+          <p class="viz-caption below"><span class="readout" id="dgOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="pitfalls" class="section has-note">
+        <h1>Pitfalls</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Units matter: standardize unless features share units</li>
+            <li>Outliers can hijack a component</li>
+            <li>Max variance ≠ most useful for predicting a label</li>
+            <li>Only linear structure; signs of components are arbitrary</li>
+          </ul>
+        </aside>
+        <ul class="lead">
+          <li>
+            <b>Units.</b> Variance depends on units: measure a distance in meters
+            instead of kilometers and its variance grows a million-fold. PCA then
+            simply points at whichever feature has the biggest numbers. Unless
+            all features share the same units, <b>standardize</b> first
+            (subtract the mean, divide by the standard deviation). That is PCA on
+            the correlation matrix.
+          </li>
+          <li>
+            <b>Outliers.</b> Variance is built from squared distances, so one
+            extreme point can swing a component toward itself.
+          </li>
+          <li>
+            <b>Labels are ignored.</b> PCA is unsupervised. The direction that
+            separates two classes may have small variance and be thrown away;
+            the PCA-versus-LDA example on the
+            <a href="../discriminant-analysis/discriminant-analysis.html#fisher">Discriminant Analysis</a>
+            page shows this.
+          </li>
+          <li>
+            <b>Linear only, and signs are arbitrary.</b> PCA can only rotate and
+            flatten; curved structure needs the methods below. And if \( \mathbf{u}
+            \) is a component, so is \( -\mathbf{u} \), so different software can flip
+            the sign of a component and its scores. Each component also mixes all
+            the original features, which can make it hard to interpret.
+          </li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            70 flights: distance against arrival delay, with PC1 (green) and PC2
+            (orange) drawn from the mean. Compare raw units, standardized
+            features, and standardized features plus one extreme delay.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">data</span>
+              <button class="pill-btn active" data-sc="raw">raw units</button>
+              <button class="pill-btn" data-sc="std">standardized</button>
+              <button class="pill-btn" data-sc="outlier">+ one outlier</button></span>
+          </div>
+          <div id="scPlot" style="min-height: 420px"></div>
+          <p class="viz-caption below"><span class="readout" id="scOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="beyond" class="section has-note">
+        <h1>Beyond Linear PCA</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Kernel PCA: PCA in a feature space, via the kernel matrix</li>
+            <li>Probabilistic PCA: PCA as a Gaussian latent-variable model</li>
+            <li>Linear autoencoder = PCA subspace</li>
+          </ul>
+        </aside>
+        <h2>Kernel PCA</h2>
+        <p class="lead">
+          Some structure is curved: two rings, one inside the other, cannot be
+          separated by any rotation, so linear PCA cannot pull them apart. The
+          idea of <b>kernel PCA</b> is to map each point into a richer feature
+          space, where the structure becomes flat, and run PCA there, using the
+          same kernel trick as the
+          <a href="../svm/svm.html#kernels">SVM</a> page: only inner products are
+          needed, and a kernel \( k(\mathbf{x}, \mathbf{x}') \) supplies them without
+          ever building the features. Concretely:
+        </p>
+        <ol class="lead">
+          <li>
+            Build the \( n \times n \) kernel matrix \( K_{il} = k(\mathbf{x}_i,
+            \mathbf{x}_l) \), here the Gaussian (RBF) kernel \( e^{-\gamma\|\mathbf{x}_i -
+            \mathbf{x}_l\|^2} \).
+          </li>
+          <li>
+            Center it, the feature-space version of subtracting the mean: \(
+            \tilde{K} = K - \mathbf{1}K - K\mathbf{1} + \mathbf{1}K\mathbf{1} \), where \(
+            \mathbf{1} \) is the \( n \times n \) matrix with every entry \( 1/n \).
+          </li>
+          <li>
+            Take the top eigenvectors \( \boldsymbol{\alpha}_j \) (unit length) and
+            eigenvalues \( \mu_j \) of \( \tilde{K} \). Point \( i \)'s score on
+            component \( j \) is \( \sqrt{\mu_j}\,\alpha_{ij} \).
+          </li>
+        </ol>
+        <p class="lead">
+          The kernel matrix is \( n \times n \), so kernel PCA gets expensive for
+          large data sets, and \( \gamma \) has to be tuned.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Two rings (left). Right: every point's score on the first component,
+            spread out vertically only so the dots don't overlap. Linear PCA
+            leaves the rings mixed; kernel PCA lines them up.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">method</span>
+              <button class="pill-btn" data-kp="linear">linear PCA</button>
+              <button class="pill-btn active" data-kp="kernel">kernel PCA</button></span>
+            <label id="kpGWrap">γ = <span class="readout" id="kpGVal"></span><input type="range" id="kpG" min="0.05" max="3" step="0.05" value="0.5" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="kpPlot"></div>
+            <div id="kpProj"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="kpOut"></span></p>
+        </div>
+        <h2>Probabilistic PCA</h2>
+        <p class="lead">
+          PCA can also be written as a generative model: each point comes from
+          \( k \) hidden Gaussian variables \( \mathbf{z} \sim \mathcal{N}(\mathbf{0}, I) \)
+          through \( \mathbf{x} = W\mathbf{z} + \boldsymbol{\mu} + \boldsymbol{\varepsilon} \), with
+          isotropic noise \( \boldsymbol{\varepsilon} \sim \mathcal{N}(\mathbf{0}, \sigma^2 I) \).
+          Tipping and Bishop (1999) showed that the maximum-likelihood \( W \)
+          spans the same subspace as the top \( k \) principal components, and \(
+          \sigma^2 \) is the average of the discarded eigenvalues. The payoff is a
+          proper likelihood: missing values, mixtures of PCA models, and a
+          principled comparison of different \( k \).
+        </p>
+        <h2>Autoencoders</h2>
+        <p class="lead">
+          A neural network trained to squeeze its input through a narrow middle
+          layer and rebuild it is an <b>autoencoder</b>. With linear layers and
+          squared reconstruction error, the best it can do is exactly View 2, so
+          it learns the principal subspace (Baldi and Hornik, 1989). Nonlinear
+          layers let it learn curved structure: deep autoencoders are a
+          nonlinear generalization of PCA, covered in the Deep Learning section.
+        </p>
+        <p class="takeaway">
+          PCA finds orthogonal directions, ordered by how much of the data's
+          variance they capture. Two goals, keeping the most variance and losing
+          the least in reconstruction, give the same answer: the top
+          eigenvectors of the covariance matrix, with the variance captured by
+          each equal to its eigenvalue and the error equal to the eigenvalues
+          discarded. In practice it is computed with the SVD of the centered
+          data. Center, and usually standardize, first; choose k with a scree
+          plot, a cumulative threshold or cross-validation; and remember that it
+          ignores labels and sees only linear structure.
+        </p>
+        <p class="refs">
+          <b>References:</b> Deisenroth, Faisal &amp; Ong, <i>Mathematics for
+          Machine Learning</i>, chapter on dimensionality reduction with PCA;
+          Hastie, Tibshirani &amp; Friedman, <i>The Elements of Statistical
+          Learning</i>, sections on principal components and kernel principal
+          components; Strang, <i>Linear Algebra and Its Applications</i>, on the
+          singular value decomposition; Pearson, "On lines and planes of closest
+          fit to systems of points in space" (1901); Hotelling, "Analysis of a
+          complex of statistical variables into principal components" (1933);
+          Schölkopf, Smola &amp; Müller, "Nonlinear component analysis as a kernel
+          eigenvalue problem" (1998); Tipping &amp; Bishop, "Probabilistic principal
+          component analysis" (1999); Baldi &amp; Hornik, "Neural networks and
+          principal component analysis" (1989).
+        </p>
+        <nav class="page-nav">
+          <a href="../kmeans/kmeans.html">← K-Means</a>
+          <span class="soon">Next: t-SNE (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+    </main>
+
+    <script src="../../js/article.js"></script>
+    <script src="pca.js"></script>
+  </body>
+</html>

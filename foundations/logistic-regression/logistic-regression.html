@@ -194,7 +194,7 @@
             \( \sigma(0) = \tfrac{1}{2} \): log-odds of zero means a 50/50
             call.
           </li>
-          <li>\( \sigma(-\eta) = 1 - \sigma(\eta) \): the curve is symmetric.</li>
+          <li>\( \sigma(-\eta) = 1 - \sigma(\eta) \): the curve is symmetric about the point \( (0, \tfrac12) \). Turn it half a turn around that point and it lands on itself, so a log-odds of \( -2 \) is as far below \( \tfrac12 \) as \( +2 \) is above it.</li>
           <li>
             Its derivative is \( \sigma'(\eta) = \frac{e^{-\eta}}{(1 +
             e^{-\eta})^2} = \sigma(\eta)\,\big(1 - \sigma(\eta)\big) \). The
@@ -378,7 +378,7 @@
             in-between colors shrink as ‖β‖ grows. Then jump to the
             maximum-likelihood fit.
           </p>
-          <div class="ctrl-row">
+          <div class="ctrl-row ctrl-sticky">
             <label
               >direction of β: <span class="readout" id="bdThetaVal"></span>
               <input type="range" id="bdTheta" min="0" max="359" step="1" value="120"
@@ -399,6 +399,17 @@
             <span>ℓ = <span class="readout" id="bdLL"></span></span>
             <span>accuracy = <span class="readout" id="bdAcc"></span></span>
           </div>
+          <p class="viz-caption below">
+            The same model with the same sliders, seen in 3-D. Top: the
+            probability p(x) as a surface over the plane, with class 1 points
+            sitting at height 1 and class 0 at height 0, and the boundary as the
+            line where the surface crosses ½. Drag to rotate. Below: the surface
+            cut along β, so p is plotted against each point's signed distance from
+            the boundary. Increase ‖β‖ and the surface turns from a gentle ramp
+            into a cliff; the dashed tangent shows the slope ‖β‖/4.
+          </p>
+          <div id="bound3d" style="min-height: 480px"></div>
+          <div id="boundS" style="min-height: 380px; margin-top: 12px"></div>
         </div>
         <p class="lead">
           The cut-off does not have to be \( \tfrac{1}{2} \). In medical
@@ -759,9 +770,22 @@
 
         <h2>Reading a coefficient</h2>
         <p class="lead">
-          Increase \( x_j \) by one unit, holding the others fixed. The
+          First, note that the odds are a single exponential, with no
+          denominator left over. With \( p = \dfrac{e^{\eta}}{1 + e^{\eta}} \),
+          we have \( 1 - p = \dfrac{1}{1 + e^{\eta}} \), and dividing, the \( 1 +
+          e^{\eta} \) cancels:
+        </p>
+        <div class="math-center">
+          $$ \text{odds} = \frac{p}{1 - p} = \frac{e^{\eta}/(1 +
+          e^{\eta})}{1/(1 + e^{\eta})} = e^{\eta} = e^{\beta_0 + \beta_1x_1 + \dots +
+          \beta_px_p} $$
+        </div>
+        <p class="lead">
+          (This is just the log-odds definition \( \log\frac{p}{1-p} = \eta \) undone.)
+          Now increase \( x_j \) by one unit, holding the others fixed. The
           log-odds increase by exactly \( \beta_j \), so the odds are
-          <b>multiplied</b> by \( e^{\beta_j} \):
+          <b>multiplied</b> by \( e^{\beta_j} \): every other term in the exponent
+          is the same on top and bottom and cancels.
         </p>
         <div class="math-center">
           $$ \frac{\text{odds}(x_j + 1)}{\text{odds}(x_j)} =
@@ -807,6 +831,32 @@
           c\boldsymbol{\beta} \) with \( c \to \infty \) pushes every \( p_i \)
           closer to its correct 0 or 1, and \( \ell \) creeps up toward 0
           without ever reaching it. <b>No finite maximum exists.</b>
+        </p>
+        <p class="lead">
+          Why is that a problem? The likelihood is a product of probabilities,
+          so it can never exceed 1, and for any finite \( \boldsymbol{\beta} \) every \(
+          p_i \) lies strictly between 0 and 1, so it never actually reaches 1
+          either. What matters is what happens as \( \boldsymbol{\beta} \) grows:
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Overlapping classes:</b> stretching \( \boldsymbol{\beta} \) in any
+            direction eventually makes some point a confident mistake, so the
+            likelihood rises and then falls. A best point exists at a finite \(
+            \boldsymbol{\beta} \), and the fit converges there.
+          </li>
+          <li>
+            <b>Separable classes:</b> along the separating direction the
+            likelihood only ever rises toward 1. Wherever the optimizer stops,
+            a slightly longer \( \boldsymbol{\beta} \) is better, so it keeps going:
+            the coefficients grow, the model becomes ever more confident, and
+            it only stops when it runs out of iterations.
+          </li>
+        </ul>
+        <p class="lead">
+          A penalty on \( \|\boldsymbol{\beta}\| \) fixes this: far out, the
+          likelihood's gains become tiny while the penalty keeps growing, so
+          the two balance at a finite point.
         </p>
         <div class="viz-box">
           <p class="viz-caption">

@@ -158,8 +158,7 @@
           <b>LDA</b> assumes every class is Gaussian with its own mean \(
           \boldsymbol{\mu}_k \) but a <b>common covariance matrix</b> \( \Sigma \). In the log
           of \( \pi_k f_k(\mathbf{x}) \), the quadratic term \( -\tfrac12\mathbf{x}^\top\Sigma^{-1}\mathbf{x}
-          \) is the same for every class and drops out of any comparison. What
-          remains, ESL's <b>linear discriminant function</b>, is linear in \(
+          \) is the same for every class and drops out of any comparison. What remains, the <b>linear discriminant function</b>, is linear in \(
           \mathbf{x} \):
         </p>
         <div class="math-center">
@@ -222,10 +221,8 @@
         </div>
         <p class="lead">
           QDA's boundaries are curves (ellipses, parabolas, hyperbolas), but each
-          class now needs its own \( d \times d \) covariance matrix. ESL counts
-          about \( d(d + 3)/2 \) parameters per class comparison, against \( d + 1 \)
-          for LDA, so QDA needs much more data to estimate reliably. ESL's
-          <b>regularized discriminant analysis</b> blends the two, shrinking each
+          class now needs its own \( d \times d \) covariance matrix. That means about \( d(d + 3)/2 \) parameters per class comparison, against \( d + 1 \)
+          for LDA, so QDA needs much more data to estimate reliably. <b>Regularized discriminant analysis</b> blends the two, shrinking each
           class covariance toward the pooled one:
         </p>
         <div class="math-center">
@@ -260,7 +257,7 @@
           <p class="viz-caption below"><span class="readout" id="qdaOut"></span></p>
         </div>
         <p class="lead">
-          ESL reports a remarkable track record for these simple tools: in the
+          These simple tools have a remarkable track record: in the
           large STATLOG comparison, LDA was among the top three classifiers on 7
           of 22 datasets, QDA on 4, and one of the pair on 10. Their explanation
           is not that real data are Gaussian. It is bias and variance: the data
@@ -286,8 +283,7 @@
           asked: which direction \( \mathbf{a} \) should we project the data onto, \(
           z = \mathbf{a}^\top\mathbf{x} \), so that the classes are as separated as
           possible? Spreading the class means apart is not enough, because the
-          classes also have spread of their own. ESL phrases Fisher's criterion
-          as maximizing the between-class variance relative to the within-class
+          classes also have spread of their own. Fisher's criterion is to maximize the between-class variance relative to the within-class
           variance, a <b>Rayleigh quotient</b>:
         </p>
         <div class="math-center">
@@ -322,7 +318,7 @@
         <h2>Reduced-rank LDA: supervised dimension reduction</h2>
         <p class="lead">
           With \( K \) classes, the \( K \) class means span a space of at most \( K - 1 \)
-          dimensions, and ESL shows that LDA only ever needs that subspace.
+          dimensions, and LDA only ever needs that subspace.
           Fisher's directions (the leading eigenvectors of \( S_W^{-1}S_B \)) give
           the best \( L \)-dimensional view for separating the classes: two
           "discriminant coordinates" for three classes, however many features
@@ -359,7 +355,7 @@
         </aside>
         <p class="lead">
           For two classes, LDA's log-odds is linear in \( \mathbf{x} \), exactly the
-          form of logistic regression. ESL explains the difference: logistic
+          form of logistic regression. The difference: logistic
           regression fits the coefficients by maximizing the <i>conditional</i>
           likelihood \( P(y \mid \mathbf{x}) \) and leaves the distribution of \( \mathbf{x} \)
           unspecified, while LDA fits the <i>full</i> joint likelihood under the
@@ -368,15 +364,13 @@
         <ul class="lead">
           <li>
             <b>If the data really are Gaussian</b>, LDA uses that extra
-            information and estimates the boundary with lower variance. ESL
-            cites a loss of efficiency of about 30% for ignoring it: logistic
+            information and estimates the boundary with lower variance. Ignoring it costs about 30% in efficiency: logistic
             regression needs roughly 30% more data to do as well.
           </li>
           <li>
             <b>LDA uses every point</b> to estimate the means and the covariance,
             including points far from the boundary that logistic regression
-            hardly weights. So, in ESL's words, LDA is not robust to gross
-            outliers.
+            hardly weights. So LDA is not robust to gross outliers.
           </li>
           <li>
             <b>Perfectly separable data</b> break logistic regression (its
@@ -401,8 +395,7 @@
           <p class="viz-caption below"><span class="readout" id="olOut"></span></p>
         </div>
         <p class="lead">
-          ESL's overall verdict: logistic regression is generally the safer,
-          more robust choice, but in their experience the two give very similar
+          The overall verdict: logistic regression is generally the safer, more robust choice, but in practice the two give very similar
           results, even when LDA's assumptions are clearly violated.
         </p>
         <h2>In practice</h2>

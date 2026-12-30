@@ -923,3 +923,18 @@ input[type="range"] {
 /* long inline formulas in key notes: shrink to fit instead of overflowing */
 .key-note mjx-container svg { max-width: 100%; height: auto; }
 .key-note li { overflow-wrap: anywhere; }
+
+/* =========================
+   STICKY CONTROLS: a slider row that stays in view while
+   the reader scrolls through the figures it drives
+========================= */
+.ctrl-row.ctrl-sticky {
+  position: sticky;
+  top: 10px;
+  z-index: 30;
+  background: #050c1f;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 12px;
+  padding: 10px 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}

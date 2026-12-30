@@ -156,17 +156,58 @@
         </p>
         <h2>Distance from a point to the hyperplane</h2>
         <p class="lead">
-          Take any point \( x \) and drop it straight onto the plane at \( x_0
-          \). The step is along the unit normal: \( x = x_0 + d\,
-          \boldsymbol{\beta}/\|\boldsymbol{\beta}\| \), where \( d \) is the
-          signed distance. Apply \( f \) to both sides and use \( f(x_0) = 0
-          \):
+          Write \( \mathbf{n} = \boldsymbol{\beta}/\|\boldsymbol{\beta}\| \) for the
+          <b>unit normal</b>: the same direction as \( \boldsymbol{\beta} \), but length
+          1. Take any point \( x \), and let \( x_0 \) be the point of the
+          hyperplane closest to it, the <b>foot</b> of the perpendicular. To get
+          from \( x_0 \) to \( x \) you walk straight along the normal, some signed
+          distance \( d \) (positive on the side \( \boldsymbol{\beta} \) points to,
+          negative on the other):
         </p>
         <div class="math-center">
-          $$ f(x) = \boldsymbol{\beta}^T x_0 + \beta_0 + d\,
-          \frac{\boldsymbol{\beta}^T\boldsymbol{\beta}}{\|\boldsymbol{\beta}\|} =
-          0 + d\,\|\boldsymbol{\beta}\| \;\;\Rightarrow\;\; d = \frac{f(x)}{\|
-          \boldsymbol{\beta}\|} $$
+          $$ x = x_0 + d\,\mathbf{n} $$
+        </div>
+        <p class="lead">
+          Now evaluate \( f \) at both ends. Substituting and splitting the sum:
+        </p>
+        <div class="math-center">
+          $$ f(x) = \boldsymbol{\beta}^T(x_0 + d\,\mathbf{n}) + \beta_0 =
+          \underbrace{\boldsymbol{\beta}^T x_0 + \beta_0}_{f(x_0)\,=\,0} +
+          d\,\boldsymbol{\beta}^T\mathbf{n} $$
+        </div>
+        <p class="lead">
+          The first part is \( f(x_0) \), which is 0 because \( x_0 \) lies on the
+          hyperplane. The second needs \( \boldsymbol{\beta}^T\mathbf{n} =
+          \boldsymbol{\beta}^T\boldsymbol{\beta}/\|\boldsymbol{\beta}\| =
+          \|\boldsymbol{\beta}\|^2/\|\boldsymbol{\beta}\| = \|\boldsymbol{\beta}\| \). So
+        </p>
+        <div class="math-center">
+          $$ f(x) = d\,\|\boldsymbol{\beta}\| \qquad\Longrightarrow\qquad d =
+          \frac{f(x)}{\|\boldsymbol{\beta}\|} $$
+        </div>
+        <p class="lead">
+          In words: \( f(x) \) <i>is</i> a distance, just measured in the wrong
+          units. Every step of length 1 away from the hyperplane raises \( f \) by
+          \( \|\boldsymbol{\beta}\| \), so the lines \( f = 1, 2, 3, \dots \) are spaced \(
+          1/\|\boldsymbol{\beta}\| \) apart, and dividing by \( \|\boldsymbol{\beta}\| \)
+          converts \( f \) back into an ordinary distance.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Move the point x and the hyperplane. The dashed segment from the foot
+            x₀ to x has length |d| and runs along the unit normal n (green, length
+            1). Faint lines mark f = ±1, ±2, ±3: they sit 1/‖β‖ apart, so
+            changing ‖β‖ changes f(x) but not the distance d. (The shift is set in distance units, β₀/‖β‖, so the line stays put when ‖β‖ changes.)
+          </p>
+          <div class="ctrl-row ctrl-sticky">
+            <label>point x₁ = <span class="readout" id="distX1Val"></span><input type="range" id="distX1" min="-3.5" max="3.5" step="0.05" value="1.6" /></label>
+            <label>point x₂ = <span class="readout" id="distX2Val"></span><input type="range" id="distX2" min="-3.5" max="3.5" step="0.05" value="1.8" /></label>
+            <label>direction of β = <span class="readout" id="distAngVal"></span><input type="range" id="distAng" min="0" max="360" step="1" value="35" /></label>
+            <label>‖β‖ = <span class="readout" id="distLenVal"></span><input type="range" id="distLen" min="0.3" max="3" step="0.05" value="1" /></label>
+            <label>shift β₀/‖β‖ = <span class="readout" id="distB0Val"></span><input type="range" id="distB0" min="-3" max="3" step="0.05" value="0.5" /></label>
+          </div>
+          <div id="distPlot" style="min-height: 460px"></div>
+          <p class="viz-caption below"><span class="readout" id="distOut"></span></p>
         </div>
         <p class="lead">
           For a correctly classified point, \( y_i \) and \( f(x_i) \) have the
@@ -274,6 +315,119 @@
           maximum over \( \boldsymbol{\alpha} \ge 0 \).
         </p>
 
+        <h2>A one-number example</h2>
+        <p class="lead">
+          The SVM has many unknowns, but the whole mechanism shows up with one.
+          Minimize \( \tfrac12 w^2 \) subject to one constraint \( w - c \ge 0 \)
+          (think of it as "the single training point must be at least distance
+          1 from the line"). The Lagrangian is
+        </p>
+        <div class="math-center">
+          $$ L(w, \alpha) = \tfrac12 w^2 - \alpha\,(w - c), \qquad \alpha \ge 0 $$
+        </div>
+        <p class="lead">
+          Picture two players. The <b>minimizer</b> chooses \( w \) to make \( L \)
+          small. The <b>maximizer</b> chooses the price \( \alpha \ge 0 \) charged
+          for the constraint, to make \( L \) large:
+        </p>
+        <ul class="lead">
+          <li>
+            If \( w \) breaks the constraint (\( w &lt; c \)), the bracket \( w - c \)
+            is negative, so \( -\alpha(w - c) \) is positive and the maximizer
+            can make \( L \) as large as it likes by raising \( \alpha \). Breaking
+            the constraint is never worth it.
+          </li>
+          <li>
+            If \( w \) satisfies it with room to spare (\( w &gt; c \)), the bracket
+            is positive, and any \( \alpha &gt; 0 \) only lowers \( L \), so the
+            maximizer's best price is \( \alpha = 0 \): the constraint costs nothing.
+          </li>
+        </ul>
+        <p class="lead">
+          For each price, the minimizer's best reply comes from \( \partial L/\partial
+          w = w - \alpha = 0 \), so \( w = \alpha \). Putting that back gives the
+          value the maximizer can guarantee, the <b>dual function</b>
+        </p>
+        <div class="math-center">
+          $$ D(\alpha) = \min_w L(w, \alpha) = -\tfrac12\alpha^2 + \alpha c $$
+        </div>
+        <p class="lead">
+          which the maximizer pushes as high as possible. When the unconstrained
+          minimum \( w = 0 \) breaks the constraint (\( c &gt; 0 \)), the best price is
+          \( \alpha^* = c \), the minimizer's reply is \( w^* = c \), exactly on the
+          edge of the allowed region, and \( D(\alpha^*) = \tfrac12 c^2 \) equals the
+          true constrained minimum. When the unconstrained minimum is already
+          allowed (\( c \le 0 \)), the best price is \( \alpha^* = 0 \) and the
+          constraint plays no role. These are the two cases of
+          <b>complementary slackness</b>: a constraint either holds with no room
+          to spare and gets a positive price, or holds with room to spare and
+          gets price 0. In the SVM, the first kind are the support vectors.
+        </p>
+        <h2>Why the dual is a lower bound</h2>
+        <p class="lead">
+          Two facts explain why the game works. First, the maximizer's best
+          reply turns \( L \) back into the original problem:
+        </p>
+        <div class="math-center">
+          $$ \max_{\alpha \ge 0} L(w, \alpha) = \begin{cases} \tfrac12 w^2 &amp; \text{if }
+          w \ge c \;\;(\text{best } \alpha = 0) \\ +\infty &amp; \text{if } w &lt; c \end{cases} $$
+        </div>
+        <p class="lead">
+          so minimizing this over \( w \), \( \min_w \max_{\alpha} L \), is exactly the
+          constrained problem: the infinite penalty rules out every forbidden \(
+          w \). Second, every price gives a <b>lower bound</b> on the answer. Take
+          any \( \alpha \ge 0 \) and any allowed \( w \) (so \( w - c \ge 0 \)). Then \(
+          -\alpha(w - c) \le 0 \), and
+        </p>
+        <div class="math-center">
+          $$ D(\alpha) = \min_{w'} L(w', \alpha) \;\le\; L(w, \alpha) = \tfrac12 w^2 -
+          \alpha(w - c) \;\le\; \tfrac12 w^2 $$
+        </div>
+        <p class="lead">
+          This holds for every allowed \( w \), so in particular for the best one: \(
+          D(\alpha) \le p^* \), the constrained minimum. This is <b>weak
+          duality</b>, and it is why the maximizer pushes \( D(\alpha) \) <i>up</i>:
+          it is raising a floor under the answer. In the figure, the blue dual
+          curve never rises above the dotted line. For convex problems like this
+          one and the SVM, the floor reaches the answer, \( \max_\alpha D(\alpha) = p^*
+          \) (<b>strong duality</b>), which is why solving the dual gives the
+          primal solution (the general statement, and when it can fail, is on
+          the <a href="../optimization/optimization.html#duality">Optimization</a>
+          page):
+        </p>
+        <div class="math-center">
+          $$ \max_{\alpha \ge 0}\,\min_{w} L \;=\; \min_{w}\,\max_{\alpha \ge 0} L $$
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: the objective ½w² (purple), the allowed region w ≥ c (shaded),
+            and, dashed, the Lagrangian L(w, α) for the current price α with its
+            minimum. Middle: the dual function D(α): the best value the
+            maximizer can guarantee at each price. Right: the whole surface
+            L(w, α), with the valley of best replies w = α (amber) and the saddle
+            point (drag to rotate). Slide α and watch the dashed curve's minimum
+            land on the edge exactly when D(α) peaks.
+          </p>
+          <div class="ctrl-row ctrl-sticky">
+            <label>price α = <span class="readout" id="lgAVal"></span><input type="range" id="lgA" min="0" max="2.5" step="0.05" value="0.3" /></label>
+            <span class="pill-group"><span class="lbl">constraint</span>
+              <button class="pill-btn active" data-lgc="1">w ≥ 1 (active)</button>
+              <button class="pill-btn" data-lgc="-0.5">w ≥ −0.5 (inactive)</button></span>
+          </div>
+          <div class="viz-row">
+            <div id="lgPrimal"></div>
+            <div id="lgDual"></div>
+          </div>
+          <div id="lg3d" style="min-height: 440px; margin-top: 12px"></div>
+          <p class="viz-caption below"><span class="readout" id="lgOut"></span></p>
+        </div>
+        <p class="lead">
+          The SVM is the same game with one price \( \alpha_i \) per training
+          point. Steps 1 to 3 below play it out: the minimizer's best reply over \(
+          \boldsymbol{\beta}, \beta_0 \), then the maximizer's problem over \(
+          \boldsymbol{\alpha} \).
+        </p>
+
         <h2>Step 1: minimize over β and β₀</h2>
         <p class="lead">Set the derivatives to zero:</p>
         <div class="math-center">
@@ -321,11 +475,77 @@
 
         <h2>Why the dual gives the same answer</h2>
         <p class="lead">
-          For any feasible \( \boldsymbol{\alpha} \), \( L_D \) is a lower
-          bound on the primal objective (weak duality). Because our problem is
-          a convex QP with linear constraints, the bound is tight: the
-          optimal values are equal (<b>strong duality</b>), and the optimum is
-          characterized by the <b>Karush–Kuhn–Tucker (KKT) conditions</b>:
+          Name the two best values. Let \( p^* = \tfrac12\|\boldsymbol{\beta}^*\|^2 \)
+          be the <b>primal optimum</b>: the smallest value of \(
+          \tfrac12\|\boldsymbol{\beta}\|^2 \) over all \( (\boldsymbol{\beta}, \beta_0)
+          \) that satisfy every constraint \( y_i f(x_i) \ge 1 \), reached at \(
+          (\boldsymbol{\beta}^*, \beta_0^*) \). Let \( d^* = L_D(\boldsymbol{\alpha}^*)
+          \) be the <b>dual optimum</b>: the largest value of \( L_D \) over all
+          \( \boldsymbol{\alpha} \ge 0 \) with \( \sum_i \alpha_i y_i = 0 \), reached
+          at \( \boldsymbol{\alpha}^* \).
+        </p>
+        <p class="lead">
+          <b>Weak duality: \( d^* \le p^* \).</b> Take any feasible \(
+          \boldsymbol{\alpha} \) and any feasible \( (\boldsymbol{\beta}, \beta_0) \).
+          Recall that \( L_D(\boldsymbol{\alpha}) \) is the <i>minimum</i> of \( L_P \)
+          over \( (\boldsymbol{\beta}, \beta_0) \) (that is how we got it in Step 2),
+          so it can be no bigger than \( L_P \) at this particular point:
+        </p>
+        <div class="math-center">
+          $$ L_D(\boldsymbol{\alpha}) \;\le\; L_P(\boldsymbol{\beta}, \beta_0,
+          \boldsymbol{\alpha}) \;=\; \tfrac12\|\boldsymbol{\beta}\|^2 -
+          \sum_i \underbrace{\alpha_i}_{\ge 0}\,\underbrace{[\,y_i f(x_i) - 1\,]}_{\ge 0}
+          \;\le\; \tfrac12\|\boldsymbol{\beta}\|^2 $$
+        </div>
+        <p class="lead">
+          The last step holds because each \( \alpha_i \ge 0 \) and each bracket is
+          \( \ge 0 \) for a feasible point, so we subtract something non-negative.
+          This is true for every feasible pair, so it holds for the best ones: \(
+          d^* \le p^* \). Every dual value is a floor under the primal answer,
+          and the difference \( p^* - d^* \) is called the <b>duality gap</b>.
+        </p>
+        <p class="lead">
+          <b>Strong duality: \( d^* = p^* \).</b> Because the objective \(
+          \tfrac12\|\boldsymbol{\beta}\|^2 \) is convex and every constraint is linear,
+          the gap is zero whenever the data are separable (so that at least one
+          feasible point exists; this is Slater's condition, see the
+          <a href="../optimization/optimization.html#duality">Optimization</a> page).
+          In symbols, "the optimal values are equal" means
+        </p>
+        <div class="math-center">
+          $$ L_D(\boldsymbol{\alpha}^*) \;=\; \tfrac12\|\boldsymbol{\beta}^*\|^2 $$
+        </div>
+        <p class="lead">
+          The highest the floor can be raised touches the lowest the primal can
+          go. That is why solving the dual (a problem in \( \boldsymbol{\alpha} \)
+          only) gives the exact SVM, not just a bound: from \( \boldsymbol{\alpha}^*
+          \) we read off \( \boldsymbol{\beta}^* = \sum_i \alpha_i^* y_i x_i \).
+        </p>
+        <p class="lead">
+          <b>What a zero gap forces.</b> Write the chain above at the two optima, \(
+          \boldsymbol{\alpha}^* \) and \( (\boldsymbol{\beta}^*, \beta_0^*) \). Its two
+          ends are now equal, so both "\( \le \)" signs must be "\( = \)":
+        </p>
+        <ul class="lead">
+          <li>The first equality says \( (\boldsymbol{\beta}^*, \beta_0^*) \) minimizes
+            \( L_P(\cdot, \boldsymbol{\alpha}^*) \), so the gradient of \( L_P \) is zero
+            there: \( \partial L_P/\partial\boldsymbol{\beta} = 0 \) gives \(
+            \boldsymbol{\beta}^* = \sum_i \alpha_i^* y_i x_i \) and \( \partial
+            L_P/\partial\beta_0 = 0 \) gives \( \sum_i \alpha_i^* y_i = 0 \). These are
+            the <b>stationarity</b> results of Step 1.</li>
+          <li>The second equality says \( \sum_i \alpha_i^*[\,y_i f(x_i) - 1\,] = 0
+            \). Every term in this sum is \( \ge 0 \), and a sum of non-negative
+            terms is zero only if <i>every</i> term is zero: \( \alpha_i^*[\,y_i
+            f(x_i) - 1\,] = 0 \) for each \( i \). That is <b>complementary
+            slackness</b>. (Don't confuse this sum with \( \sum_i \alpha_i y_i = 0
+            \): there each \( \alpha_i \) is multiplied by the label \( y_i = \pm 1 \),
+            so terms of opposite sign can cancel and no single term is forced to
+            zero.)</li>
+        </ul>
+        <p class="lead">
+          Add the two feasibility requirements and we have the full list of
+          conditions that characterize the optimum, the
+          <b>Karush–Kuhn–Tucker (KKT) conditions</b>:
         </p>
         <div class="table-wrap">
           <table class="data-table">

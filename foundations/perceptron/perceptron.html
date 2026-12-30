@@ -142,7 +142,7 @@
           </ul>
         </aside>
         <p class="lead">
-          ESL describes the perceptron as trying to find a separating line by
+          The perceptron tries to find a separating line by
           minimizing how far the misclassified points are on the wrong side.
           With labels \( y_i \in \{-1, +1\} \), a point is misclassified exactly when \(
           y_i(\mathbf{w}^\top\mathbf{x}_i + b) &lt; 0 \), so the criterion is
@@ -163,29 +163,87 @@
           \rho\,y_i \qquad \text{(only when point } i \text{ is misclassified)} $$
         </div>
         <p class="lead">
-          The learning rate \( \rho \) can be set to 1 without loss of generality,
-          as ESL notes, since rescaling \( \mathbf{w} \) and \( b \) does not move the line.
-          The rule is easy to picture: a +1 point on the wrong side pulls \(
-          \mathbf{w} \) toward itself (\( \mathbf{w} + \mathbf{x} \)), a −1 point pushes it away,
-          and after the update the point's score has improved by \( \|\mathbf{x}\|^2 + 1
-          \). Correctly classified points are ignored entirely.
+          The learning rate \( \rho \) can be set to 1 without loss of generality
+          (starting from \( \mathbf{w} = \mathbf{0}, b = 0 \)): a different \( \rho \) just rescales every \( \mathbf{w} \) and \( b \), and rescaling
+          does not move the line. For the picture, take \( b = 0 \), so the
+          boundary passes through the origin and a point's <b>score</b> is \(
+          \mathbf{w}^\top\mathbf{x} \): positive means "predict +1", negative means "predict
+          −1". A mistake can happen in only two ways.
+        </p>
+        <div class="viz-row">
+          <div class="viz-box" style="margin-top: 0; min-height: 0">
+            <p class="lead">
+              <b>Case 1: a +1 point predicted −1.</b> Its score is negative, \(
+              \mathbf{w}^\top\mathbf{x} &lt; 0 \): \( \mathbf{w} \) points away from it. The
+              update <b>adds</b> the point:
+            </p>
+            <div class="math-center">
+              $$ \mathbf{w} \leftarrow \mathbf{w} + \mathbf{x} $$
+              $$ (\mathbf{w} + \mathbf{x})^\top\mathbf{x} = \mathbf{w}^\top\mathbf{x} +
+              \|\mathbf{x}\|^2 $$
+            </div>
+            <p class="lead">
+              The score goes <b>up</b> by \( \|\mathbf{x}\|^2 \), toward positive. \(
+              \mathbf{w} \) swings <b>toward</b> the point, and the boundary turns so
+              the point moves toward the +1 side.
+            </p>
+          </div>
+          <div class="viz-box" style="margin-top: 0; min-height: 0">
+            <p class="lead">
+              <b>Case 2: a −1 point predicted +1.</b> Its score is positive, \(
+              \mathbf{w}^\top\mathbf{x} &gt; 0 \): \( \mathbf{w} \) points toward it. The
+              update <b>subtracts</b> the point:
+            </p>
+            <div class="math-center">
+              $$ \mathbf{w} \leftarrow \mathbf{w} - \mathbf{x} $$
+              $$ (\mathbf{w} - \mathbf{x})^\top\mathbf{x} = \mathbf{w}^\top\mathbf{x} -
+              \|\mathbf{x}\|^2 $$
+            </div>
+            <p class="lead">
+              The score goes <b>down</b> by \( \|\mathbf{x}\|^2 \), toward negative. \(
+              \mathbf{w} \) swings <b>away from</b> the point, and the boundary turns
+              so the point moves toward the −1 side.
+            </p>
+          </div>
+        </div>
+        <p class="lead">
+          Both cases are the single rule \( \mathbf{w} \leftarrow \mathbf{w} +
+          y\,\mathbf{x} \), with the score moving by \( y\,\|\mathbf{x}\|^2 \): always in
+          the direction of the correct label. Correctly classified points are
+          ignored entirely. One update may not be enough to fix the point, and
+          it can break others, but on separable data the next section shows the
+          mistakes must run out. (With a bias, \( b \leftarrow b + y \) as well, and the
+          score moves by \( y(\|\mathbf{x}\|^2 + 1) \).)
         </p>
         <div class="viz-box">
           <p class="viz-caption">
-            40 separable flights and a random starting line. Each step finds the
-            next misclassified point (red ring) and adds y·x to the weights; the
-            grey arrow is the old weight direction and the green arrow the new
-            one. Faint dotted lines show the last few boundaries.
+            40 separable flights and a random starting line. To keep the picture
+            simple, this figure fixes b = 0, so every boundary passes through
+            the origin and w starts there too. Each update is shown in four
+            steps: (1) the next misclassified point; (2) that point as a vector x
+            from the origin; (3) y·x added to w tip to tail, giving the new w;
+            (4) the new boundary, perpendicular to the new w. All arrows are drawn at their true length (the
+            view zooms out if w grows long), so the added arrow is exactly x
+            slid to the tip of w. Faint dotted lines show the last few boundaries.
           </p>
           <div class="ctrl-row">
             <button class="pill-btn" id="lrPlay">▶ Learn</button>
-            <button class="pill-btn" id="lrStep">One update</button>
+            <button class="pill-btn" id="lrStep">Next step</button>
             <button class="pill-btn" id="lrNew">New random start</button>
             <span class="readout" id="lrW"></span>
           </div>
           <div id="lrPlot" style="min-height: 500px"></div>
           <p class="viz-caption below"><span class="readout" id="lrOut"></span></p>
         </div>
+        <p class="lead">
+          <b>What about b?</b> The figure fixes \( b = 0 \) to keep the picture
+          clean. With a bias, append a constant 1 to every input, \( \tilde{\mathbf{x}}
+          = (1, x_1, x_2) \), and put \( b \) into the weights, \( \tilde{\mathbf{w}} = (b,
+          w_1, w_2) \). Then \( \tilde{\mathbf{w}}^\top\tilde{\mathbf{x}} = \mathbf{w}^\top\mathbf{x}
+          + b \), and the update \( \tilde{\mathbf{w}} \leftarrow \tilde{\mathbf{w}} +
+          y\tilde{\mathbf{x}} \) is exactly the same picture one dimension up: it
+          also gives \( b \leftarrow b + y \).
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -194,47 +252,127 @@
         <aside class="key-note" aria-label="Key points">
           <div class="key-note-title">📌 Key points</div>
           <ul>
-            <li>Separable data: finitely many mistakes, guaranteed</li>
-            <li>Novikoff: mistakes ≤ (R/γ)²</li>
-            <li>R = data radius, γ = margin of the best separator</li>
+            <li>Separable data: the perceptron always stops, after at most \( (R/\gamma)^2 \) updates</li>
+            <li>\( R \) = size of the data, \( \gamma \) = margin of a perfect separator</li>
+            <li>Each update: alignment with \( \mathbf{u} \) grows by \( \ge \gamma \), length² by \( \le R^2 \)</li>
             <li>Small gap ⇒ potentially very many updates</li>
+            <li>Not separable: never stops on its own, only at the iteration limit</li>
           </ul>
         </aside>
         <p class="lead">
           If some line separates the classes, the perceptron is guaranteed to
-          find one in a finite number of updates. The classic bound, due to
-          Novikoff (1962), even says how many. Fold the bias into the weights by
-          appending a 1 to every input, let \( R = \max_i\|\mathbf{x}_i\| \), and suppose a unit
-          vector \( \mathbf{u} \) separates the data with margin \( \gamma \): \(
-          y_i\,\mathbf{u}^\top\mathbf{x}_i \ge \gamma \) for every \( i \). Starting from \( \mathbf{w} =
-          \mathbf{0} \), after \( k \) updates:
+          stop: after a finite number of updates it makes no more mistakes. A
+          classic result by Novikoff (1962) even says how many updates it can
+          take at most. As in the figure above, take \( b = 0 \) (a bias can be
+          folded in by appending a 1 to every input) and start from \( \mathbf{w} =
+          \mathbf{0} \).
         </p>
+        <h2>Two numbers that describe the data</h2>
         <ul class="lead">
           <li>
-            each update adds \( y_i\mathbf{u}^\top\mathbf{x}_i \ge \gamma \) to \( \mathbf{u}^\top\mathbf{w}
-            \), so \( \mathbf{u}^\top\mathbf{w} \ge k\gamma \): the weights keep turning toward
-            the true separator;
+            <b>The size of the data</b>, \( R = \max_i\|\mathbf{x}_i\| \): the distance
+            from the origin to the farthest point.
           </li>
           <li>
-            each update changes \( \|\mathbf{w}\|^2 \) by \( 2y_i\mathbf{w}^\top\mathbf{x}_i +
-            \|\mathbf{x}_i\|^2 \le R^2 \), because the point was misclassified (\(
-            y_i\mathbf{w}^\top\mathbf{x}_i \le 0 \)), so \( \|\mathbf{w}\| \le R\sqrt{k} \): the
-            weights grow slowly.
+            <b>The margin of a perfect separator.</b> Since the data are
+            separable, some line through the origin puts every point on its
+            correct side. Let \( \mathbf{u} \) be its normal, scaled to length 1. For a
+            unit vector, \( \mathbf{u}^\top\mathbf{x}_i \) is the signed distance of point \(
+            i \) from that line, so \( y_i\,\mathbf{u}^\top\mathbf{x}_i \) is positive for every
+            point. The smallest of these distances is the margin:
+            $$ \gamma = \min_i\, y_i\,\mathbf{u}^\top\mathbf{x}_i \;>\; 0 $$
+            (the width of the empty gap from the line to the closest point).
           </li>
         </ul>
         <p class="lead">
-          Since \( \mathbf{u}^\top\mathbf{w} \le \|\mathbf{w}\| \), we get \( k\gamma \le R\sqrt{k} \), that
-          is
+          The perceptron never sees \( \mathbf{u} \); it is only used in the
+          argument. The idea is to watch two quantities as the updates pile up:
+          how much \( \mathbf{w} \) points along \( \mathbf{u} \), and how long \( \mathbf{w} \) is.
+        </p>
+        <h2>Fact 1: each update moves w at least γ further along u</h2>
+        <p class="lead">
+          An update on point \( i \) adds \( y_i\mathbf{x}_i \) to \( \mathbf{w} \). Its component
+          along \( \mathbf{u} \) changes by
         </p>
         <div class="math-center">
-          $$ k \;\le\; \left(\frac{R}{\gamma}\right)^2 $$
+          $$ \mathbf{u}^\top(\mathbf{w} + y_i\mathbf{x}_i) = \mathbf{u}^\top\mathbf{w} +
+          y_i\,\mathbf{u}^\top\mathbf{x}_i \;\ge\; \mathbf{u}^\top\mathbf{w} + \gamma $$
         </div>
         <p class="lead">
-          The bound does not depend on the number of points or the dimension,
-          only on how wide the gap is relative to the size of the data. This is
-          ESL's warning made precise: the "finite" number of steps can be very
-          large, and the smaller the gap, the longer it takes.
+          because \( y_i\,\mathbf{u}^\top\mathbf{x}_i \ge \gamma \) holds for <i>every</i> point,
+          by the definition of \( \gamma \). Starting from 0, after \( k \) updates: \(
+          \mathbf{u}^\top\mathbf{w} \ge k\gamma \). This grows <b>in proportion to \( k \)</b>.
         </p>
+        <h2>Fact 2: each update makes ‖w‖² grow by at most R²</h2>
+        <p class="lead">
+          Expand the squared length after the update (\( y_i^2 = 1 \)):
+        </p>
+        <div class="math-center">
+          $$ \|\mathbf{w} + y_i\mathbf{x}_i\|^2 = \|\mathbf{w}\|^2 +
+          \underbrace{2\,y_i\,\mathbf{w}^\top\mathbf{x}_i}_{\le\, 0} +
+          \underbrace{\|\mathbf{x}_i\|^2}_{\le\, R^2} \;\le\; \|\mathbf{w}\|^2 + R^2 $$
+        </div>
+        <p class="lead">
+          The middle term is at most 0 because updates only happen on mistakes,
+          and a mistake means \( y_i\,\mathbf{w}^\top\mathbf{x}_i \le 0 \). The last term is at
+          most \( R^2 \) by the definition of \( R \). After \( k \) updates: \(
+          \|\mathbf{w}\|^2 \le kR^2 \), so \( \|\mathbf{w}\| \le R\sqrt{k} \). The length grows
+          only <b>like \( \sqrt{k} \)</b>.
+        </p>
+        <h2>Putting them together</h2>
+        <p class="lead">
+          The component of \( \mathbf{w} \) along a unit vector can never exceed the
+          length of \( \mathbf{w} \): \( \mathbf{u}^\top\mathbf{w} \le \|\mathbf{w}\| \) (it equals \(
+          \|\mathbf{w}\|\cos\theta \), and \( \cos\theta \le 1 \)). Combining the two facts:
+        </p>
+        <div class="math-center">
+          $$ k\gamma \;\le\; \mathbf{u}^\top\mathbf{w} \;\le\; \|\mathbf{w}\| \;\le\; R\sqrt{k}
+          \quad\Longrightarrow\quad \sqrt{k} \le \frac{R}{\gamma} \quad\Longrightarrow\quad
+          k \;\le\; \left(\frac{R}{\gamma}\right)^2 $$
+        </div>
+        <p class="lead">
+          In words: the left side grows like \( k \) and the right side only like
+          \( \sqrt{k} \), so the inequality must break once \( k \) is large. Since
+          it can never break, the updates must stop before that, which means a
+          pass with no mistakes. For example, data of size \( R = 3 \) with a gap \(
+          \gamma = 0.3 \) allows at most \( 100 \) updates; halve the gap and the
+          limit becomes 400.
+        </p>
+        <p class="lead">
+          The bound does not depend on the number of points or the dimension,
+          only on how wide the gap is relative to the size of the data. It also
+          shows the catch: "finite" can be very large, and the smaller the gap,
+          the longer it can take.
+        </p>
+        <h2>When the data are not separable</h2>
+        <p class="lead">
+          Then no perfect \( \mathbf{u} \) exists, there is no \( \gamma &gt; 0 \), and Fact 1
+          gives no guarantee. Worse, the perceptron's only stopping rule is "a
+          full pass with no mistakes", and that can never happen: whatever line
+          it holds, some point is on the wrong side, so every pass triggers
+          updates and the line keeps jumping. In practice it runs until it hits
+          the iteration limit set by the software.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Each step of the animation is one full pass through 60 points,
+            starting from w = 0 with b = 0. Right: the mistakes made in each pass.
+            Separable data: the mistakes drop to 0 and the perceptron stops on its
+            own (green bar). Overlapping data: the mistakes never reach 0 and it
+            only stops at the 40-pass limit.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">data</span>
+              <button class="pill-btn active" data-nc="sep">separable</button>
+              <button class="pill-btn" data-nc="over">overlapping</button></span>
+            <button class="pill-btn" id="ncPlay">▶ Run</button>
+          </div>
+          <div class="viz-row">
+            <div id="ncPlot"></div>
+            <div id="ncHist"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="ncOut"></span></p>
+        </div>
         <div class="viz-box">
           <p class="viz-caption">
             80 points with an empty band of a chosen width around the true line.
@@ -260,20 +398,72 @@
           </ul>
         </aside>
         <p class="lead">
-          ESL lists the perceptron's problems, following Ripley: when the data
-          are separable there are many solutions and the one found depends on the
-          starting values; the number of steps can be huge; and when the data are
-          not separable, the algorithm does not converge but cycles, possibly
-          for a long time.
+          The perceptron has three well-known problems:
         </p>
+        <ol class="lead">
+          <li>
+            <b>Many solutions.</b> On separable data it stops at the
+            <i>first</i> line that classifies every point correctly. Which line
+            that is depends on the starting weights and the order of the data,
+            and it often passes very close to a point.
+          </li>
+          <li>
+            <b>Possibly very slow.</b> It does stop, but only after up to \(
+            (R/\gamma)^2 \) updates, which is huge when the gap \( \gamma \) is small
+            (previous section).
+          </li>
+          <li>
+            <b>No stopping on overlapping data.</b> When no line separates the
+            classes, every pass finds mistakes, so it never stops on its own:
+            the line keeps jumping until the iteration limit.
+          </li>
+        </ol>
         <h2>Many solutions, and no margin</h2>
         <p class="lead">
-          The perceptron stops as soon as nothing is misclassified, wherever the
-          line happens to be, often skimming past a point. Any small change in
-          the data could then flip that point. Choosing, among all separating
-          lines, the one with the <b>largest margin</b> fixes this, and that is
-          the idea of the support vector machine.
+          The perceptron's only goal is "no mistakes on the training data". Once
+          that holds, it stops, wherever the line happens to be. If several lines
+          separate the data, nothing in the algorithm prefers one over another,
+          so a different start or a shuffled order gives a different answer.
+          Worse, the line it stops at often skims past a point: a tiny change in
+          that point, or a slightly different new point, falls on the wrong side.
         </p>
+        <p class="lead">
+          The <b>hard-margin support vector machine</b> removes this
+          arbitrariness with one extra demand: among all separating lines, take
+          the one that is <b>farthest from the closest points of both
+          classes</b>, the line with the largest <b>margin</b> (the width of the
+          empty band around it). This choice is:
+        </p>
+        <ul class="lead">
+          <li>
+            <b>unique:</b> there is exactly one maximum-margin line, so the answer
+            no longer depends on the start or the data order;
+          </li>
+          <li>
+            <b>robust:</b> every training point has room to spare, so small shifts
+            in the data or in new points are less likely to change the
+            prediction;
+          </li>
+          <li>
+            <b>decided by a few points:</b> only the closest points, the
+            <b>support vectors</b>, fix the line; the others could move without
+            changing it.
+          </li>
+        </ul>
+        <p class="lead">
+          It still needs separable data, just like the perceptron. The
+          <b>soft-margin SVM</b> drops that requirement by letting some points sit
+          inside the margin or on the wrong side at a cost, which is the subject
+          of the <a href="../svm/svm.html">SVM</a> page. Side by side:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <tr><th></th><th>separable data</th><th>overlapping data</th></tr>
+            <tr><td><b>Perceptron</b></td><td>some separating line (depends on the start)</td><td>never stops on its own</td></tr>
+            <tr><td><b>Hard-margin SVM</b></td><td>the one maximum-margin line</td><td>no solution</td></tr>
+            <tr><td><b>Soft-margin SVM</b></td><td>the best trade-off between margin and violations</td><td>the best trade-off between margin and violations</td></tr>
+          </table>
+        </div>
         <div class="viz-box">
           <p class="viz-caption">
             The same 30 points, eight random starts: eight different "solutions",
@@ -288,15 +478,67 @@
           <div id="msPlot" style="min-height: 480px"></div>
           <p class="viz-caption below"><span class="readout" id="msOut"></span></p>
         </div>
-        <h2>Non-separable data and XOR</h2>
+        <h2>Non-separable data: the averaged perceptron</h2>
         <p class="lead">
           When no line separates the classes, there is always a mistake to
-          correct, so the weights never settle: the line keeps jumping. A simple
-          practical fix is the <b>averaged perceptron</b>: keep the running
-          average of all the weight vectors visited and predict with that. It
-          is far more stable, and it is how perceptrons are used in practice
-          (for example in classic natural language processing taggers).
+          correct, so the weights never settle. Worse, the <i>last</i> weight
+          vector is a lottery: if the run happens to end right after an update
+          on an awkward point, you are left with a line that was just yanked off
+          course. The <b>averaged perceptron</b> fixes the lottery without
+          changing how the perceptron learns, only how it predicts.
         </p>
+        <ol class="lead">
+          <li>
+            Run the ordinary perceptron: visit the points one by one and update
+            \( \mathbf{w} \) (and \( b \)) on every mistake, exactly as before.
+          </li>
+          <li>
+            Keep a running sum \( \mathbf{s} \) of the weight vectors. After
+            <i>every</i> point, mistake or not, add the current weights: \(
+            \mathbf{s} \leftarrow \mathbf{s} + \mathbf{w} \).
+          </li>
+          <li>
+            At the end, predict with the average \( \bar{\mathbf{w}} = \mathbf{s} / T
+            \), where \( T \) is the total number of point visits, correct or not
+            (\( N \) points per pass times the number of passes), not the number of
+            mistakes: \( \hat{y} =
+            \mathrm{sign}(\bar{\mathbf{w}}^\top\mathbf{x} + \bar{b}) \). (Dividing by \( T \)
+            does not change the sign, so \( \mathbf{s} \) itself works as well.)
+          </li>
+        </ol>
+        <p class="lead">
+          <b>Why it works.</b> Because the sum is updated after every point, each
+          weight vector is counted once for every point it survived without
+          being changed. A good \( \mathbf{w} \) classifies many points correctly in a
+          row, so it stays in place for a long time and gets added many times. A
+          bad \( \mathbf{w} \), produced by an update on an awkward point, is usually
+          replaced within a few points and barely counts. For example, if \(
+          \mathbf{w}_1 \) survives 50 points and is then knocked to \( \mathbf{w}_2 \), which
+          is corrected after 2 points,
+        </p>
+        <div class="math-center">
+          $$ \bar{\mathbf{w}} \;\propto\; 50\,\mathbf{w}_1 + 2\,\mathbf{w}_2 + \dots $$
+        </div>
+        <p class="lead">
+          so the stable \( \mathbf{w}_1 \) dominates and the momentary jump to \(
+          \mathbf{w}_2 \) hardly matters. The average is a vote among all the lines
+          the perceptron passed through, weighted by how long each one lasted.
+          It also averages out the back-and-forth: when the line keeps swinging
+          between two positions, the average sits in between, near the best
+          compromise. It is cheap (one extra vector), and it is how perceptrons
+          are used in practice, for example in classic natural language
+          processing taggers. It does not make overlapping data separable, so
+          some training points stay misclassified; it just gives a stable,
+          sensible line instead of whichever one the run ended on.
+        </p>
+        <p class="lead">
+          This is why the sum must be updated at every visit and not only at
+          mistakes. The number of <i>updates</i> equals the number of mistakes,
+          but if we averaged only over updates, every weight vector would count
+          exactly once, \( \mathbf{w}_1 \) and \( \mathbf{w}_2 \) alike, and the
+          information about which line lasted would be lost.
+        </p>
+        <h2>XOR</h2>
         <p class="lead">
           The famous failure is <b>XOR</b> ("exclusive or"): +1 when exactly one
           input is positive. The four corner points cannot be split by any line.
@@ -411,9 +653,19 @@
             </g>
           </svg>
           <p class="viz-caption below">
-            OR fires unless both inputs are 0; NAND fires unless both are 1; AND
-            of the two fires exactly when one input is 1. That is XOR.
+            OR outputs 1 when at least one input is 1. NAND outputs 1 when at
+            most one input is 1. AND outputs 1 when both of them do, which
+            happens exactly when one input is 1: that is XOR.
           </p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <tr><th>x₁</th><th>x₂</th><th>OR</th><th>NAND</th><th>AND of the two = XOR</th></tr>
+              <tr><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+              <tr><td>0</td><td>1</td><td>1</td><td>1</td><td><b>1</b></td></tr>
+              <tr><td>1</td><td>0</td><td>1</td><td>1</td><td><b>1</b></td></tr>
+              <tr><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td></tr>
+            </table>
+          </div>
         </div>
         <p class="takeaway">
           The perceptron is a linear classifier that learns from its mistakes:

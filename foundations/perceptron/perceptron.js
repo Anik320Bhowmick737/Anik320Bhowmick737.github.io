@@ -64,20 +64,21 @@
   });
   const R = 3.2;
   // the line w0 + w1 x + w2 y = 0, clipped to the plot square
-  function lineXY(w, R0 = R) {
+  // drawn well past the axis range: with equal axis scales, a wide chart shows more than ±R in x
+  function lineXY(w, R0 = 6 * R) {
     const [b, a1, a2] = w;
     if (Math.abs(a2) > Math.abs(a1)) return { x: [-R0, R0], y: [-R0, R0].map((x) => -(b + a1 * x) / a2) };
     return { x: [-R0, R0].map((y) => -(b + a2 * y) / a1), y: [-R0, R0] };
   }
   const shade = (w, L) => {
-    const G = linspace(-R, R, 61);
+    const G = linspace(-6 * R, 6 * R, 301);
     return { type: "heatmap", x: G, y: G, z: G.map((y) => G.map((x) => (w[0] + w[1] * x + w[2] * y > 0 ? 1 : 0))), zmin: 0, zmax: 1, showscale: false, hoverinfo: "skip", colorscale: [[0, L ? "rgba(2,132,199,0.12)" : "rgba(56,189,248,0.12)"], [1, L ? "rgba(217,119,6,0.12)" : "rgba(250,204,21,0.11)"]] };
   };
   // separable data with a chosen gap around a true line
-  function makeData(n, gap, seed, flip = 0) {
+  function makeData(n, gap, seed, flip = 0, offset = 0.2) {
     const r = rng(seed), X = [], y = [], u = [Math.cos(0.5), Math.sin(0.5)];
     while (X.length < n) {
-      const p = [2.6 * (2 * r() - 1), 2.6 * (2 * r() - 1)], s = p[0] * u[0] + p[1] * u[1] - 0.2;
+      const p = [2.6 * (2 * r() - 1), 2.6 * (2 * r() - 1)], s = p[0] * u[0] + p[1] * u[1] - offset;
       if (Math.abs(s) < gap) continue;
       let lab = s > 0 ? 1 : -1;
       if (flip && r() < flip) lab = -lab;
@@ -134,60 +135,121 @@
   ========================================================= */
   (function () {
     if (!$("lrPlot")) return;
-    let seed = 1, D, w, order, ptr, updates, history, last;
+    // Each update is shown in four phases:
+    //   0 "find":     current boundary with its normal w; ring the next misclassified point
+    //   1 "vector":   the point as a vector x from the origin (and y·x if y = −1)
+    //   2 "add":      w moved to the origin, y·x added tip to tail, giving the new w
+    //   3 "boundary": the new boundary, perpendicular to the new w (b also changes by y)
+    let seed = 1, D, w, order, ptr, updates, history, cur, phase;
     function reset() {
-      D = makeData(40, 0.12, 7);
+      // b = 0 in this figure: the true boundary passes through the origin, and so does ours
+      D = makeData(40, 0.12, 7, 0, 0);
       const r = rng(seed);
       // start facing roughly the wrong way (the true normal points at 0.5 rad), so there is something to learn
       const a = 0.5 + Math.PI + 1.6 * (r() - 0.5);
-      w = [2 * (2 * r() - 1), 4 * Math.cos(a), 4 * Math.sin(a)]; // a larger start, so each update nudges the line
-
+      w = [0, 1.6 * Math.cos(a), 1.6 * Math.sin(a)];
       order = D.X.map((_, i) => i);
       for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-      ptr = 0; updates = 0; history = [w.slice()]; last = null;
+      ptr = 0; updates = 0; history = [w.slice()]; cur = null; phase = 0; view = R;
     }
-    const mistakes = () => D.X.reduce((s, x, i) => s + (pred(w, x) !== D.y[i]), 0);
-    // advance to the next misclassified point and update; returns false when none remain
-    function step() {
-      if (mistakes() === 0) return false;
+    let view = R; // half-width of the view: grows (never shrinks within a run) so every arrow fits at true length
+    const mistakes = (v = w) => D.X.reduce((s, x, i) => s + (pred(v, x) !== D.y[i]), 0);
+    function findNext() {
       for (let k = 0; k < D.X.length; k++) {
         const i = order[ptr]; ptr = (ptr + 1) % D.X.length;
-        if (pred(w, D.X[i]) !== D.y[i]) {
-          const old = w.slice();
-          w = [w[0] + D.y[i], w[1] + D.y[i] * D.X[i][0], w[2] + D.y[i] * D.X[i][1]];
-          updates++; history.push(w.slice()); last = { i, old };
-          return true;
-        }
+        if (pred(w, D.X[i]) !== D.y[i]) return i;
       }
-      return false;
+      return -1;
     }
+    // full update in one go (used by the convergence counter)
+    function step() {
+      if (mistakes() === 0) return false;
+      const i = findNext();
+      if (i < 0) return false;
+      w = [0, w[1] + D.y[i] * D.X[i][0], w[2] + D.y[i] * D.X[i][1]];
+      updates++; history.push(w.slice());
+      return true;
+    }
+    // advance one phase of the animation; false when converged
+    function advance() {
+      if (phase === 0 || !cur) {
+        if (mistakes() === 0) { cur = null; return false; }
+        const i = findNext();
+        if (i < 0) return false;
+        const yv = D.y[i];
+        cur = { i, old: w.slice(), nw: [0, w[1] + yv * D.X[i][0], w[2] + yv * D.X[i][1]] };
+        phase = 1;
+        return true;
+      }
+      if (phase === 1) { phase = 2; return true; }
+      if (phase === 2) { phase = 3; return true; }
+      if (phase === 3) { w = cur.nw; updates++; history.push(w.slice()); phase = 4; return true; }
+      phase = 0; cur = null; // back to "find" on the next call
+      return advance();
+    }
+    const footOf = (v) => { const n2 = v[1] * v[1] + v[2] * v[2] || 1; return [(-v[0] * v[1]) / n2, (-v[0] * v[2]) / n2]; };
     function draw() {
-      const t = PT(), L = isLight(), m = mistakes();
-      const tr = [shade(w, L)];
-      history.slice(Math.max(0, history.length - 6), -1).forEach((h, k, arr) => { const ln = lineXY(h); tr.push({ x: ln.x, y: ln.y, mode: "lines", showlegend: false, line: { color: t.zero, width: 1, dash: "dot" }, opacity: 0.3 + (0.5 * k) / Math.max(1, arr.length), hoverinfo: "skip" }); });
+      const t = PT(), L = isLight();
+      const showW = phase === 4 || !cur ? w : cur.old; // boundary shown in this phase
+      const tr = [shade(showW, L)];
+      history.slice(Math.max(0, history.length - 5), -1).forEach((h, k, arr) => { const ln = lineXY(h); tr.push({ x: ln.x, y: ln.y, mode: "lines", showlegend: false, line: { color: t.zero, width: 1, dash: "dot" }, opacity: 0.3 + (0.5 * k) / Math.max(1, arr.length), hoverinfo: "skip" }); });
       tr.push(...pts(D, t));
-      const ln = lineXY(w);
+      const ln = lineXY(showW);
       tr.push({ x: ln.x, y: ln.y, mode: "lines", name: "current boundary", line: { color: C.purple, width: 3.5 } });
       const ann = [];
-      if (last) {
-        const p = D.X[last.i];
-        tr.push({ x: [p[0]], y: [p[1]], mode: "markers", name: "the mistake just used", marker: { size: 20, symbol: "circle-open", color: C.red, line: { width: 3 } } });
-        const n1 = Math.hypot(last.old[1], last.old[2]) || 1, n2 = Math.hypot(w[1], w[2]) || 1;
-        ann.push(arrow(0, 0, last.old[1] / n1, last.old[2] / n1, t.zero, 2), arrow(0, 0, w[1] / n2, w[2] / n2, C.green, 3));
+      const label = (x, y, text, color) => ({ x, y, text, showarrow: false, font: { color, size: 13 }, xanchor: "left", yanchor: "bottom", bgcolor: t.bg, opacity: 0.9 });
+      if (cur) {
+        const p = D.X[cur.i], yv = D.y[cur.i];
+        tr.push({ x: [p[0]], y: [p[1]], mode: "markers", name: "misclassified point", marker: { size: 20, symbol: "circle-open", color: C.red, line: { width: 3 } } });
+        if (phase >= 2) {
+          ann.push(arrow(0, 0, p[0], p[1], t.fg, 2));
+          ann.push(label(p[0] / 2, p[1] / 2, "x", t.fg));
+          if (yv < 0) { ann.push(arrow(0, 0, -p[0], -p[1], C.red, 2)); ann.push(label(-p[0] / 2, -p[1] / 2, "−x", C.red)); }
+        }
+        if (phase === 3) {
+          const s = 1; // true lengths: the added arrow is exactly x (or −x), slid to w's tip
+          const f = footOf(cur.old); // = the origin, since b = 0
+          const o = [f[0] + s * cur.old[1], f[1] + s * cur.old[2]], nw = [f[0] + s * cur.nw[1], f[1] + s * cur.nw[2]];
+          ann.push(arrow(f[0], f[1], o[0], o[1], t.zero, 3), label(o[0], o[1], "old w", t.zero));
+          ann.push(arrow(o[0], o[1], nw[0], nw[1], C.red, 3), label((o[0] + nw[0]) / 2, (o[1] + nw[1]) / 2, yv > 0 ? "+x" : "−x", C.red));
+          ann.push(arrow(f[0], f[1], nw[0], nw[1], C.green, 3.5), label(nw[0], nw[1], "new w", C.green));
+        }
       }
-      Plotly.react("lrPlot", tr, lay(t, { xaxis: { range: [-R, R], gridcolor: t.grid, zeroline: false }, yaxis: { range: [-R, R], scaleanchor: "x", gridcolor: t.grid, zeroline: false }, annotations: ann }), cfg);
-      $("lrOut").textContent = m === 0
-        ? `converged after ${updates} update${updates === 1 ? "" : "s"}: every point is on the correct side`
-        : last ? `update ${updates}: point was ${D.y[last.i] > 0 ? "+1" : "−1"} but predicted ${D.y[last.i] > 0 ? "−1" : "+1"}, so w ← w ${D.y[last.i] > 0 ? "+" : "−"} x. ${m} point${m === 1 ? "" : "s"} still misclassified.` : `${m} points misclassified by the random starting line`;
-      $("lrW").textContent = `w = (${w[1].toFixed(2)}, ${w[2].toFixed(2)}), b = ${w[0].toFixed(2)}`;
+      const normal = (v) => { // w standing on its boundary, at the point closest to the origin (shortened if long)
+        const f = footOf(v), k = 1;
+        ann.push(arrow(f[0], f[1], f[0] + k * v[1], f[1] + k * v[2], C.green, 3.5), label(f[0] + k * v[1], f[1] + k * v[2], "w", C.green));
+      };
+      if (!cur || phase === 4 || phase === 0) normal(showW);
+      else if (phase === 1 || phase === 2) normal(cur.old);
+      ann.forEach((a) => { if (a.showarrow) view = Math.max(view, Math.abs(a.x) + 0.4, Math.abs(a.y) + 0.4, Math.abs(a.ax) + 0.4, Math.abs(a.ay) + 0.4); });
+      Plotly.react("lrPlot", tr, lay(t, { xaxis: { range: [-view, view], gridcolor: t.grid, zeroline: true, zerolinecolor: t.zero }, yaxis: { range: [-view, view], scaleanchor: "x", gridcolor: t.grid, zeroline: true, zerolinecolor: t.zero }, annotations: ann }), cfg);
+      const m = mistakes();
+      let txt;
+      if (!cur && m === 0) txt = `converged after ${updates} update${updates === 1 ? "" : "s"}: every point is on the correct side.`;
+      else if (!cur) txt = `${m} point${m === 1 ? "" : "s"} misclassified. The normal w stands on the boundary and points to the +1 side. Press "Next step".`;
+      else {
+        const yv = D.y[cur.i];
+        const nm = yv > 0 ? "delayed (+1)" : "on time (−1)";
+        txt = [
+          "",
+          `Step 1 of 4 (update ${updates + 1}): this ${nm} point is on the wrong side of the boundary.`,
+          `Step 2 of 4: draw the point as a vector x from the origin${yv < 0 ? ". Its label is y = −1, so we will add −x (red)" : ". Its label is y = +1, so we will add x"}.`,
+          `Step 3 of 4: add ${yv > 0 ? "x" : "−x"} to w, tip to tail. The new w (green) has turned ${yv > 0 ? "toward the point, so the point's score w·x goes up" : "away from the point, so the point's score w·x goes down"}.`,
+          `Step 4 of 4: the new boundary is the line through the origin perpendicular to the new w. ${m} point${m === 1 ? "" : "s"} still misclassified.`,
+        ][phase];
+      }
+      $("lrOut").textContent = txt;
+      const v = cur && phase < 4 ? cur.old : w;
+      $("lrW").textContent = `w = (${v[1].toFixed(2)}, ${v[2].toFixed(2)}), b = 0`;
     }
-    const pl = player($("lrPlay"), 650, () => { const ok = step(); draw(); if (!ok) return false; });
-    $("lrStep").addEventListener("click", () => { pl.stop(); step(); draw(); });
+    const pl = player($("lrPlay"), 1100, () => { const ok = advance(); draw(); if (!ok) return false; });
+    $("lrStep").addEventListener("click", () => { pl.stop(); advance(); draw(); });
     $("lrNew").addEventListener("click", () => { pl.stop(); seed++; reset(); draw(); });
     window.onRetheme.push(draw);
     reset();
     draw();
     window.__lr = () => { reset(); let k = 0; while (step() && k < 10000) k++; return { updates, mistakes: mistakes() }; };
+    window.__lrPhases = (n) => { reset(); const out = []; for (let k = 0; k < n; k++) { advance(); draw(); out.push([phase, $("lrOut").textContent.slice(0, 50)]); } return out; };
     onVisible($("lrPlot"), () => { if (!reduceMotion) pl.start(); });
   })();
 
@@ -309,7 +371,7 @@
       hist.push({ m, errNow, errAvg });
     }
     function draw() {
-      const t = PT(), L = isLight(), G = linspace(-R, R, 81);
+      const t = PT(), L = isLight(), G = linspace(-2.2 * R, 2.2 * R, 161);
       const useFeat = feat && mode === "xor";
       const z = G.map((yy) => G.map((xx) => (f(useFeat ? w : w, [xx, yy]) > 0 ? 1 : 0)));
       const tr = [{ type: "heatmap", x: G, y: G, z, zmin: 0, zmax: 1, showscale: false, hoverinfo: "skip", colorscale: [[0, L ? "rgba(2,132,199,0.14)" : "rgba(56,189,248,0.14)"], [1, L ? "rgba(217,119,6,0.14)" : "rgba(250,204,21,0.13)"]] }];
@@ -353,5 +415,73 @@
     }
     window.onRetheme.push(draw);
     draw();
+  })();
+  /* =========================================================
+     SEPARABLE vs NOT: run pass after pass until no mistakes, or the pass limit
+  ========================================================= */
+  (function () {
+    const host = $("ncPlot");
+    if (!host) return;
+    const MAXE = 40;
+    const U = [Math.cos(0.5), Math.sin(0.5)]; // the true unit normal used to make the data (b = 0)
+    let mode = "sep", D, w, ep, perEp, hist, done, totalUpd, order;
+    function reset() {
+      D = mode === "sep" ? makeData(60, 0.04, 61, 0, 0) : makeData(60, 0, 52, 0.1, 0);
+      const r = rng(mode === "sep" ? 5 : 6);
+      order = D.X.map((_, i) => i);
+      for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      w = [0, 0, 0]; ep = 0; perEp = []; hist = []; done = false; totalUpd = 0;
+    }
+    function pass() {
+      if (done) return false;
+      let m = 0;
+      for (const i of order) {
+        const x = D.X[i], y = D.y[i];
+        if (y * (w[1] * x[0] + w[2] * x[1]) <= 0) { w = [0, w[1] + y * x[0], w[2] + y * x[1]]; m++; }
+      }
+      ep++; perEp.push(m); totalUpd += m; hist.push(w.slice());
+      if (m === 0 || ep >= MAXE) done = true;
+      return !done;
+    }
+    function draw() {
+      const t = PT(), L = isLight();
+      const tr = [];
+      if (ep > 0) tr.push(shade(w, L));
+      hist.slice(Math.max(0, hist.length - 6), -1).forEach((h) => { const ln = lineXY(h); tr.push({ x: ln.x, y: ln.y, mode: "lines", showlegend: false, line: { color: t.zero, width: 1, dash: "dot" }, opacity: 0.6, hoverinfo: "skip" }); });
+      tr.push(...pts(D, t));
+      if (ep > 0) { const ln = lineXY(w); tr.push({ x: ln.x, y: ln.y, mode: "lines", name: "boundary after this pass", line: { color: C.purple, width: 3.5 } }); }
+      Plotly.react(host, tr, lay(t, { height: 420, xaxis: { range: [-R, R], gridcolor: t.grid, zeroline: false }, yaxis: { range: [-R, R], scaleanchor: "x", gridcolor: t.grid, zeroline: false }, legend: { orientation: "h", y: -0.12 } }), cfg);
+      Plotly.react("ncHist", [{
+        type: "bar", x: perEp.map((_, i) => i + 1), y: perEp, name: "mistakes in the pass",
+        marker: { color: perEp.map((m) => (m === 0 ? C.green : C.red)) }, hovertemplate: "pass %{x}: %{y} mistakes<extra></extra>",
+      }], lay(t, {
+        height: 420, showlegend: false,
+        xaxis: { title: "pass through the data (epoch)", range: [0.5, MAXE + 0.5], gridcolor: t.grid },
+        yaxis: { title: "mistakes (= updates) in that pass", rangemode: "tozero", gridcolor: t.grid },
+        shapes: [{ type: "line", x0: MAXE + 0.5, x1: MAXE + 0.5, y0: 0, y1: 1, yref: "paper", line: { color: t.fg, width: 1.5, dash: "dash" } }],
+        annotations: [{ x: MAXE, y: 1, yref: "paper", text: "pass limit", showarrow: false, xanchor: "right", yanchor: "top", font: { size: 12 } }],
+      }), cfg);
+      let txt;
+      if (ep === 0) txt = "w = 0. Press Run: each step is one full pass through the data.";
+      else if (mode === "sep") {
+        const Rr = Math.max(...D.X.map((x) => Math.hypot(x[0], x[1])));
+        const gam = Math.min(...D.X.map((x, i) => D.y[i] * (U[0] * x[0] + U[1] * x[1])));
+        const bound = (Rr / gam) ** 2;
+        txt = done
+          ? `Converged: pass ${ep} made no mistakes, so the perceptron stops. ${totalUpd} updates in total, well under the guarantee (R/γ)² = (${Rr.toFixed(2)}/${gam.toFixed(2)})² ≈ ${Math.round(bound)}.`
+          : `Pass ${ep}: ${perEp[ep - 1]} mistakes. ${totalUpd} updates so far (the guarantee says at most ${Math.round(bound)}).`;
+      } else {
+        txt = done
+          ? `Stopped only because it hit the ${MAXE}-pass limit: pass ${ep} still made ${perEp[ep - 1]} mistakes. No line puts every point on its correct side, so some point is always wrong, every pass triggers updates, and the line keeps jumping. It would never stop on its own.`
+          : `Pass ${ep}: ${perEp[ep - 1]} mistakes. The count never reaches 0.`;
+      }
+      $("ncOut").textContent = txt;
+    }
+    const pl = player($("ncPlay"), 450, () => { const go = pass(); draw(); return go; }, () => { if (done) { reset(); draw(); } });
+    pillGroup("nc", (v) => { pl.stop(); mode = v; reset(); draw(); });
+    reset(); draw();
+    onVisible(host, () => { if (!reduceMotion) pl.start(); });
+    window.onRetheme.push(draw);
+    window.__nc = (m) => { mode = m; reset(); while (pass()); draw(); return { ep, totalUpd, last: perEp[perEp.length - 1], txt: $("ncOut").textContent }; };
   })();
 })();

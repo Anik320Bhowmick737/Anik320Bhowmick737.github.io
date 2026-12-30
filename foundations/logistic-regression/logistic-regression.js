@@ -379,17 +379,83 @@
         cfg,
       );
     }
-    [th, st, of].forEach((s) => s.addEventListener("input", draw));
+    // 3-D view of the same model: the probability surface, the points at height 0 or 1,
+    // and the S-curve read along β (signed distance from the boundary)
+    const G3 = Array.from({ length: 41 }, (_, i) => -4 + (8 * i) / 40);
+    function draw3d(B, t) {
+      if (!$("bound3d")) return;
+      const nb = Math.max(Math.hypot(B[1], B[2]), 1e-9);
+      const Z = G3.map((yy) => G3.map((xx) => sig(B[0] + B[1] * xx + B[2] * yy)));
+      const cls = (k) => DATA2D.pts.filter((_, i) => y[i] === k);
+      const pts3 = (k, col, name) => ({
+        type: "scatter3d", mode: "markers", name,
+        x: cls(k).map((p) => p[0]), y: cls(k).map((p) => p[1]), z: cls(k).map(() => k),
+        marker: { size: 3.5, color: col, line: { color: t.bg, width: 0.5 } },
+        hovertemplate: `${name}<br>x₁=%{x:.2f}<br>x₂=%{y:.2f}<extra></extra>`,
+      });
+      // the boundary drawn on the surface at height ½
+      const bnd = [];
+      const u = [B[1] / nb, B[2] / nb], base = [(-B[0] * B[1]) / (nb * nb), (-B[0] * B[2]) / (nb * nb)];
+      for (let s = -8; s <= 8; s += 0.1) {
+        const px = base[0] - s * u[1], py = base[1] + s * u[0];
+        if (Math.abs(px) <= 4 && Math.abs(py) <= 4) bnd.push([px, py]);
+      }
+      Plotly.react("bound3d", [
+        { type: "surface", x: G3, y: G3, z: Z, cmin: 0, cmax: 1, opacity: 0.85, showscale: false,
+          colorscale: [[0, "#38bdf8"], [0.5, t.bg === "#ffffff" ? "#f8fafc" : "#334155"], [1, "#f43f5e"]],
+          contours: { z: { show: true, start: 0.1, end: 0.9, size: 0.1, color: t.fg, width: 1 } },
+          hovertemplate: "x₁=%{x:.2f}<br>x₂=%{y:.2f}<br>p=%{z:.2f}<extra></extra>", name: "p(class 1)" },
+        pts3(0, C0, "class 0 (height 0)"), pts3(1, C1, "class 1 (height 1)"),
+        { type: "scatter3d", mode: "lines", name: "boundary (p = ½)", x: bnd.map((p) => p[0]), y: bnd.map((p) => p[1]), z: bnd.map(() => 0.5),
+          line: { color: t.fg, width: 6 }, hoverinfo: "skip" },
+      ], baseLayout({
+        height: 480, uirevision: "bd3d", margin: { l: 0, r: 0, t: 0, b: 0 },
+        legend: { orientation: "h", y: 0 },
+        scene: {
+          xaxis: { title: "x₁", range: [-4, 4], gridcolor: t.grid, color: t.fg },
+          yaxis: { title: "x₂", range: [-4, 4], gridcolor: t.grid, color: t.fg },
+          zaxis: { title: "p", range: [0, 1], gridcolor: t.grid, color: t.fg },
+          aspectratio: { x: 1, y: 1, z: 0.7 },
+          camera: { eye: { x: 1.5, y: -1.6, z: 0.9 } },
+        },
+      }), cfg);
+
+      // the same surface read along β: p against signed distance d from the boundary
+      const ds = Array.from({ length: 161 }, (_, i) => -4 + (8 * i) / 160);
+      const r = rng(5);
+      const dist = DATA2D.pts.map((p) => (B[0] + B[1] * p[0] + B[2] * p[1]) / nb);
+      const jit = DATA2D.pts.map(() => 0.04 * (r() - 0.5));
+      const side = (k, col, name) => ({
+        type: "scatter", mode: "markers", name,
+        x: dist.filter((_, i) => y[i] === k), y: jit.filter((_, i) => y[i] === k).map((v) => k + v),
+        marker: { size: 6, color: col, opacity: 0.8, line: { color: t.bg, width: 1 } }, hoverinfo: "skip",
+      });
+      Plotly.react("boundS", [
+        { type: "scatter", mode: "lines", name: "p = σ(‖β‖·d)", x: ds, y: ds.map((d) => sig(nb * d)), line: { color: "#a78bfa", width: 3.5 } },
+        { type: "scatter", mode: "lines", name: `tangent at the boundary (slope ‖β‖/4 = ${(nb / 4).toFixed(2)})`,
+          // spans p from 0 to 1: d = ±2/‖β‖, clipped to the chart
+          x: [-1, 1].map((k) => Math.max(-4, Math.min(4, (2 * k) / nb))),
+          y: [-1, 1].map((k) => 0.5 + (nb / 4) * Math.max(-4, Math.min(4, (2 * k) / nb))),
+          line: { color: t.amber, width: 2, dash: "dash" } },
+        side(0, C0, "class 0"), side(1, C1, "class 1"),
+      ], baseLayout({
+        height: 380, showlegend: true, legend: { orientation: "h", y: -0.3 },
+        xaxis: { title: "signed distance d from the boundary (along β)", range: [-4, 4], gridcolor: t.grid, zeroline: true, zerolinecolor: t.zero },
+        yaxis: { title: "p(class 1)", range: [-0.08, 1.08], gridcolor: t.grid },
+      }), cfg);
+    }
+    const drawAll = () => { draw(); draw3d(beta(), PT()); };
+    [th, st, of].forEach((s) => s.addEventListener("input", drawAll));
     $("bdFit").onclick = () => {
       let a = (Math.atan2(mle[2], mle[1]) * 180) / Math.PI;
       if (a < 0) a += 360;
       th.value = Math.round(a);
       st.value = Math.hypot(mle[1], mle[2]).toFixed(2);
       of.value = (mle[0] / Math.hypot(mle[1], mle[2])).toFixed(2);
-      draw();
+      drawAll();
     };
-    window.onRetheme.push(draw);
-    draw();
+    window.onRetheme.push(drawAll);
+    drawAll();
   })();
 
   /* =========================================================

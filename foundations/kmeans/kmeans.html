@@ -110,7 +110,7 @@
           \mathbf{m}_k\|^2 $$
         </div>
         <p class="lead">
-          (ESL writes the same criterion as a sum over pairs of points in each
+          (The same criterion is often written as a sum over pairs of points in each
           cluster; for the best centroids the two forms differ only by a constant
           factor per cluster.) Two questions follow. If the groups are fixed,
           where should each centroid go? And if the centroids are fixed, which
@@ -254,8 +254,7 @@
           Because Lloyd's algorithm only finds a local minimum, the start matters.
           Picking \( K \) data points at random often puts two centroids in one
           real group and none in another; Lloyd's algorithm then cannot move a
-          centroid across a gap, and the error stays. ESL's advice is to run from
-          many random starts and keep the solution with the smallest \( W \).
+          centroid across a gap, and the error stays. The standard remedy is to run from many random starts and keep the solution with the smallest \( W \).
         </p>
         <p class="lead">
           Arthur and Vassilvitskii (2007) gave a better way to start, now the
@@ -598,8 +597,7 @@
           <b>codebook</b> and replace every data point by the index of its nearest
           centroid. Storing an index takes only \( \lceil\log_2 K\rceil \) bits, and
           \( W \) is exactly the total squared error of the replacement, so K-means
-          finds the codebook with the least error. ESL compresses a photograph
-          this way. Here each pixel is a point in 3-D color space (red, green,
+          finds the codebook with the least error. Image compression is the classic example. Here each pixel is a point in 3-D color space (red, green,
           blue), and K-means picks the \( K \) colors that best represent the
           image.
         </p>
@@ -651,7 +649,7 @@
         </p>
         <nav class="page-nav">
           <a href="../modern-boosting/modern-boosting.html">← XGBoost, LightGBM &amp; CatBoost</a>
-          <span class="soon">Next: Gaussian Mixtures &amp; EM (coming soon) →</span>
+          <a href="../pca/pca.html">Next: PCA →</a>
         </nav>
       </section>
 

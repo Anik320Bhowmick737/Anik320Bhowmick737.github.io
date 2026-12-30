@@ -91,8 +91,7 @@
           Every model so far compressed the training data into parameters: a
           line, a tree, a margin. k-nearest neighbors keeps the data itself.
           To make a prediction at a new point \( \mathbf{x}_0 \), find the \( k \)
-          training points closest to it and let them decide. ESL calls such
-          methods <b>memory-based</b>: they need no model to be fit.
+          training points closest to it and let them decide. Such methods are called <b>memory-based</b>: they need no model to be fit.
         </p>
         <div class="math-center">
           $$ \hat{y}(\mathbf{x}_0) = \text{majority vote of } \{y_i : \mathbf{x}_i \in
@@ -126,7 +125,7 @@
           <p class="viz-caption below"><span id="idVotes"></span></p>
         </div>
         <p class="lead">
-          The data here are simulated the way ESL builds its running example:
+          The data here are simulated like a classic textbook example:
           each class is a mixture of ten small Gaussian clusters. Because we
           know the true densities, we can compute the best possible classifier
           and see how close kNN gets.
@@ -217,7 +216,7 @@
           the linear regression page, with \( k \) as the dial.
         </p>
         <p class="lead">
-          ESL gives a useful way to compare this with parametric models: kNN
+          A useful way to compare this with parametric models: kNN
           has an <b>effective number of parameters of about \( N/k \)</b>. If the
           neighborhoods did not overlap, there would be \( N/k \) of them, each
           fitting one mean. So \( k = 1 \) on 200 points behaves like a 200-parameter
@@ -245,7 +244,7 @@
         </div>
         <h2>How good can 1-NN be?</h2>
         <p class="lead">
-          A famous result of Cover and Hart (1967), discussed in ESL, says that
+          A famous result of Cover and Hart (1967) says that
           as the training set grows, the error of the <b>1-nearest-neighbor</b>
           classifier is never more than <b>twice the Bayes error</b>. The idea for
           two classes: in the limit the nearest neighbor sits right on top of
@@ -272,9 +271,7 @@
           </ul>
         </aside>
         <p class="lead">
-          The whole method rests on one choice: the distance. ESL uses
-          Euclidean distance \( d_i = \|\mathbf{x}_i - \mathbf{x}_0\| \) and adds that
-          one should typically <b>standardize each feature first</b>, to mean 0
+          The whole method rests on one choice: the distance. The usual choice is Euclidean distance \( d_i = \|\mathbf{x}_i - \mathbf{x}_0\| \) and one should typically <b>standardize each feature first</b>, to mean 0
           and variance 1, since features can be measured in different units.
           Without that step, a feature measured in thousands of kilometers
           drowns out one measured in minutes, however informative the minutes
@@ -316,7 +313,7 @@
           gives a diamond, L2 a circle (the same unit balls as on the Linear
           Algebra page). For text and embeddings, <b>cosine distance</b> compares
           directions and ignores lengths. Better still, a distance can be
-          <i>learned</i>. ESL describes invariant metrics for handwritten digits,
+          <i>learned</i>. Invariant metrics exist for handwritten digits,
           where a slightly rotated "3" should still count as near, and modern
           systems compare learned neural embeddings, which is kNN at the heart
           of semantic search.
@@ -344,7 +341,7 @@
           w_i\,y_i}{\sum w_i},\;\; w_i = \frac{1}{d(\mathbf{x}_i, \mathbf{x}_0)} $$
         </div>
         <p class="lead">
-          ESL uses exactly this as its first example of a flexible model: a
+          This is a classic first example of a flexible model: a
           local average that approximates the regression function \(
           \mathbb{E}[Y \mid X = \mathbf{x}] \), the best predictor from the
           Probability page. Because the neighbor set only changes when a new
@@ -391,8 +388,7 @@
         </aside>
         <p class="lead">
           kNN's promise is that with enough data, every query has close
-          neighbors. In high dimensions that promise breaks. ESL's example:
-          for points spread uniformly in a \( p \)-dimensional unit cube, a
+          neighbors. In high dimensions that promise breaks. An example: for points spread uniformly in a \( p \)-dimensional unit cube, a
           cube-shaped neighborhood that captures a fraction \( r \) of the data
           has volume \( r \), so its edge length is
         </p>
@@ -408,7 +404,7 @@
         </p>
         <div class="viz-box">
           <p class="viz-caption">
-            Left: ESL's edge-length curves; the diamond marks your choice of p
+            Left: the edge-length curves; the diamond marks your choice of p
             and fraction. Right: distances from a random point to 500 others in
             p dimensions, divided by the farthest. Press play to raise p: the
             histogram slides to the right and narrows until every point is about

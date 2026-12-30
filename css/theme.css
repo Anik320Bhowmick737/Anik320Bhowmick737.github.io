@@ -394,3 +394,146 @@ html[data-theme="light"],
 [data-theme="light"] .subgroup {
   color: #0284c7;
 }
+
+[data-theme="light"] .ctrl-row.ctrl-sticky {
+  background: #eef5fa;
+  border-color: rgba(2, 132, 199, 0.28);
+  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.12);
+}
+
+/* ---------- light: home sections and about ---------- */
+[data-theme="light"] .home-sections {
+  background: transparent;
+}
+
+[data-theme="light"] .about {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #334155;
+}
+
+[data-theme="light"] .about h2 {
+  color: #0f172a;
+}
+
+[data-theme="light"] body.home {
+  background:
+    radial-gradient(circle at 30% 10%, rgba(59, 130, 246, 0.14), transparent 42%),
+    #f8fafc;
+}
+
+[data-theme="light"] body.home .hero {
+  background: none;
+}
+
+[data-theme="light"] body.home .about {
+  background: none;
+  border: none;
+}
+
+[data-theme="light"] .social a {
+  color: #64748b;
+}
+
+[data-theme="light"] .social a:hover {
+  color: #0284c7;
+}
+
+[data-theme="light"] .about .honors {
+  color: #64748b;
+}
+
+[data-theme="light"] .about .honors b {
+  color: #334155;
+}
+
+/* landing page in light mode: warm paper tone with leaf shadows */
+[data-theme="light"] body.home {
+  background:
+    radial-gradient(circle at 70% 20%, rgba(255, 255, 255, 0.65), transparent 55%),
+    #f3ede6;
+}
+
+[data-theme="light"] body.home::before,
+[data-theme="light"] body.home::after {
+  filter: blur(6px);
+  opacity: 0.16;
+}
+
+[data-theme="light"] body.home .card {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+[data-theme="light"] .about .avatar {
+  border-color: rgba(15, 23, 42, 0.1);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
+}
+
+[data-theme="light"] details.about summary {
+  color: #0f172a;
+  border-color: rgba(2, 132, 199, 0.35);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+[data-theme="light"] details.about summary:hover {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(2, 132, 199, 0.6);
+}
+
+/* landing page in light mode: soft blue instead of beige */
+[data-theme="light"] body.home {
+  background:
+    radial-gradient(circle at 70% 18%, rgba(255, 255, 255, 0.55), transparent 55%),
+    radial-gradient(circle at 20% 80%, rgba(147, 197, 253, 0.25), transparent 50%),
+    #e6eef8;
+}
+
+[data-theme="light"] details.about[open] .about-text {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+  color: #1e3a8a;
+}
+
+[data-theme="light"] details.about[open] .about-text p b {
+  color: #172554;
+}
+
+
+/* section pages in light mode: same soft blue as the landing page */
+html[data-theme="light"]:has(body.section),
+[data-theme="light"] body.section {
+  background:
+    radial-gradient(circle at 70% 18%, rgba(255, 255, 255, 0.55), transparent 55%),
+    radial-gradient(circle at 20% 80%, rgba(147, 197, 253, 0.25), transparent 50%),
+    #e6eef8;
+  background-attachment: fixed;
+}
+[data-theme="light"] body.section::before {
+  opacity: 0.16;
+  mix-blend-mode: multiply;
+}
+[data-theme="light"] body.section .card {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+[data-theme="light"] body.section .hero {
+  background: none;
+}
+
+/* About me: transparent card, border only */
+details.about[open] .about-text,
+[data-theme="light"] details.about[open] .about-text {
+  background: transparent;
+  box-shadow: none;
+}
+[data-theme="light"] details.about[open] .about-text {
+  border-color: rgba(30, 58, 138, 0.25);
+}
+
+[data-theme="light"] details.about[open] summary {
+  background: #edf2f9;
+}
+[data-theme="light"] details.about[open] summary:hover {
+  background: #f6f9fd;
+}

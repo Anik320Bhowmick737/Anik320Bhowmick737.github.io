@@ -90,10 +90,7 @@
           page built a strong model by averaging many deep trees grown
           independently. Boosting builds one the other way round: it adds
           <b>small, weak</b> models <b>one after another</b>, and each new model is
-          trained to fix the mistakes of the ensemble so far. ESL describes the
-          original idea as combining the outputs of many "weak" classifiers,
-          each barely better than random guessing, to produce a powerful
-          "committee".
+          trained to fix the mistakes of the ensemble so far. The original idea is to combine the outputs of many "weak" classifiers, each barely better than random guessing, into a powerful "committee".
         </p>
         <div class="table-wrap">
           <table class="data-table">
@@ -109,8 +106,7 @@
         </div>
         <p class="lead">
           Boosted trees (XGBoost, LightGBM, CatBoost) are the default winners on
-          tabular data in practice. This page builds the idea from the
-          beginning, following ESL's chapter on boosting: AdaBoost, the loss it
+          tabular data in practice. This page builds the idea from the beginning: AdaBoost, the loss it
           secretly minimizes, gradient boosting, and how to tune it. The modern
           libraries get a page of their own.
         </p>
@@ -130,8 +126,7 @@
         </aside>
         <p class="lead">
           AdaBoost (Freund and Schapire, 1997) is the algorithm that made
-          boosting famous. For two classes coded \( y \in \{-1, +1\} \), ESL's
-          version runs as follows:
+          boosting famous. For two classes coded \( y \in \{-1, +1\} \), the algorithm runs as follows:
         </p>
         <div class="viz-box important-box">
           <ol class="lead">
@@ -211,8 +206,7 @@
           \beta_m b(\cdot\,; \gamma_m) $$
         </div>
         <p class="lead">
-          ESL calls this <b>forward stagewise additive modeling</b> and shows that
-          with the <b>exponential loss</b> \( L(y, f) = e^{-yf} \) it gives exactly
+          This is called <b>forward stagewise additive modeling</b>, and with the <b>exponential loss</b> \( L(y, f) = e^{-yf} \) it gives exactly
           AdaBoost. Write \( w_i = e^{-y_i f_{m-1}(\mathbf{x}_i)} \): each point's
           current loss acts as its weight, and choosing the next stump to
           minimize the weighted exponential loss reproduces the algorithm's
@@ -254,7 +248,7 @@
           <p class="viz-caption below"><span class="readout" id="lsOut"></span></p>
         </div>
         <p class="lead">
-          ESL's conclusion: exponential loss puts enormous weight on points with
+          The consequence: exponential loss puts enormous weight on points with
           large negative margins, so its performance degrades badly with
           mislabeled data, as in the noisy-label animation above. The
           <b>binomial deviance</b> (the logistic regression loss) grows only
@@ -291,8 +285,7 @@
         <p class="lead">
           A step along \( \mathbf{r} \) would only change predictions at the training
           points, so instead we fit a small regression tree to \( \mathbf{r} \). The
-          tree generalizes the step to new points. ESL's gradient tree boosting
-          algorithm is:
+          tree generalizes the step to new points. The gradient tree boosting algorithm is:
         </p>
         <div class="viz-box important-box">
           <ol class="lead">
@@ -346,14 +339,13 @@
           </ul>
         </aside>
         <p class="lead">
-          Boosting keeps reducing training error, so it can overfit, and ESL
-          lists the levers that control it:
+          Boosting keeps reducing training error, so it can overfit, and these levers control it:
         </p>
         <ul class="lead">
           <li>
             <b>Shrinkage.</b> Add each tree scaled by a learning rate \( 0 &lt; \nu \le 1
             \). Smaller \( \nu \) needs more trees but, empirically, gives better test
-            error. ESL's advice is to set \( \nu \) very small (below 0.1) and then
+            error. The usual advice is to set \( \nu \) very small (below 0.1) and then
             choose the number of trees \( M \) by early stopping on validation
             data. It is the same idea as a small step size in gradient descent.
           </li>
@@ -361,13 +353,13 @@
             <b>Subsampling.</b> Grow each tree on a random fraction of the rows
             (typically half). This <i>stochastic gradient boosting</i> adds
             randomness like a random forest, reduces variance and speeds things
-            up. ESL observes that subsampling without shrinkage does poorly; the
+            up. Subsampling without shrinkage does poorly; the
             two work together.
           </li>
           <li>
             <b>Tree size.</b> A tree with \( J \) leaves can capture interactions
             among up to \( J - 1 \) features. Stumps (\( J = 2 \)) give a purely additive
-            model with no interactions. ESL finds that \( 4 \le J \le 8 \) works well
+            model with no interactions. In practice \( 4 \le J \le 8 \) works well
             in most applications.
           </li>
         </ul>
@@ -404,8 +396,7 @@
           </ul>
         </aside>
         <p class="lead">
-          A sum of hundreds of trees cannot be read directly, but two tools
-          from ESL make it interpretable:
+          A sum of hundreds of trees cannot be read directly, but two tools make it interpretable:
         </p>
         <ul class="lead">
           <li>
@@ -447,7 +438,7 @@
         </div>
         <h2>Boosting in practice</h2>
         <ul class="lead">
-          <li><b>scikit-learn:</b> <code>GradientBoostingRegressor</code>/<code>Classifier</code> implement ESL's algorithm directly; <code>HistGradientBoosting*</code> bins the features first and is much faster on large data.</li>
+          <li><b>scikit-learn:</b> <code>GradientBoostingRegressor</code>/<code>Classifier</code> implement this algorithm directly; <code>HistGradientBoosting*</code> bins the features first and is much faster on large data.</li>
           <li><b>Start with</b> learning rate 0.05–0.1, depth 3–6 (or 8–64 leaves), subsample 0.5–0.8, and as many trees as early stopping allows.</li>
           <li><b>Watch for</b> noisy labels (prefer deviance or a robust loss such as Huber) and leakage: boosting is very good at finding it.</li>
           <li><b>Versus random forests:</b> boosting usually scores higher once tuned; forests are harder to break with default settings.</li>

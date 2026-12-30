@@ -488,6 +488,8 @@
             <li>Lagrangian: \( \mathcal{L} = f + \lambda g \)</li>
             <li>KKT: stationarity, feasibility, \( \lambda \ge 0 \), \( \lambda g = 0 \)</li>
             <li>Inactive constraint ⇒ \( \lambda = 0 \)</li>
+            <li>Problem = \( \min_x \max_{\lambda \ge 0} \mathcal{L} \); dual = \( \max_\lambda \min_x \mathcal{L} \le \) problem</li>
+            <li>Equal for convex problems with a strictly feasible point (Slater)</li>
           </ul>
         </aside>
         <p class="lead">
@@ -512,8 +514,8 @@
         </p>
         <h2>Inequalities: the KKT conditions</h2>
         <p class="lead">
-          For constraints \( g_i(\mathbf{x}) \le 0 \), Boyd gives the
-          <b>Karush–Kuhn–Tucker</b> conditions:
+          For constraints \( g_i(\mathbf{x}) \le 0 \), an optimum must satisfy the
+          <b>Karush–Kuhn–Tucker</b> (KKT) conditions:
         </p>
         <div class="table-wrap">
           <table class="data-table">
@@ -555,6 +557,94 @@
           <p class="viz-caption below"><span class="readout" id="lgAngle"></span></p>
           <p class="viz-caption below"><span class="readout" id="lgLam"></span></p>
         </div>
+        <h2 id="duality">Why "minimize over x, maximize over λ": duality</h2>
+        <p class="lead">
+          The Lagrangian is often introduced as a recipe. Here is why it works.
+          Take the general problem
+        </p>
+        <div class="math-center">
+          $$ \min_{\mathbf{x}} f(\mathbf{x}) \quad \text{subject to} \quad g_i(\mathbf{x}) \le 0,
+          \;\; h_j(\mathbf{x}) = 0 $$
+        </div>
+        <p class="lead">
+          and its Lagrangian \( \mathcal{L}(\mathbf{x}, \boldsymbol{\lambda}, \boldsymbol{\nu}) =
+          f(\mathbf{x}) + \sum_i \lambda_i g_i(\mathbf{x}) + \sum_j \nu_j h_j(\mathbf{x}) \), with \(
+          \lambda_i \ge 0 \) for the inequalities and \( \nu_j \) of either sign for the
+          equalities. Fix \( \mathbf{x} \) and let the multipliers make \( \mathcal{L} \)
+          as large as possible:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <tr><th>constraint at this x</th><th>best multiplier</th><th>its term becomes</th></tr>
+            <tr><td>\( g_i(\mathbf{x}) \le 0 \) holds</td><td>\( \lambda_i = 0 \) (any positive value lowers \( \mathcal{L} \))</td><td>0</td></tr>
+            <tr><td>\( g_i(\mathbf{x}) &gt; 0 \) broken</td><td>\( \lambda_i \to \infty \)</td><td>\( +\infty \)</td></tr>
+            <tr><td>\( h_j(\mathbf{x}) = 0 \) holds</td><td>any \( \nu_j \)</td><td>0</td></tr>
+            <tr><td>\( h_j(\mathbf{x}) \ne 0 \) broken</td><td>\( \nu_j \to \pm\infty \), matching its sign</td><td>\( +\infty \)</td></tr>
+          </table>
+        </div>
+        <p class="lead">
+          So the maximization over the multipliers rebuilds the original
+          problem, with an infinite penalty on every forbidden point:
+        </p>
+        <div class="math-center">
+          $$ \max_{\boldsymbol{\lambda} \ge 0,\, \boldsymbol{\nu}} \mathcal{L}(\mathbf{x},
+          \boldsymbol{\lambda}, \boldsymbol{\nu}) = \begin{cases} f(\mathbf{x}) &amp;
+          \text{if } \mathbf{x} \text{ satisfies every constraint} \\ +\infty &amp;
+          \text{otherwise} \end{cases} \quad\Longrightarrow\quad p^\star =
+          \min_{\mathbf{x}}\,\max_{\boldsymbol{\lambda} \ge 0,\,\boldsymbol{\nu}}\mathcal{L} $$
+        </div>
+        <p class="lead">
+          This always holds: writing the constraints into the Lagrangian does not
+          change the problem. It also explains the sign conventions. Write
+          inequalities as \( g_i \le 0 \) and require \( \lambda_i \ge 0 \), so that a
+          violation makes \( \mathcal{L} \) bigger. (For a maximization problem the
+          roles flip: maximize over \( \mathbf{x} \), minimize over the multipliers.)
+        </p>
+        <p class="lead">
+          <b>The dual swaps the order.</b> For fixed multipliers, minimizing over \(
+          \mathbf{x} \) has no constraints left, so it is often easy: set the gradient
+          to zero and substitute back. The result is the <b>dual function</b> \(
+          D(\boldsymbol{\lambda}, \boldsymbol{\nu}) = \min_{\mathbf{x}}\mathcal{L} \). It is always
+          concave (a minimum of functions that are each linear in the
+          multipliers), even when the original problem is not convex, so it has
+          a single peak.
+        </p>
+        <p class="lead">
+          <b>Weak duality: every dual value is a floor.</b> Take any \(
+          \boldsymbol{\lambda} \ge 0, \boldsymbol{\nu} \) and any allowed \( \mathbf{x} \). There \(
+          \lambda_i g_i(\mathbf{x}) \le 0 \) and \( h_j(\mathbf{x}) = 0 \), so
+        </p>
+        <div class="math-center">
+          $$ D(\boldsymbol{\lambda}, \boldsymbol{\nu}) \le \mathcal{L}(\mathbf{x},
+          \boldsymbol{\lambda}, \boldsymbol{\nu}) \le f(\mathbf{x}) $$
+        </div>
+        <p class="lead">
+          This holds for every allowed \( \mathbf{x} \), including the best one, so \(
+          D \le p^\star \) for every choice of multipliers. That is why the dual is
+          <i>maximized</i>: we look for the highest floor. In min–max form, \(
+          \max\min\mathcal{L} \le \min\max\mathcal{L} \), always.
+        </p>
+        <p class="lead">
+          <b>Strong duality: when the floor reaches the answer.</b> Equality, \(
+          \max D = p^\star \), is not automatic; it is a theorem with conditions. For
+          a convex problem (convex \( f \) and \( g_i \), linear \( h_j \)) it holds under
+          <b>Slater's condition</b>: some point satisfies every inequality
+          strictly. Then solving the dual solves the original problem, and the
+          optimal multipliers satisfy the KKT conditions above. For non-convex
+          problems there can be a <b>duality gap</b>: the dual still gives a lower
+          bound, but not the answer.
+        </p>
+        <p class="lead">
+          <b>What the multipliers mean.</b> At the optimum, \( \lambda_i^\star \) is the
+          rate at which the best value would improve if constraint \( i \) were
+          loosened slightly. Economists call these <b>shadow prices</b>. A slack
+          constraint costs nothing, so its price is 0; a tight one has a positive
+          price. That is complementary slackness, and in the SVM the tight
+          constraints are the support vectors. The
+          <a href="../svm/svm.html#dual">SVM</a> page plays this whole game out in
+          one variable, with a 3-D view of the saddle point.
+        </p>
+
         <h2>Where this appears in ML</h2>
         <ul class="lead">
           <li>

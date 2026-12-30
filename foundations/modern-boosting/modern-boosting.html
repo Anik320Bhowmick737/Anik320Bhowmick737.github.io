@@ -87,7 +87,7 @@
         </aside>
         <p class="lead">
           The <a href="../boosting/boosting.html">Boosting</a> page built
-          gradient boosting from ESL: fit each small tree to the negative
+          gradient boosting: fit each small tree to the negative
           gradient, shrink it, add it. The three libraries that dominate
           tabular machine learning today all keep that core and change how
           each tree is found. Each answers a different question:
@@ -468,7 +468,7 @@
           is usually smaller than the difference good validation makes.
         </p>
         <p class="takeaway">
-          The three libraries keep ESL's gradient boosting and improve how each
+          The three libraries keep classic gradient boosting and improve how each
           tree is found. XGBoost takes Newton steps with gradients and Hessians,
           and puts regularization into the split gain (leaf weight −G/(H + λ),
           split only if the gain beats γ). LightGBM makes it fast with

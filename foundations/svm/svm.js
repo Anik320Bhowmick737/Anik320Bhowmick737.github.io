@@ -459,4 +459,123 @@
     window.onRetheme.push(draw);
     draw();
   })();
+  /* =========================================================
+     DISTANCE FROM A POINT TO THE HYPERPLANE: d = f(x)/‖β‖
+  ========================================================= */
+  (function () {
+    const host = $("distPlot");
+    if (!host) return;
+    const ids = ["distX1", "distX2", "distAng", "distLen", "distB0"];
+    const arr = (x0, y0, x1, y1, color, width) => ({ x: x1, y: y1, ax: x0, ay: y0, xref: "x", yref: "y", axref: "x", ayref: "y", showarrow: true, arrowhead: 2, arrowwidth: width, arrowcolor: color, text: "" });
+    const lab = (x, y, text, color) => ({ x, y, text, showarrow: false, font: { color, size: 14 }, xanchor: "left", yanchor: "bottom" });
+    function draw() {
+      const t = PT();
+      const x = [+$("distX1").value, +$("distX2").value], a = (+$("distAng").value * Math.PI) / 180, L = +$("distLen").value, sh = +$("distB0").value;
+      const beta = [L * Math.cos(a), L * Math.sin(a)], b0 = sh * L, n = [Math.cos(a), Math.sin(a)];
+      $("distX1Val").textContent = fmt(x[0]); $("distX2Val").textContent = fmt(x[1]);
+      $("distAngVal").textContent = `${(+$("distAng").value).toFixed(0)}°`; $("distLenVal").textContent = L.toFixed(2); $("distB0Val").textContent = fmt(sh);
+      const f = beta[0] * x[0] + beta[1] * x[1] + b0, d = f / L, x0 = [x[0] - d * n[0], x[1] - d * n[1]];
+      const tr = [];
+      // level lines f = k, spaced 1/‖β‖ apart
+      for (let k = -3; k <= 3; k++) {
+        if (k === 0) continue;
+        const s = seg(beta, b0, k);
+        tr.push({ type: "scatter", mode: "lines", x: s.x, y: s.y, line: { color: k > 0 ? CP : CN, width: 1, dash: "dot" }, opacity: 0.6, hoverinfo: "skip", showlegend: k === 1, name: "f = ±1, ±2, ±3" });
+      }
+      const s0 = seg(beta, b0, 0);
+      tr.push({ type: "scatter", mode: "lines", x: s0.x, y: s0.y, name: "hyperplane f(x) = 0", line: { color: t.fg, width: 3 } });
+      tr.push({ type: "scatter", mode: "lines", x: [x0[0], x[0]], y: [x0[1], x[1]], name: "d = f(x)/‖β‖", line: { color: t.amber, width: 3, dash: "dash" } });
+      tr.push({ type: "scatter", mode: "markers", x: [x0[0]], y: [x0[1]], name: "foot x₀ (f = 0)", marker: { size: 10, color: t.bg, line: { color: t.fg, width: 2 } } });
+      tr.push({ type: "scatter", mode: "markers", x: [x[0]], y: [x[1]], name: "point x", marker: { size: 13, color: d >= 0 ? CP : CN, line: { color: t.fg, width: 1.5 } } });
+      const ann = [
+        arr(x0[0], x0[1], x0[0] + n[0], x0[1] + n[1], "#4ade80", 3.5), lab(x0[0] + n[0], x0[1] + n[1], "n = β/‖β‖", "#4ade80"),
+        lab((x0[0] + x[0]) / 2, (x0[1] + x[1]) / 2, `d = ${fmt(d)}`, t.amber),
+      ];
+      Plotly.react(host, tr, plane(t, { height: 460, annotations: ann, legend: { orientation: "h", y: -0.2 } }), cfg);
+      $("distOut").textContent = `f(x) = β·x + β₀ = ${fmt(f)}. ‖β‖ = ${L.toFixed(2)}, so d = f(x)/‖β‖ = ${fmt(d)}: the point is ${Math.abs(d).toFixed(2)} from the hyperplane, on the ${d >= 0 ? "+1 side (the side β points to)" : "−1 side"}. Its foot is x₀ = (${fmt(x0[0])}, ${fmt(x0[1])}), where f(x₀) = ${fmt(beta[0] * x0[0] + beta[1] * x0[1] + b0, 3)}.`;
+    }
+    ids.forEach((id) => $(id).addEventListener("input", draw));
+    draw();
+    window.onRetheme.push(draw);
+  })();
+  /* =========================================================
+     LAGRANGIAN GAME IN ONE VARIABLE: min ½w² s.t. w ≥ c
+  ========================================================= */
+  (function () {
+    const host = $("lgPrimal");
+    if (!host) return;
+    let c = 1;
+    const W = Array.from({ length: 121 }, (_, i) => -2 + (4.5 * i) / 120);
+    const A = Array.from({ length: 101 }, (_, i) => (2.5 * i) / 100);
+    const L = (w, a) => 0.5 * w * w - a * (w - c);
+    const lay2 = (t, extra) => Object.assign({ paper_bgcolor: t.bg, plot_bgcolor: t.bg, font: { color: t.fg }, margin: { l: 50, r: 10, t: 10, b: 42 }, legend: { orientation: "h", y: -0.25 } }, extra);
+    function draw() {
+      const t = PT(), a = +$("lgA").value;
+      $("lgAVal").textContent = a.toFixed(2);
+      const ws = Math.max(c, 0), as = Math.max(c, 0), opt = 0.5 * ws * ws;
+      Plotly.react(host, [
+        { type: "scatter", mode: "lines", x: W, y: W.map((w) => 0.5 * w * w), name: "objective ½w²", line: { color: "#a78bfa", width: 3 } },
+        { type: "scatter", mode: "lines", x: W, y: W.map((w) => L(w, a)), name: `L(w, α = ${a.toFixed(2)})`, line: { color: t.amber, width: 2.5, dash: "dash" } },
+        { type: "scatter", mode: "markers", x: [a], y: [L(a, a)], name: "minimizer's best reply w = α", marker: { size: 11, color: t.amber, line: { color: t.fg, width: 1 } } },
+        { type: "scatter", mode: "markers", x: [ws], y: [opt], name: "constrained minimum", marker: { size: 15, symbol: "star", color: "#4ade80", line: { color: t.fg, width: 1 } } },
+      ], lay2(t, {
+        height: 400,
+        xaxis: { title: "w", range: [-2, 2.5], gridcolor: t.grid, zeroline: true, zerolinecolor: t.zero },
+        yaxis: { title: "value", range: [-1, 3], gridcolor: t.grid },
+        shapes: [
+          { type: "rect", x0: c, x1: 2.5, y0: -1, y1: 3, fillcolor: "rgba(74,222,128,0.10)", line: { width: 0 }, layer: "below" },
+          { type: "line", x0: c, x1: c, y0: -1, y1: 3, line: { color: "#4ade80", width: 2 } },
+        ],
+        annotations: [{ x: c, y: 2.8, text: ` allowed: w ≥ ${c}`, showarrow: false, xanchor: "left", font: { color: "#4ade80" } }],
+      }), cfg);
+      Plotly.react("lgDual", [
+        { type: "scatter", mode: "lines", x: A, y: A.map((x) => -0.5 * x * x + x * c), name: "dual D(α) = min over w of L", line: { color: "#38bdf8", width: 3 } },
+        { type: "scatter", mode: "lines", x: [0, 2.5], y: [opt, opt], name: "constrained minimum of ½w²", line: { color: "#4ade80", width: 1.5, dash: "dot" } },
+        { type: "scatter", mode: "markers", x: [a], y: [-0.5 * a * a + a * c], name: "current α", marker: { size: 11, color: t.amber, line: { color: t.fg, width: 1 } } },
+        { type: "scatter", mode: "markers", x: [as], y: [opt], name: "best price α*", marker: { size: 15, symbol: "star", color: "#4ade80", line: { color: t.fg, width: 1 } } },
+      ], lay2(t, {
+        height: 400,
+        xaxis: { title: "price α", range: [0, 2.5], gridcolor: t.grid },
+        yaxis: { title: "D(α)", range: [-2.5, 1], gridcolor: t.grid },
+      }), cfg);
+      const Z = A.map((x) => W.map((w) => L(w, x)));
+      const path = A.map((x) => [x, x]).filter((p) => p[0] <= 2.5);
+      Plotly.react("lg3d", [
+        { type: "surface", x: W, y: A, z: Z, colorscale: "Viridis", opacity: 0.85, showscale: false, cmin: -2, cmax: 4, hovertemplate: "w=%{x:.2f}<br>α=%{y:.2f}<br>L=%{z:.2f}<extra></extra>", contours: { z: { show: true, size: 0.5, start: -2, end: 4, color: t.fg, width: 1 } } },
+        { type: "scatter3d", mode: "lines", x: path.map((p) => p[0]), y: path.map((p) => p[1]), z: path.map((p) => L(p[0], p[1])), line: { color: t.amber, width: 7 }, name: "best replies w = α" },
+        { type: "scatter3d", mode: "markers", x: [a], y: [a], z: [L(a, a)], marker: { size: 6, color: t.amber, line: { color: t.fg, width: 1 } }, name: "current α" },
+        { type: "scatter3d", mode: "markers", x: [ws], y: [as], z: [opt], marker: { size: 7, color: "#4ade80", symbol: "diamond" }, name: "saddle point" },
+      ], lay2(t, {
+        height: 440, uirevision: "lg", margin: { l: 0, r: 0, t: 0, b: 0 }, legend: { orientation: "h", y: 0 },
+        scene: {
+          xaxis: { title: "w (minimizer)", gridcolor: t.grid, color: t.fg }, yaxis: { title: "α (maximizer)", gridcolor: t.grid, color: t.fg }, zaxis: { title: "L", range: [-2.5, 4], gridcolor: t.grid, color: t.fg },
+          camera: { eye: { x: 1.7, y: -1.5, z: 0.9 } },
+        },
+      }), cfg);
+      const w = a, dv = -0.5 * a * a + a * c;
+      let txt = `At price α = ${a.toFixed(2)}, the minimizer's best reply is w = ${w.toFixed(2)}, worth D(α) = ${dv.toFixed(2)}. `;
+      if (c > 0) {
+        txt += Math.abs(a - c) < 0.026
+          ? `This is the saddle point: w = ${c} sits exactly on the edge of the allowed region, and D(α) has reached its peak, ${opt.toFixed(2)}, equal to the constrained minimum. The constraint is active and its price is positive.`
+          : a < c
+          ? `That breaks the constraint (w < ${c}), so the maximizer gains by raising the price.`
+          : `That overshoots into the allowed region with room to spare, and D(α) has started to fall: the price is too high.`;
+      } else {
+        txt += a < 0.026
+          ? `With α = 0 the best reply w = 0 already satisfies w ≥ ${c}: the constraint is inactive, its best price is 0, and the minimum is the unconstrained one.`
+          : `Any positive price only lowers D(α), because the unconstrained minimum w = 0 already satisfies the constraint. The best price is α* = 0.`;
+      }
+      $("lgOut").textContent = txt;
+    }
+    $("lgA").addEventListener("input", draw);
+    document.querySelectorAll("[data-lgc]").forEach((b) =>
+      b.addEventListener("click", () => {
+        c = +b.dataset.lgc;
+        document.querySelectorAll("[data-lgc]").forEach((x) => x.classList.toggle("active", x === b));
+        draw();
+      }),
+    );
+    draw();
+    window.onRetheme.push(draw);
+  })();
 })();
