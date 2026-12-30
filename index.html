@@ -45,64 +45,130 @@
     </section>
 
     <section class="home-sections" id="topics">
-      <div class="carousel" id="topicCarousel" tabindex="0" aria-roledescription="carousel" aria-label="Topics">
+      <div
+        class="carousel"
+        id="topicCarousel"
+        tabindex="0"
+        aria-roledescription="carousel"
+        aria-label="Topics"
+      >
         <button class="car-btn prev" type="button" aria-label="Previous topic">
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path
+              d="M15 6l-6 6 6 6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
         </button>
         <div class="car-track">
-        <a href="foundations/index.html" class="card">
-          <img class="thumb" src="images/thumbs/foundations.svg" alt="Scatter plot with a regression line and a class boundary" width="480" height="270" draggable="false" />
-          <div class="card-body">
-            <h2>Foundations</h2>
-          <p>
-            Supervised &amp; unsupervised learning, time series, Bayesian
-            methods &amp; math refreshers
-          </p>
-          </div>
-        </a>
-        <a href="deep-learning/index.html" class="card">
-          <img class="thumb" src="images/thumbs/deep-learning.svg" alt="A layered neural network" width="480" height="270" draggable="false" />
-          <span class="badge">Coming soon</span>
-          <div class="card-body">
-            <h2>Deep Learning</h2>
-          <p>
-            Backpropagation, optimizers, CNNs, Transformers, generative models
-            &amp; LLMs
-          </p>
-          </div>
-        </a>
-        <a href="reinforcement/index.html" class="card">
-          <img class="thumb" src="images/thumbs/reinforcement.svg" alt="An agent finding a path to a reward in a grid world" width="480" height="270" draggable="false" />
-          <span class="badge">Coming soon</span>
-          <div class="card-body">
-            <h2>Reinforcement Learning</h2>
-          <p>Bandits, MDPs, Q-learning, policy gradients &amp; RLHF</p>
-          </div>
-        </a>
-        <a href="causal/index.html" class="card">
-          <img class="thumb" src="images/thumbs/causal.svg" alt="A causal graph with a confounder" width="480" height="270" draggable="false" />
-          <span class="badge">Coming soon</span>
-          <div class="card-body">
-            <h2>Causal Inference</h2>
-          <p>Confounding, potential outcomes, causal graphs &amp; causal ML</p>
-          </div>
-        </a>
-        <a href="practice/index.html" class="card">
-          <img class="thumb" src="images/thumbs/practice.svg" alt="An ROC curve and a bar chart of metrics" width="480" height="270" draggable="false" />
-          <span class="badge">Coming soon</span>
-          <div class="card-body">
-            <h2>ML in Practice</h2>
-          <p>
-            Evaluation, metrics, leakage, interpretability &amp; experiments
-          </p>
-          </div>
-        </a>
+          <a href="foundations/index.html" class="card">
+            <img
+              class="thumb"
+              src="images/thumbs/foundations.svg"
+              alt="Scatter plot with a regression line and a class boundary"
+              width="480"
+              height="270"
+              draggable="false"
+            />
+            <div class="card-body">
+              <h2>Foundations</h2>
+              <p>
+                Supervised &amp; unsupervised learning, time series, Bayesian
+                methods &amp; math refreshers
+              </p>
+            </div>
+          </a>
+          <a href="deep-learning/index.html" class="card">
+            <img
+              class="thumb"
+              src="images/thumbs/deep-learning.svg"
+              alt="A layered neural network"
+              width="480"
+              height="270"
+              draggable="false"
+            />
+            <span class="badge">Coming soon</span>
+            <div class="card-body">
+              <h2>Deep Learning</h2>
+              <p>
+                Backpropagation, optimizers, CNNs, Transformers, generative
+                models &amp; LLMs
+              </p>
+            </div>
+          </a>
+          <a href="reinforcement/index.html" class="card">
+            <img
+              class="thumb"
+              src="images/thumbs/reinforcement.svg"
+              alt="An agent finding a path to a reward in a grid world"
+              width="480"
+              height="270"
+              draggable="false"
+            />
+            <span class="badge">Coming soon</span>
+            <div class="card-body">
+              <h2>Reinforcement Learning</h2>
+              <p>Bandits, MDPs, Q-learning, policy gradients &amp; RLHF</p>
+            </div>
+          </a>
+          <a href="causal/index.html" class="card">
+            <img
+              class="thumb"
+              src="images/thumbs/causal.svg"
+              alt="A causal graph with a confounder"
+              width="480"
+              height="270"
+              draggable="false"
+            />
+            <span class="badge">Coming soon</span>
+            <div class="card-body">
+              <h2>Causal Inference</h2>
+              <p>
+                Confounding, potential outcomes, causal graphs &amp; causal ML
+              </p>
+            </div>
+          </a>
+          <a href="practice/index.html" class="card">
+            <img
+              class="thumb"
+              src="images/thumbs/practice.svg"
+              alt="An ROC curve and a bar chart of metrics"
+              width="480"
+              height="270"
+              draggable="false"
+            />
+            <span class="badge">Coming soon</span>
+            <div class="card-body">
+              <h2>ML in Practice</h2>
+              <p>
+                Evaluation, metrics, leakage, interpretability &amp; experiments
+              </p>
+            </div>
+          </a>
         </div>
         <button class="car-btn next" type="button" aria-label="Next topic">
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path
+              d="M9 6l6 6-6 6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
         </button>
       </div>
-      <div class="car-dots" id="topicDots" role="tablist" aria-label="Choose a topic"></div>
+      <div
+        class="car-dots"
+        id="topicDots"
+        role="tablist"
+        aria-label="Choose a topic"
+      ></div>
 
       <details class="about reveal">
         <summary>
@@ -133,7 +199,7 @@
             height="211"
           />
           <p>
-            Hi, I'm <b>Anik Bhowmick</b>. I completed my Bachelor's in Aerospace
+            Hi, I'm <b>Anik</b>. I completed my Bachelor's in Aerospace
             Engineering and my Master's in Data Science at IIT Madras. My
             research experience is in artificial intelligence, especially
             computer vision, and I have two years of industry experience, from
