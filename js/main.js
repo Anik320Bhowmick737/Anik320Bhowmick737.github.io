@@ -18,7 +18,9 @@ gsap.to(".scroll-hint", {
 });
 
 /* MAGNETIC + GLOW */
+const canHover = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
 document.querySelectorAll(".card").forEach((card) => {
+  if (!canHover) return;
   card.addEventListener("mousemove", (e) => {
     const rect = card.getBoundingClientRect();
 
@@ -27,6 +29,9 @@ document.querySelectorAll(".card").forEach((card) => {
 
     card.style.setProperty("--x", x + "px");
     card.style.setProperty("--y", y + "px");
+
+    // the landing-page slider positions its own cards: glow only, no magnet
+    if (card.closest(".car-track")) return;
 
     const moveX = (x - rect.width / 2) / 12;
     const moveY = (y - rect.height / 2) / 12;
@@ -41,6 +46,7 @@ document.querySelectorAll(".card").forEach((card) => {
   });
 
   card.addEventListener("mouseleave", () => {
+    if (card.closest(".car-track")) return;
     gsap.to(card, {
       x: 0,
       y: 0,

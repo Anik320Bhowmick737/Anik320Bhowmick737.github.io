@@ -938,3 +938,17 @@ input[type="range"] {
   padding: 10px 14px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
+
+/* side-by-side figures must be allowed to shrink with their column; without
+   min-width: 0 a drawn figure keeps its old pixel width and spills over its
+   neighbour or off the page when the column narrows */
+.viz-container > *,
+.viz-row > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.js-plotly-plot,
+.js-plotly-plot .plot-container,
+.js-plotly-plot .svg-container {
+  max-width: 100%;
+}

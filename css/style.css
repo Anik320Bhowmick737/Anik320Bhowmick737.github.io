@@ -669,3 +669,215 @@ details.about[open] .about-text {
 @media (max-width: 800px) {
   .about .avatar { width: 180px; height: 211px; }
 }
+
+
+/* ---------- topic carousel: one card at a time, wraps around ---------- */
+.carousel {
+  position: relative;
+  width: min(92vw, 1100px);
+  height: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.carousel.dragging { cursor: grabbing; }
+.car-track {
+  position: relative;
+  width: min(440px, 74vw);
+  height: 100%;
+}
+.car-track .card {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  will-change: transform, opacity;
+  -webkit-user-drag: none;
+}
+.car-track .card h2 { font-size: 1.6rem; }
+.car-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 50;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: background 0.2s, border-color 0.2s;
+}
+.car-btn:hover { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.6); }
+.car-btn.prev { left: 0; }
+.car-btn.next { right: 0; }
+.car-dots { display: flex; gap: 10px; justify-content: center; margin-top: -26px; }
+.car-dots button {
+  width: 9px; height: 9px; padding: 0; border-radius: 999px; cursor: pointer;
+  border: none; background: rgba(148, 163, 184, 0.45);
+  transition: width 0.3s, background 0.3s;
+}
+.car-dots button[aria-selected="true"] { width: 26px; background: #38bdf8; }
+@media (max-width: 700px) {
+  .carousel { height: 240px; }
+  .car-btn { width: 36px; height: 36px; }
+}
+
+
+/* bigger carousel cards with a thumbnail on top */
+.carousel { height: 470px; }
+.car-track { width: min(520px, 76vw); }
+.car-track .card {
+  padding: 0 0 26px;
+  overflow: hidden;
+  justify-content: flex-start;
+  min-height: 0;
+}
+.car-track .card .thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+  object-fit: cover;
+  margin-bottom: 18px;
+  pointer-events: none;
+}
+.car-track .card .badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  margin: 0;
+  background: rgba(2, 6, 23, 0.65);
+  backdrop-filter: blur(6px);
+}
+.car-track .card h2 { font-size: 1.7rem; margin: 0 22px 8px; }
+.car-track .card p { margin: 0 26px; font-size: 1rem; }
+@media (max-width: 700px) {
+  .carousel { height: 400px; }
+  .car-track .card h2 { font-size: 1.35rem; }
+  .car-track .card p { font-size: 0.92rem; }
+}
+
+/* the leaf shadows stick out past the right edge; never let them make the page scroll sideways */
+html, body.home { overflow-x: clip; }
+
+
+/* animated topic background (js/home-bg.js) replaces the leaf shadows */
+body.home { isolation: isolate; }
+#bgScene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+body.home::before,
+body.home::after { display: none; }
+
+/* tighter landing layout: title, topics and dots all fit on the first screen */
+body.home .hero {
+  min-height: 0;
+  padding: 72px 20px 8px;
+}
+body.home .scroll-hint { margin-top: 18px; }
+body.home .home-sections { gap: 26px; padding-top: 0; }
+body.home .carousel { height: 470px; margin-top: 14px; }
+body.home .car-dots { margin-top: -14px; }
+body.home .home-footer { margin-top: 6px; }
+@media (max-width: 700px) {
+  body.home .hero { padding-top: 56px; }
+  body.home .carousel { height: 380px; }
+}
+
+/* wide cards: picture on the left, text on the right, filling the empty sides */
+body.home .carousel { width: min(96vw, 1240px); height: 340px; }
+body.home .car-track { width: min(940px, 80vw); }
+body.home .car-track .card {
+  flex-direction: row;
+  align-items: stretch;
+  text-align: left;
+  padding: 0;
+  min-height: 300px;
+}
+body.home .car-track .card .thumb {
+  width: 56%;
+  aspect-ratio: auto;
+  height: auto;
+  margin: 0;
+  flex-shrink: 0;
+}
+body.home .car-track .card .card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 28px 30px;
+}
+body.home .car-track .card h2 { margin: 0 0 10px; font-size: 1.9rem; }
+body.home .car-track .card p { margin: 0; font-size: 1.05rem; line-height: 1.6; }
+body.home .car-track .card .badge { left: 14px; right: auto; }
+@media (max-width: 760px) {
+  body.home .carousel { height: 440px; }
+  body.home .car-track .card { flex-direction: column; text-align: center; }
+  body.home .car-track .card .thumb { width: 100%; aspect-ratio: 16 / 9; }
+  body.home .car-track .card .card-body { padding: 18px 20px 22px; }
+  body.home .car-track .card h2 { font-size: 1.4rem; }
+}
+
+/* topics fade up on load, after the title, like the rest of the page */
+@keyframes topicsIn {
+  from { opacity: 0; transform: translateY(36px); }
+  to { opacity: 1; transform: none; }
+}
+body.home .carousel,
+body.home .car-dots {
+  animation: topicsIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.9s both;
+}
+body.home .car-dots { animation-delay: 1.1s; }
+@media (prefers-reduced-motion: reduce) {
+  body.home .carousel, body.home .car-dots { animation: none; }
+}
+
+/* page is now shorter than tall screens: let the blue background reach the bottom */
+body.home { min-height: 100vh; }
+
+/* slider cards: a calm hover (softer glow, picture eases in a touch) */
+body.home .car-track .card::before {
+  background: radial-gradient(260px circle at var(--x, 50%) var(--y, 50%), rgba(56, 189, 248, 0.14), transparent 65%);
+  transition: opacity 0.4s ease;
+}
+body.home .car-track .card:hover {
+  box-shadow: 0 12px 34px rgba(2, 6, 23, 0.35);
+}
+body.home .car-track .card .thumb { transition: transform 0.6s ease; }
+body.home .car-track .card:hover .thumb { transform: scale(1.03); }
+
+/* phones: slider card a touch narrower so the arrows don't sit on its edges */
+@media (max-width: 700px) {
+  body.home .car-track { width: 74vw; }
+  body.home .car-btn { width: 32px; height: 32px; }
+}
+
+/* load order on the landing page, one smooth sequence:
+   title (0s) → paragraph (0.3s) → topic cards (0.45s) → dots (0.6s) → About me (0.75s) */
+body.home .carousel { animation-delay: 0.45s; animation-duration: 0.8s; }
+body.home .car-dots { animation-delay: 0.6s; animation-duration: 0.8s; }
+body.home .about.reveal { transition-delay: 0.75s; }
+
+/* a sideways two-finger swipe moves the slider, never the browser's history */
+html, body.home { overscroll-behavior-x: none; }

@@ -63,40 +63,22 @@ window.addEventListener("DOMContentLoaded", () => {
   tl.eventCallback("onComplete", () => items.forEach((el) => io.observe(el)));
 
   // -------------------------
-  // MAGNETIC + GLOW EFFECT
+  // HOVER: glow follows the cursor; the card lifts and tilts a little
+  // toward it (calm, no chasing the mouse)
   // -------------------------
+  const canHover = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
   cards.forEach((card) => {
+    if (card.classList.contains("soon") || !canHover) return;
     card.addEventListener("mousemove", (e) => {
       const rect = card.getBoundingClientRect();
-
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-
-      // glow position variables
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
       card.style.setProperty("--x", `${x}px`);
       card.style.setProperty("--y", `${y}px`);
-
-      // magnetic movement
-      const moveX = (x - rect.width / 2) / 14;
-      const moveY = (y - rect.height / 2) / 14;
-
-      gsap.to(card, {
-        x: moveX,
-        y: moveY,
-        scale: 1.05,
-        duration: 0.25,
-        ease: "power2.out",
-      });
+      const rx = (y / rect.height - 0.5) * -6, ry = (x / rect.width - 0.5) * 7;
+      gsap.to(card, { y: -6, scale: 1.02, rotationX: rx, rotationY: ry, transformPerspective: 900, duration: 0.5, ease: "power2.out", overwrite: "auto" });
     });
-
     card.addEventListener("mouseleave", () => {
-      gsap.to(card, {
-        x: 0,
-        y: 0,
-        scale: 1,
-        duration: 0.4,
-        ease: "power3.out",
-      });
+      gsap.to(card, { y: 0, scale: 1, rotationX: 0, rotationY: 0, duration: 0.6, ease: "power3.out", overwrite: "auto" });
     });
   });
 });

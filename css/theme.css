@@ -537,3 +537,37 @@ details.about[open] .about-text,
 [data-theme="light"] details.about[open] summary:hover {
   background: #f6f9fd;
 }
+
+
+[data-theme="light"] .car-btn {
+  color: #1e3a8a;
+  background: rgba(255, 255, 255, 0.7);
+  border-color: rgba(30, 58, 138, 0.2);
+}
+[data-theme="light"] .car-btn:hover { background: #fff; border-color: rgba(2, 132, 199, 0.6); }
+[data-theme="light"] .car-dots button { background: rgba(30, 58, 138, 0.25); }
+[data-theme="light"] .car-dots button[aria-selected="true"] { background: #0284c7; }
+
+[data-theme="light"] .car-track .card .badge { background: rgba(255, 255, 255, 0.85); }
+[data-theme="light"] body.home .car-track .card:hover {
+  border-color: rgba(2, 132, 199, 0.3);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.1);
+}
+
+/* ---------- light: group slider ---------- */
+[data-theme="light"] .gs-btn {
+  color: #1e3a8a;
+  background: rgba(255, 255, 255, 0.7);
+  border-color: rgba(30, 58, 138, 0.2);
+}
+[data-theme="light"] .gs-btn:hover { background: #fff; border-color: rgba(2, 132, 199, 0.6); }
+[data-theme="light"] .group-nav a[aria-current="true"] {
+  color: #0c4a6e;
+  border-color: rgba(2, 132, 199, 0.7);
+  background: rgba(255, 255, 255, 0.85);
+}
+[data-theme="light"] .gs-track .card .badge { background: rgba(255, 255, 255, 0.88); }
+[data-theme="light"] .gs-track .card:hover {
+  border-color: rgba(2, 132, 199, 0.3);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+}
