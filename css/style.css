@@ -905,3 +905,15 @@ body.home .car-track .card { background: rgba(11, 18, 32, 0.88); }
 }
 .about-text p b { font-weight: 600; }
 .about-text p.connect { font-weight: 500; }
+
+/* new portrait (full photo, 480x711) */
+.about .avatar { width: 180px; height: 267px; }
+@media (max-width: 800px) {
+  .about .avatar { width: 180px; height: 267px; }
+}
+
+/* portrait trimmed slightly at the bottom (480x655) */
+.about .avatar { width: 180px; height: 246px; }
+@media (max-width: 800px) {
+  .about .avatar { width: 180px; height: 246px; }
+}
