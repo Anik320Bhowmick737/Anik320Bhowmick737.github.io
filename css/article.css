@@ -985,3 +985,21 @@ input[type="range"] {
 @media (max-width: 480px) {
   .mat-input { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; padding: 8px 14px; }
 }
+
+/* automatic sticky slider rows (js/theme.js): same look as .ctrl-sticky */
+.ctrl-row.auto-sticky-top,
+.ctrl-row.auto-sticky-bottom {
+  position: sticky;
+  z-index: 30;
+  background: #050c1f;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 12px;
+  padding: 10px 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.ctrl-row.auto-sticky-top { top: 10px; }
+.ctrl-row.auto-sticky-bottom { bottom: 10px; }
+@media (max-width: 760px) {
+  /* leave room for the menu and theme buttons at the top of a phone */
+  .ctrl-row.auto-sticky-top { top: 64px; }
+}

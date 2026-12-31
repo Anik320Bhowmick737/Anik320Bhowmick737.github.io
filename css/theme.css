@@ -573,3 +573,10 @@ details.about[open] .about-text,
 }
 [data-theme="light"] .gs-hint { color: #0369a1; }
 [data-theme="light"] .group-count { color: #0369a1; }
+
+[data-theme="light"] .ctrl-row.auto-sticky-top,
+[data-theme="light"] .ctrl-row.auto-sticky-bottom {
+  background: #eef5fa;
+  border-color: rgba(2, 132, 199, 0.28);
+  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.12);
+}

@@ -721,17 +721,17 @@
       }), cfg);
       $("nwOut").textContent = txt;
     }
-    let tid = null;
+    let tid = null, nwDone = false;
     const btn = $("nwPlay"), label = btn.textContent;
     const stop = () => { if (tid) clearInterval(tid); tid = null; btn.textContent = label; btn.classList.remove("active"); };
     btn.addEventListener("click", () => {
-      if (tid) return stop();
-      if (path.length > 1) reset();
+      if (tid) return stop(); // pause: keeps the place
+      if (nwDone) { reset(); nwDone = false; }
       btn.textContent = "❚❚ Pause"; btn.classList.add("active");
-      tid = setInterval(() => { if (!step()) stop(); }, 1100);
+      tid = setInterval(() => { if (!step()) { stop(); nwDone = true; } }, 1100);
     });
     $("nwStep").addEventListener("click", () => { stop(); step(); });
-    start.addEventListener("input", () => { stop(); reset(); });
+    start.addEventListener("input", () => { stop(); reset(); nwDone = false; });
     reset();
     window.onRetheme.push(draw);
     window.__nw = (s, n = 8) => { start.value = s; reset(); for (let k = 0; k < n; k++) if (!step()) break; return path.map((v) => +v.toFixed(4)); };

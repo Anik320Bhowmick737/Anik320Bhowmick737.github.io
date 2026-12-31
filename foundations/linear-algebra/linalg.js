@@ -46,27 +46,50 @@ const LA_IMG = { w: 320, h: 151, hex: "fafafafafafafafafafafafafafafafafafafafaf
     if (!btn) return { stop() {} };
     const label = btn.textContent;
     let id = null;
-    const stop = () => { if (id) clearInterval(id); id = null; btn.textContent = label; btn.classList.remove("active"); };
+    // Pause keeps the place; finishing, or a setting changing (which calls
+    // stop() from outside), means the next Play starts from the beginning
+    let fresh = true;
+    const halt = () => { if (id) clearTimeout(id); id = null; btn.textContent = label; btn.classList.remove("active"); };
+    const stop = () => { halt(); fresh = true; };
     btn.addEventListener("click", () => {
-      if (id) return stop();
-      if (onStart) onStart();
+      if (id) return halt(); // pause
+      if (fresh && onStart) onStart();
+      fresh = false;
       btn.textContent = "❚❚ Pause";
       btn.classList.add("active");
-      id = setInterval(() => { if (tick() === false) stop(); }, ms);
+      // next frame only after this one has drawn, so frames never pile up
+      // and a busy phone still has time to respond to the Pause tap
+      const loop = () => { id = setTimeout(() => { if (!id) return; if (tick() === false) return stop(); requestAnimationFrame(() => { if (id) loop(); }); }, ms); };
+      id = -1;
+      loop();
     });
+    // touching any other control in this figure while it plays stops the
+    // animation (so it never fights a slider you are dragging); the next
+    // Play then starts over, since a setting changed
+    const box = btn.closest(".viz-box");
+    if (box) {
+      const interrupt = (e) => {
+        if (!id || btn.contains(e.target)) return;
+        if (e.target.closest && e.target.closest("input, select, button")) stop();
+      };
+      box.addEventListener("pointerdown", interrupt, true);
+      box.addEventListener("input", interrupt, true);
+    }
     return { stop, start() { if (!id) btn.click(); } };
   }
   // smooth 0→1 tween driven by animation frames
   function tween(ms, onFrame, done) {
-    if (reduceMotion || typeof requestAnimationFrame === "undefined") { onFrame(1); if (done) done(); return; }
-    let t0 = null;
+    if (reduceMotion || typeof requestAnimationFrame === "undefined") { onFrame(1); if (done) done(); return () => {}; }
+    let t0 = null, live = true;
     const step = (now) => {
+      if (!live) return;
       if (t0 === null) t0 = now;
       const u = Math.min(1, (now - t0) / ms), e = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
       onFrame(e);
       if (u < 1) requestAnimationFrame(step); else if (done) done();
     };
     requestAnimationFrame(step);
+    return () => { live = false; }; // cancel
   }
   function pillGroup(attr, onPick) {
     document.querySelectorAll(`[data-${attr}]`).forEach((b) =>
@@ -206,18 +229,21 @@ const LA_IMG = { w: 320, h: 151, hex: "fafafafafafafafafafafafafafafafafafafafaf
         : `${det.toFixed(2)}: areas scale by ${Math.abs(det).toFixed(2)}${det < 0 ? ", and orientation flips (the F is mirrored)" : ""}`;
       $("mCols").textContent = `first column (${f2(M[0][0])}, ${f2(M[1][0])}) is where e₁ lands; second column (${f2(M[0][1])}, ${f2(M[1][1])}) is where e₂ lands`;
     }
+    let tw = () => {}; // the matrix animation in progress, if any
     function animateTo(key) {
+      tw(); // a new choice replaces any animation still running
       const P = PRE[key], from = [[1, 0], [0, 1]];
       setSliders(P.M);
       $("mName").textContent = P.name;
-      tween(1400, (e) => render(P.angle !== undefined ? rot(P.angle * e) : [[1 + (P.M[0][0] - 1) * e, P.M[0][1] * e], [P.M[1][0] * e, 1 + (P.M[1][1] - 1) * e]]));
+      tw = tween(1400, (e) => render(P.angle !== undefined ? rot(P.angle * e) : [[1 + (P.M[0][0] - 1) * e, P.M[0][1] * e], [P.M[1][0] * e, 1 + (P.M[1][1] - 1) * e]]));
       void from;
     }
     pillGroup("mx", (k) => { cur = k; animateTo(k); });
-    S.forEach((s) => s.addEventListener("input", () => { $("mName").textContent = "your own matrix"; render(fromSliders()); }));
+    S.forEach((s) => s.addEventListener("input", () => { tw(); $("mName").textContent = "your own matrix"; render(fromSliders()); }));
     $("gridPlay").addEventListener("click", () => {
       const M = fromSliders();
-      tween(1400, (e) => render([[1 + (M[0][0] - 1) * e, M[0][1] * e], [M[1][0] * e, 1 + (M[1][1] - 1) * e]]));
+      tw();
+      tw = tween(1400, (e) => render([[1 + (M[0][0] - 1) * e, M[0][1] * e], [M[1][0] * e, 1 + (M[1][1] - 1) * e]]));
     });
     window.onRetheme.push(() => render(shown));
     setSliders(PRE[cur].M);
@@ -338,8 +364,9 @@ const LA_IMG = { w: 320, h: 151, hex: "fafafafafafafafafafafafafafafafafafafafaf
       $("pjE").textContent = `‖e‖² = ${(e[0] ** 2 + e[1] ** 2 + e[2] ** 2).toFixed(3)}`;
       $("pjOrth").textContent = `a₁ · e = ${f2(e[0] + e[1] + e[2])}, a₂ · e = ${f2(e[1] + 2 * e[2])}`;
     }
-    B.forEach((s) => s.addEventListener("input", () => { drop = 1; draw(); }));
-    $("pjPlay").addEventListener("click", () => tween(1600, (u) => { drop = u; draw(); }));
+    let pjTw = () => {};
+    B.forEach((s) => s.addEventListener("input", () => { pjTw(); drop = 1; draw(); }));
+    $("pjPlay").addEventListener("click", () => { pjTw(); pjTw = tween(1600, (u) => { drop = u; draw(); }); });
     window.onRetheme.push(draw);
     draw();
   })();

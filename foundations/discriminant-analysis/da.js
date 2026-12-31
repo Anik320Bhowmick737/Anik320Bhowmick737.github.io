@@ -41,14 +41,35 @@
     if (!btn) return { stop() {}, start() {} };
     const label = btn.textContent;
     let id = null;
-    const stop = () => { if (id) clearInterval(id); id = null; btn.textContent = label; btn.classList.remove("active"); };
+    // Pause keeps the place; finishing, or a setting changing (which calls
+    // stop() from outside), means the next Play starts from the beginning
+    let fresh = true;
+    const halt = () => { if (id) clearTimeout(id); id = null; btn.textContent = label; btn.classList.remove("active"); };
+    const stop = () => { halt(); fresh = true; };
     btn.addEventListener("click", () => {
-      if (id) return stop();
-      if (onStart) onStart();
+      if (id) return halt(); // pause
+      if (fresh && onStart) onStart();
+      fresh = false;
       btn.textContent = "❚❚ Pause";
       btn.classList.add("active");
-      id = setInterval(() => { if (tick() === false) stop(); }, ms);
+      // next frame only after this one has drawn, so frames never pile up
+      // and a busy phone still has time to respond to the Pause tap
+      const loop = () => { id = setTimeout(() => { if (!id) return; if (tick() === false) return stop(); requestAnimationFrame(() => { if (id) loop(); }); }, ms); };
+      id = -1;
+      loop();
     });
+    // touching any other control in this figure while it plays stops the
+    // animation (so it never fights a slider you are dragging); the next
+    // Play then starts over, since a setting changed
+    const box = btn.closest(".viz-box");
+    if (box) {
+      const interrupt = (e) => {
+        if (!id || btn.contains(e.target)) return;
+        if (e.target.closest && e.target.closest("input, select, button")) stop();
+      };
+      box.addEventListener("pointerdown", interrupt, true);
+      box.addEventListener("input", interrupt, true);
+    }
     return { stop, start() { if (!id) btn.click(); } };
   }
   function pillGroup(attr, onPick) {

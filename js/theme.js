@@ -169,3 +169,84 @@
     } catch (e) { /* leave Plotly untouched if the property cannot be hooked */ }
   }
 })();
+
+/* =========================================================
+   STICKY CONTROLS for tall figures (every article page)
+   When an interactive box is taller than the screen, its main slider row
+   stays pinned while you scroll through the figures it drives: pinned to
+   the top if the figures come after the controls, to the bottom if they
+   come before. Rows already marked ctrl-sticky by hand are left alone, and
+   a row taking more than a third of the screen is never pinned (phones).
+========================================================= */
+(function () {
+  function plotsAround(row, box) {
+    let before = false, after = false;
+    box.querySelectorAll(".js-plotly-plot, div[id]").forEach((el) => {
+      if (el.contains(row) || row.contains(el) || el.querySelector("input")) return;
+      const pos = row.compareDocumentPosition(el);
+      if (pos & Node.DOCUMENT_POSITION_FOLLOWING) after = true;
+      else if (pos & Node.DOCUMENT_POSITION_PRECEDING) before = true;
+    });
+    return { before, after };
+  }
+  function apply() {
+    const vh = window.innerHeight;
+    document.querySelectorAll(".viz-box").forEach((box) => {
+      if (box.querySelector(".ctrl-sticky")) return; // hand-placed already
+      const rows = Array.from(box.querySelectorAll(".ctrl-row")).filter((r) => r.querySelector('input[type="range"], .pill-btn, select'));
+      rows.forEach((r) => r.classList.remove("auto-sticky-top", "auto-sticky-bottom"));
+      if (!rows.length || box.offsetHeight < vh * 1.15) return;
+      // pin the single row with the most controls, if it is compact enough
+      // sliders count most: they are what you drag while watching the figure
+      const count = (r) => 3 * r.querySelectorAll('input[type="range"]').length + r.querySelectorAll(".pill-btn, select").length;
+      const row = rows.slice().sort((a, b) => count(b) - count(a))[0];
+      if (row.offsetHeight > vh * 0.33) return;
+      const { before, after } = plotsAround(row, box);
+      if (after) row.classList.add("auto-sticky-top");
+      else if (before) row.classList.add("auto-sticky-bottom");
+    });
+  }
+  let timer = null;
+  const later = (ms) => { clearTimeout(timer); timer = setTimeout(apply, ms); };
+  document.addEventListener("DOMContentLoaded", () => later(300));
+  window.addEventListener("load", () => { later(600); setTimeout(apply, 2500); }); // after figures draw
+  window.addEventListener("resize", () => later(250));
+})();
+
+/* =========================================================
+   RELIABLE TAPS ON PHONES (every page)
+   While an animation is drawing, a phone's browser can be too busy to turn
+   a tap into a "click" in time, so the first tap on Pause seemed ignored.
+   Here a quick tap on any button acts as soon as the finger lifts, and the
+   browser's own (late) click for that same tap is then ignored, so a tap
+   always counts exactly once. Scrolls and long presses are left alone.
+========================================================= */
+(function () {
+  let down = null;
+  let swallow = null; // { btn, until }
+  document.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "touch") return;
+    const btn = e.target.closest("button");
+    down = btn && !btn.disabled ? { btn, x: e.clientX, y: e.clientY, t: performance.now() } : null;
+  }, true);
+  document.addEventListener("pointercancel", () => { down = null; }, true);
+  document.addEventListener("pointerup", (e) => {
+    if (e.pointerType !== "touch" || !down) return;
+    const d = down; down = null;
+    const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10;
+    const long = performance.now() - d.t > 600;
+    if (moved || long || !d.btn.contains(e.target)) return;
+    swallow = { btn: d.btn, until: performance.now() + 1500 };
+    d.btn.click(); // our click (not "trusted"): passes straight through
+  }, true);
+  document.addEventListener("click", (e) => {
+    if (!e.isTrusted || !swallow) return;
+    if (performance.now() > swallow.until) { swallow = null; return; }
+    if (swallow.btn.contains(e.target)) {
+      // the browser's own click for a tap we already handled
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      swallow = null;
+    }
+  }, true);
+})();
