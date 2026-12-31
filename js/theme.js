@@ -189,23 +189,76 @@
     });
     return { before, after };
   }
+  // undo an earlier grouping (the layout may have changed since)
+  function unwrap(box) {
+    box.querySelectorAll(".pin-toggle").forEach((b) => b.remove());
+    box.querySelectorAll(".pin-collapsed").forEach((el) => el.classList.remove("pin-collapsed"));
+    box.querySelectorAll(".auto-sticky-group").forEach((g) => {
+      while (g.firstChild) g.parentNode.insertBefore(g.firstChild, g);
+      g.remove();
+    });
+  }
+  const isCtl = (el) => el && el.classList && el.classList.contains("ctrl-row") && el.querySelector('input[type="range"], .pill-btn, select');
   function apply() {
     const vh = window.innerHeight;
     document.querySelectorAll(".viz-box").forEach((box) => {
       if (box.querySelector(".ctrl-sticky")) return; // hand-placed already
-      const rows = Array.from(box.querySelectorAll(".ctrl-row")).filter((r) => r.querySelector('input[type="range"], .pill-btn, select'));
+      unwrap(box);
+      const rows = Array.from(box.querySelectorAll(".ctrl-row")).filter(isCtl);
       rows.forEach((r) => r.classList.remove("auto-sticky-top", "auto-sticky-bottom"));
       if (!rows.length || box.offsetHeight < vh * 1.15) return;
-      // pin the single row with the most controls, if it is compact enough
-      // sliders count most: they are what you drag while watching the figure
-      const count = (r) => 3 * r.querySelectorAll('input[type="range"]').length + r.querySelectorAll(".pill-btn, select").length;
-      const row = rows.slice().sort((a, b) => count(b) - count(a))[0];
-      if (row.offsetHeight > vh * 0.33) return;
-      const { before, after } = plotsAround(row, box);
-      if (after) row.classList.add("auto-sticky-top");
-      else if (before) row.classList.add("auto-sticky-bottom");
+      // a "scrub + play" row (a slider together with a Play button) is what you
+      // use while watching an animation, so it wins; otherwise sliders count
+      // most, since they are what you drag while watching the figure
+      const isPlay = (b) => /▶|play|replay|race|run/i.test(b.textContent) || /play|run/i.test(b.id || "");
+      const score = (r) => {
+        const sliders = r.querySelectorAll('input[type="range"]').length;
+        const play = Array.from(r.querySelectorAll("button")).some(isPlay);
+        return (play && sliders ? 100 : 0) + 3 * sliders + r.querySelectorAll(".pill-btn, select").length;
+      };
+      const best = rows.slice().sort((a, b) => score(b) - score(a))[0];
+      // take the whole block of control rows around it (e.g. a preset row and
+      // its sliders, or sliders and their Play button) when it is still compact
+      const run = [best];
+      for (let el = best.previousElementSibling; isCtl(el); el = el.previousElementSibling) run.unshift(el);
+      for (let el = best.nextElementSibling; isCtl(el); el = el.nextElementSibling) run.push(el);
+      const runH = run.reduce((s, r) => s + r.offsetHeight, 0) + 12 * (run.length - 1);
+      let target = best;
+      if (run.length > 1 && runH <= vh * 0.4) {
+        const g = document.createElement("div");
+        g.className = "auto-sticky-group";
+        run[0].parentNode.insertBefore(g, run[0]);
+        run.forEach((r) => g.appendChild(r));
+        target = g;
+      } else if (best.offsetHeight > vh * 0.33) return; // too tall to pin
+      const { before, after } = plotsAround(target, box);
+      if (after) target.classList.add("auto-sticky-top");
+      else if (before) target.classList.add("auto-sticky-bottom");
+      else return;
+      addToggle(box, target);
     });
   }
+  // a pinned panel can be folded into a thin bar, so two stacked figures can
+  // be watched together; the choice is kept for that figure while on the page
+  function addToggle(box, panel) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pin-toggle";
+    const set = (collapsed) => {
+      panel.classList.toggle("pin-collapsed", collapsed);
+      b.textContent = collapsed ? "▸ Show controls" : "▾ Hide controls";
+      b.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      box.dataset.pinCollapsed = collapsed ? "1" : "";
+    };
+    b.addEventListener("click", () => set(!panel.classList.contains("pin-collapsed")));
+    panel.insertBefore(b, panel.firstChild);
+    set(box.dataset.pinCollapsed === "1");
+  }
+  // the toggle is not a figure control: keep its taps away from the
+  // animations' "touching a control pauses me" rule
+  document.addEventListener("pointerdown", (e) => {
+    if (e.target.closest && e.target.closest(".pin-toggle")) e.stopPropagation();
+  }, true);
   let timer = null;
   const later = (ms) => { clearTimeout(timer); timer = setTimeout(apply, ms); };
   document.addEventListener("DOMContentLoaded", () => later(300));

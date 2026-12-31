@@ -1003,3 +1003,39 @@ input[type="range"] {
   /* leave room for the menu and theme buttons at the top of a phone */
   .ctrl-row.auto-sticky-top { top: 64px; }
 }
+
+/* a block of control rows pinned together: one panel, rows inside it plain */
+.auto-sticky-group.auto-sticky-top,
+.auto-sticky-group.auto-sticky-bottom {
+  position: sticky;
+  z-index: 30;
+  background: #050c1f;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 12px;
+  padding: 4px 14px 12px;
+  margin-top: 22px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.auto-sticky-group.auto-sticky-top { top: 10px; }
+.auto-sticky-group.auto-sticky-bottom { bottom: 10px; }
+@media (max-width: 760px) { .auto-sticky-group.auto-sticky-top { top: 64px; } }
+
+/* hide / show button on pinned control panels */
+.pin-toggle {
+  display: block;
+  margin: 0 0 6px auto;
+  padding: 3px 10px;
+  font-size: 0.78rem;
+  color: #7dd3fc;
+  background: transparent;
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.auto-sticky-top > .pin-toggle,
+.auto-sticky-bottom > .pin-toggle { flex-basis: 100%; }
+/* folded: only the toggle stays, as a slim bar */
+.pin-collapsed > :not(.pin-toggle) { display: none !important; }
+.ctrl-row.pin-collapsed,
+.auto-sticky-group.pin-collapsed { padding: 6px 10px; }
+.pin-collapsed > .pin-toggle { margin: 0 auto; }

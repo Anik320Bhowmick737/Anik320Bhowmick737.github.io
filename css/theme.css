@@ -580,3 +580,10 @@ details.about[open] .about-text,
   border-color: rgba(2, 132, 199, 0.28);
   box-shadow: 0 6px 18px rgba(2, 132, 199, 0.12);
 }
+[data-theme="light"] .auto-sticky-group.auto-sticky-top,
+[data-theme="light"] .auto-sticky-group.auto-sticky-bottom {
+  background: #eef5fa;
+  border-color: rgba(2, 132, 199, 0.28);
+  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.12);
+}
+[data-theme="light"] .pin-toggle { color: #0369a1; border-color: rgba(3, 105, 161, 0.35); }
