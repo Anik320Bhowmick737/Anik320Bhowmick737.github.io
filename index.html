@@ -24,9 +24,9 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="css/style.css?v=20261231g" />
-    <link rel="stylesheet" href="css/theme.css?v=20261231g" />
-    <script src="js/theme.js?v=20261231g"></script>
+    <link rel="stylesheet" href="css/style.css?v=20270101b" />
+    <link rel="stylesheet" href="css/theme.css?v=20270101b" />
+    <script src="js/theme.js?v=20270101b"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
@@ -45,6 +45,7 @@
     </section>
 
     <section class="home-sections" id="topics">
+      <nav class="topic-tabs" id="topicTabs" aria-label="Jump to a topic"></nav>
       <div
         class="carousel"
         id="topicCarousel"
@@ -65,7 +66,11 @@
           </svg>
         </button>
         <div class="car-track">
-          <a href="foundations/index.html" class="card">
+          <a
+            href="foundations/index.html"
+            class="card"
+            data-tab="Classical ML &amp; Math"
+          >
             <img
               class="thumb"
               src="images/thumbs/foundations.svg"
@@ -75,14 +80,58 @@
               draggable="false"
             />
             <div class="card-body">
-              <h2>Foundations</h2>
+              <h2>Classical ML &amp; Math</h2>
               <p>
                 Supervised &amp; unsupervised learning, time series, Bayesian
                 methods &amp; math refreshers
               </p>
             </div>
           </a>
-          <a href="deep-learning/index.html" class="card">
+          <a
+            href="computer-vision/index.html"
+            class="card"
+            data-tab="Classical CV"
+          >
+            <img
+              class="thumb"
+              src="images/thumbs/computer-vision.svg"
+              alt="Two overlapping photos with matched keypoints"
+              width="480"
+              height="270"
+              draggable="false"
+            />
+            <span class="badge">Coming soon</span>
+            <div class="card-body">
+              <h2>Classical Computer Vision</h2>
+              <p>
+                Filtering, Fourier, edges, SIFT, homographies, RANSAC, stereo
+                &amp; optical flow
+              </p>
+            </div>
+          </a>
+          <a href="nlp/index.html" class="card" data-tab="Classical NLP">
+            <img
+              class="thumb"
+              src="images/thumbs/nlp.svg"
+              alt="A tagged sentence with dependency arcs"
+              width="480"
+              height="270"
+              draggable="false"
+            />
+            <span class="badge">Coming soon</span>
+            <div class="card-body">
+              <h2>Classical NLP</h2>
+              <p>
+                TF-IDF, n-grams, word2vec, HMM tagging, CRFs, parsing &amp;
+                statistical translation
+              </p>
+            </div>
+          </a>
+          <a
+            href="deep-learning/index.html"
+            class="card"
+            data-tab="Deep Learning"
+          >
             <img
               class="thumb"
               src="images/thumbs/deep-learning.svg"
@@ -91,7 +140,6 @@
               height="270"
               draggable="false"
             />
-            <span class="badge">Coming soon</span>
             <div class="card-body">
               <h2>Deep Learning</h2>
               <p>
@@ -100,7 +148,33 @@
               </p>
             </div>
           </a>
-          <a href="reinforcement/index.html" class="card">
+          <a
+            href="speech/index.html"
+            class="card"
+            data-tab="Speech &amp; Audio"
+          >
+            <img
+              class="thumb"
+              src="images/thumbs/speech.svg"
+              alt="A waveform turning into a spectrogram"
+              width="480"
+              height="270"
+              draggable="false"
+            />
+            <span class="badge">Coming soon</span>
+            <div class="card-body">
+              <h2>Speech &amp; Audio</h2>
+              <p>
+                Spectrograms, MFCCs, HMMs, CTC, Whisper, wav2vec, TTS &amp;
+                audio language models
+              </p>
+            </div>
+          </a>
+          <a
+            href="reinforcement/index.html"
+            class="card"
+            data-tab="Reinforcement"
+          >
             <img
               class="thumb"
               src="images/thumbs/reinforcement.svg"
@@ -115,7 +189,7 @@
               <p>Bandits, MDPs, Q-learning, policy gradients &amp; RLHF</p>
             </div>
           </a>
-          <a href="causal/index.html" class="card">
+          <a href="causal/index.html" class="card" data-tab="Causal">
             <img
               class="thumb"
               src="images/thumbs/causal.svg"
@@ -132,7 +206,7 @@
               </p>
             </div>
           </a>
-          <a href="practice/index.html" class="card">
+          <a href="practice/index.html" class="card" data-tab="ML in Practice">
             <img
               class="thumb"
               src="images/thumbs/practice.svg"
@@ -146,6 +220,28 @@
               <h2>ML in Practice</h2>
               <p>
                 Evaluation, metrics, leakage, interpretability &amp; experiments
+              </p>
+            </div>
+          </a>
+          <a
+            href="classical-ai/index.html"
+            class="card"
+            data-tab="Classical AI"
+          >
+            <img
+              class="thumb"
+              src="images/thumbs/classical-ai.svg"
+              alt="A* search finding a path around walls on a grid"
+              width="480"
+              height="270"
+              draggable="false"
+            />
+            <span class="badge">Coming soon</span>
+            <div class="card-body">
+              <h2>Classical AI</h2>
+              <p>
+                For the curious: where AI began. Search, A*, game playing,
+                logic, genetic algorithms &amp; swarms
               </p>
             </div>
           </a>
@@ -193,17 +289,17 @@
         <div class="about-text">
           <img
             class="avatar"
-            src="images/anik.jpg?v=20261231g"
+            src="images/anik.jpg?v=20270101b"
             alt="Anik Bhowmick"
             width="180"
             height="246"
           />
           <p>
             Hi, I'm <b>Anik</b>. I completed my Bachelor's in Aerospace
-            Engineering and my Master's in Data Science at IIT Madras. My
-            research experience is in artificial intelligence, especially
-            computer vision, and I have two years of industry experience, from
-            the mobility sector to finance.
+            Engineering and my Master's in Data Science at IIT Madra
+            (2020-2025). My research experience is in artificial intelligence,
+            especially computer vision, and I have two years of industry
+            experience, from the mobility sector to finance.
           </p>
           <p>
             Along the way I noticed how often models are used as black boxes:
@@ -287,8 +383,8 @@
       </footer>
     </section>
 
-    <script src="js/main.js?v=20261231g"></script>
-    <script src="js/home-bg.js?v=20261231g"></script>
-    <script src="js/home.js?v=20261231g"></script>
+    <script src="js/main.js?v=20270101b"></script>
+    <script src="js/home-bg.js?v=20270101b"></script>
+    <script src="js/home.js?v=20270101b"></script>
   </body>
 </html>

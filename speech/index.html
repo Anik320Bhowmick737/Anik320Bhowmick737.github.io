@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Speech &amp; Audio | AI Notes</title>
+    <meta name="description" content="Speech and audio from first principles: sampling, spectrograms, mel features and the source-filter model, classical HMM speech recognition, CTC, transducers, Whisper, self-supervised wav2vec and HuBERT, speech synthesis and neural vocoders, speaker recognition, and neural audio codecs with audio language models, with interactive visualizations." />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../foundations/style.css?v=20270101b" />
+    <link rel="stylesheet" href="../css/theme.css?v=20270101b" />
+    <script src="../js/theme.js?v=20270101b"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  </head>
+
+  <body class="section scene-sea">
+    <canvas id="bgScene" aria-hidden="true"></canvas>
+    <div class="hero">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a>
+        <span>›</span>
+        <span>Speech &amp; Audio</span>
+      </div>
+
+      <h1>Speech &amp; Audio, from waveforms to voice assistants</h1>
+
+      <p>
+        Sound is a one-dimensional signal with a rich structure. Start from sampling and spectrograms, follow speech recognition from hidden Markov models to Whisper, and end with the neural codecs and language models that now speak back.
+      </p>
+    </div>
+
+    <div class="gslider" id="groupSlider" tabindex="0" aria-roledescription="carousel" aria-label="Topic groups">
+      <div class="gs-bar">
+        <button class="gs-btn prev" type="button" aria-label="Previous group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <nav class="group-nav">
+      <a href="#signals">Audio Signals</a>
+      <a href="#recognition">Speech Recognition</a>
+      <a href="#synthesis">Speech Synthesis</a>
+      <a href="#understanding">Speaker &amp; Audio</a>
+      <a href="#audio-lms">Audio LMs</a>
+    </nav>
+        <button class="gs-btn next" type="button" aria-label="Next group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <p class="gs-hint" id="gsHint" aria-hidden="true"><span>⟷ Swipe for more groups</span></p>
+      <div class="gs-viewport">
+        <div class="gs-track">
+    <section class="group" id="signals" data-scene="wave">
+      <h2 class="group-title">Audio Signals</h2>
+      <p class="group-desc">Sound as numbers: how it is sampled, and the time–frequency pictures every speech system starts from.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/sound.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Sound as a Signal</h3>
+          <p>Sampling, the Nyquist limit, quantization &amp; what a waveform shows</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/stft.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>STFT &amp; Spectrograms</h3>
+          <p>Windows, the short-time Fourier transform &amp; the time–frequency trade-off</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/mel-mfcc.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Mel Scale &amp; MFCCs</h3>
+          <p>Hearing on a log scale, mel filterbanks &amp; cepstral coefficients</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/source-filter.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Source–Filter Model &amp; LPC</h3>
+          <p>Pitch, formants &amp; linear prediction: how the voice is produced</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="recognition" data-scene="spectro">
+      <h2 class="group-title">Speech Recognition</h2>
+      <p class="group-desc">Turning audio into text, from statistical pipelines to end-to-end neural networks.</p>
+      <div class="subrow">
+        <h3 class="subgroup">Classical ASR</h3>
+        <div class="grid">
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/speech/hmm-gmm.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>HMM–GMM Recognizers</h3>
+            <p>Phones, hidden Markov models, Gaussian mixtures &amp; the Viterbi path</p>
+          </div>
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/speech/ngram.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>N-gram Language Models</h3>
+            <p>How recognizers use the n-gram models built in Classical NLP</p>
+          </div>
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/speech/wfst.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>Decoding &amp; WFSTs</h3>
+            <p>Combining acoustic, lexicon &amp; language models with weighted transducers</p>
+          </div>
+        </div>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Deep ASR</h3>
+        <div class="grid">
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/speech/ctc.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>CTC</h3>
+            <p>Training without alignments: blanks, collapsing &amp; the CTC loss</p>
+          </div>
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/speech/rnnt.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>RNN-Transducer</h3>
+            <p>Streaming recognition with a joint network over time and labels</p>
+          </div>
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/speech/las.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>Attention Encoder–Decoders</h3>
+            <p>Listen, Attend &amp; Spell: sequence-to-sequence speech recognition</p>
+          </div>
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/speech/conformer.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>Conformer</h3>
+            <p>Convolution plus self-attention, the standard speech encoder</p>
+          </div>
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/speech/whisper.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>Whisper</h3>
+            <p>Large-scale weakly supervised, multilingual speech recognition</p>
+          </div>
+        </div>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Self-supervised</h3>
+        <div class="grid">
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/speech/wav2vec.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>wav2vec 2.0</h3>
+            <p>Masked prediction over quantized speech units</p>
+          </div>
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/speech/hubert.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>HuBERT &amp; WavLM</h3>
+            <p>Learning from k-means pseudo-labels &amp; denoising</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="synthesis" data-scene="wave">
+      <h2 class="group-title">Speech Synthesis</h2>
+      <p class="group-desc">Turning text back into natural-sounding speech.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/parametric-tts.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Classical TTS</h3>
+          <p>Concatenative &amp; statistical parametric synthesis</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/tacotron.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Tacotron</h3>
+          <p>Text to mel spectrogram with attention</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/vocoders.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>WaveNet &amp; Neural Vocoders</h3>
+          <p>Dilated causal convolutions, HiFi-GAN &amp; spectrogram to waveform</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/fastspeech.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>FastSpeech</h3>
+          <p>Non-autoregressive TTS with explicit durations</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="understanding" data-scene="clusters">
+      <h2 class="group-title">Speaker &amp; Audio Understanding</h2>
+      <p class="group-desc">Who is speaking, when, and what else is in the sound.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/speaker.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Speaker Recognition</h3>
+          <p>i-vectors, x-vectors &amp; speaker verification</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/diarization.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Speaker Diarization</h3>
+          <p>Who spoke when: segmentation, embeddings &amp; clustering</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/audio-classification.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Audio Classification</h3>
+          <p>Sound events, audio tagging &amp; spectrogram transformers</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="audio-lms" data-scene="attention">
+      <h2 class="group-title">Speech &amp; Audio Language Models</h2>
+      <p class="group-desc">Treating audio as tokens, so language-model machinery can listen and speak.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/codecs.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Neural Audio Codecs</h3>
+          <p>SoundStream, EnCodec &amp; residual vector quantization</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/codec-lm.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Codec Language Models</h3>
+          <p>AudioLM &amp; VALL-E: generating speech token by token</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/speech/dialogue.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Spoken Dialogue Models</h3>
+          <p>Full-duplex models that listen and talk at the same time</p>
+        </div>
+      </div>
+    </section>
+        </div>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+
+    <script src="../foundations/animations.js?v=20270101b"></script>
+    <script src="../js/group-bg.js?v=20270101b"></script>
+    <script src="../js/group-slider.js?v=20270101b"></script>
+  </body>
+</html>

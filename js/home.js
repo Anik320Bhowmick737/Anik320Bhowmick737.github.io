@@ -62,6 +62,30 @@ window.addEventListener("load", () => {
     return b;
   });
 
+  // tab row: one pill per topic, so a reader can jump straight to any card
+  const tabsBox = document.getElementById("topicTabs");
+  const tabs = tabsBox ? cards.map((c, i) => {
+    const t = document.createElement("button");
+    t.type = "button";
+    t.innerHTML = c.dataset.tab || c.querySelector("h2").innerHTML;
+    t.addEventListener("click", () => goTo(i));
+    tabsBox.appendChild(t);
+    return t;
+  }) : [];
+  let lastTab = -1;
+  function syncTabs(cur) {
+    if (cur === lastTab) return;
+    lastTab = cur;
+    tabs.forEach((t, i) => t.setAttribute("aria-current", i === cur ? "true" : "false"));
+    // on phones the row scrolls sideways: bring the active pill into view
+    // (scrolling the row itself, never the page)
+    const t = tabs[cur];
+    if (t && tabsBox.scrollWidth > tabsBox.clientWidth) {
+      const left = t.offsetLeft - (tabsBox.clientWidth - t.offsetWidth) / 2;
+      tabsBox.scrollTo({ left: Math.max(0, left), behavior: reduce ? "auto" : "smooth" });
+    }
+  }
+
   // gentle hover: smoothed so the card eases in and out, never snaps
   const hover = { k: 0, x: 0, y: 0, tk: 0, tx: 0, ty: 0, raf: null };
   function hoverLoop() {
@@ -102,6 +126,7 @@ window.addEventListener("load", () => {
     window.dispatchEvent(new Event("homescene"));
     const cur = ((Math.round(pos) % n) + n) % n;
     dots.forEach((b, i) => b.setAttribute("aria-selected", i === cur ? "true" : "false"));
+    syncTabs(cur);
   }
 
   function animate() {

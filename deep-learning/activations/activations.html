@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Activation Functions | AI Notes</title>
+    <meta name="description" content="Activation functions from first principles: sigmoid and tanh and why their gradients vanish, ReLU and dying units, leaky ReLU, PReLU, ELU and self-normalizing SELU, softplus, GELU derived as a stochastic gate, Swish and SiLU, and the gated SwiGLU units in modern transformers, with interactive visualizations." />
+    <meta property="og:title" content="Activation Functions: Sigmoid to GELU, and Why the Choice Matters | AI Beyond the Surface" />
+    <meta property="og:description" content="Watch gradients vanish through a sigmoid network, see ReLU units die, derive GELU, and race activations on the same deep network." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101b" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101b" />
+    <script src="../../js/theme.js?v=20270101b"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Activation Functions</h2>
+      <a href="#wishlist" class="nav">What We Want</a>
+      <a href="#sigmoid" class="nav">Sigmoid &amp; tanh</a>
+      <a href="#vanishing" class="nav">Vanishing Gradients</a>
+      <a href="#relu" class="nav">ReLU &amp; Dying Units</a>
+      <a href="#variants" class="nav">Leaky, ELU &amp; SELU</a>
+      <a href="#smooth" class="nav">GELU &amp; Swish</a>
+      <a href="#gated" class="nav">Gated Units (SwiGLU)</a>
+      <a href="#race" class="nav">The Race &amp; Cheat Sheet</a>
+      <a href="../index.html#nn-foundations" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#nn-foundations">NN Foundations</a>
+        <span>›</span>
+        <span>Activation Functions</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="wishlist" class="section has-note">
+        <h1>Activation Functions: Sigmoid to GELU, and Why the Choice Matters</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Must be non-linear (or layers collapse)</li>
+            <li>Its slope multiplies every gradient passing back</li>
+            <li>Want: slope near 1, cheap, roughly zero-centered</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In an MLP every neuron computes a weighted sum, its
+          <b>pre-activation</b> \( z = \mathbf{w}^\top\mathbf{h} + b \), and
+          then applies an <b>activation function</b> \( a(z) \) (we write
+          \( a \) for a generic activation, and \( \sigma \) for the logistic
+          sigmoid). The
+          <a href="../mlp/mlp.html#nonlinear">previous chapter</a> showed that
+          \( a \) must be non-linear, or all the layers collapse into one.
+          This chapter is about <i>which</i> non-linearity, and the answer is
+          decided mostly by one quantity: its <b>derivative</b> \( a'(z) \).
+        </p>
+        <p class="lead">
+          Here is why. Training adjusts each weight against the gradient of
+          the loss. To reach a weight in an early layer, that gradient has to
+          be passed backward through every later layer, and by the chain rule
+          (the <a href="../../foundations/matrix-calculus/matrix-calculus.html">Matrix Calculus</a>
+          page; the full algorithm is the Backpropagation chapter) each layer it
+          passes through multiplies it by that layer's activation slopes
+          \( a'(z) \) and its weights. So we want an activation that is:
+        </p>
+        <ul class="lead">
+          <li><b>Non-linear</b>, so depth adds power.</li>
+          <li><b>Slope close to 1</b> over the values \( z \) actually takes,
+            so the gradient neither shrinks nor blows up as it travels back.</li>
+          <li><b>Roughly zero-centered</b> outputs, for reasons we derive
+            below.</li>
+          <li><b>Cheap</b> to compute, because it runs billions of times.</li>
+        </ul>
+        <p class="lead">No function is best at all four, and the history of activations is a series of trade-offs between them.</p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Every activation on this page, with its derivative on the right.
+            Pick one, and adjust its parameter where it has one.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">activation</span>
+              <button class="pill-btn active" data-af="sigmoid">sigmoid</button>
+              <button class="pill-btn" data-af="tanh">tanh</button>
+              <button class="pill-btn" data-af="relu">ReLU</button>
+              <button class="pill-btn" data-af="leaky">leaky ReLU</button>
+              <button class="pill-btn" data-af="elu">ELU</button>
+              <button class="pill-btn" data-af="selu">SELU</button>
+              <button class="pill-btn" data-af="softplus">softplus</button>
+              <button class="pill-btn" data-af="gelu">GELU</button>
+              <button class="pill-btn" data-af="swish">Swish</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label id="afPWrap" hidden><span id="afPName">α</span> <span class="readout" id="afPVal"></span><input type="range" id="afP" min="0" max="1" step="0.01" value="0.1" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="afFun"></div>
+            <div id="afDer"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="afOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="sigmoid" class="section has-note">
+        <h1>Sigmoid and tanh: Smooth, but Saturating</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>σ′ = σ(1 − σ) ≤ ¼; tanh′ = 1 − tanh² ≤ 1</li>
+            <li>Both slopes → 0 for large |z| (saturation)</li>
+            <li>tanh = 2σ(2z) − 1: a rescaled, zero-centered sigmoid</li>
+            <li>All-positive outputs force zig-zag updates</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The first networks used the <b>logistic sigmoid</b>
+          \( \sigma(z) = 1/(1 + e^{-z}) \), the same S-curve as logistic
+          regression, squashing any \( z \) into \( (0, 1) \). Its derivative
+          comes out in terms of itself. Differentiating
+          \( (1 + e^{-z})^{-1} \) with the chain rule,
+        </p>
+        <div class="math-center">
+          $$ \sigma'(z) = \frac{e^{-z}}{(1 + e^{-z})^2} = \underbrace{\frac{1}{1 + e^{-z}}}_{\sigma(z)} \cdot \underbrace{\frac{e^{-z}}{1 + e^{-z}}}_{1 - \sigma(z)} = \sigma(z)\big(1 - \sigma(z)\big) $$
+        </div>
+        <p class="lead">
+          (the second factor is \( 1 - \sigma \) because
+          \( 1 - \frac{1}{1+e^{-z}} = \frac{e^{-z}}{1+e^{-z}} \)). A product
+          \( p(1 - p) \) with \( 0 &lt; p &lt; 1 \) is largest at
+          \( p = \tfrac12 \), so \( \sigma'(z) \le \tfrac14 \), reached only at
+          \( z = 0 \). Away from zero it collapses: \( \sigma'(5) \approx 0.0066 \).
+          A unit whose pre-activations sit out there is <b>saturated</b>: its
+          output barely changes when its weights change, so it barely learns.
+        </p>
+        <p class="lead">
+          The <b>hyperbolic tangent</b> is the same curve, rescaled. Dividing
+          the top and bottom of \( \tanh z = \frac{e^{z} - e^{-z}}{e^{z} + e^{-z}} \)
+          by \( e^{z} \) gives
+          \( \frac{1 - e^{-2z}}{1 + e^{-2z}} = \frac{2}{1 + e^{-2z}} - 1 \), so
+        </p>
+        <div class="math-center">
+          $$ \tanh(z) = 2\,\sigma(2z) - 1, \qquad \tanh'(z) = 1 - \tanh^2(z) \le 1 $$
+        </div>
+        <p class="lead">
+          Its outputs live in \( (-1, 1) \) and are centered on zero, and its
+          peak slope is 1 instead of ¼. It saturates in exactly the same way,
+          though: \( \tanh'(3) \approx 0.0099 \).
+        </p>
+        <h2>Why zero-centered outputs matter</h2>
+        <p class="lead">
+          Take a neuron in layer \( l \) with weights \( w_i \) on its inputs
+          \( h_i \) (the previous layer's outputs). The gradient of the loss
+          \( \mathcal{L} \) with respect to each weight is
+          \( \partial \mathcal{L}/\partial w_i = \delta\, h_i \), where
+          \( \delta = \partial \mathcal{L}/\partial z \) is one number shared by
+          the whole neuron (that is just \( z = \sum_i w_i h_i + b \) and the
+          chain rule). If the previous layer is sigmoid, every \( h_i &gt; 0 \),
+          so <b>every component of the gradient has the sign of \( \delta \)</b>:
+          on each step the neuron's weights can only all go up or all go down
+          together. To move one weight up and another down, it has to zig-zag
+          over several steps, which is slow. tanh's outputs take both signs and
+          avoid this, which is one reason tanh trained better than sigmoid as a
+          hidden activation.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="vanishing" class="section has-note">
+        <h1>The Vanishing Gradient Problem</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Backward pass: one factor a′(z) per layer</li>
+            <li>Sigmoid: ≤ ¼ per layer → ≤ (¼)ᴸ through L layers</li>
+            <li>Early layers then barely learn</li>
+            <li>The cure needs a′ ≈ 1 (and good initialization)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Follow the gradient back through the layers. Layer \( l \) computes
+          \( \mathbf{h}^{(l)} = a(\mathbf{z}^{(l)}) \) with
+          \( \mathbf{z}^{(l)} = W^{(l)}\mathbf{h}^{(l-1)} + \mathbf{b}^{(l)} \).
+          Its <b>Jacobian</b> (the matrix of derivatives of its outputs with
+          respect to its inputs) is
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial \mathbf{h}^{(l)}}{\partial \mathbf{h}^{(l-1)}} = D^{(l)}\, W^{(l)}, \qquad D^{(l)} = \mathrm{diag}\big(a'(z^{(l)}_1), \dots, a'(z^{(l)}_{n_l})\big) $$
+        </div>
+        <p class="lead">
+          because output \( j \) depends on the inputs only through
+          \( z^{(l)}_j \), whose derivative with respect to input \( i \) is
+          \( W^{(l)}_{ji} \), and then the activation contributes
+          \( a'(z^{(l)}_j) \). By the chain rule, the gradient reaching layer
+          \( k \) from the output is multiplied by one such factor for every
+          layer in between:
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial \mathbf{h}^{(L)}}{\partial \mathbf{h}^{(k)}} = D^{(L)}W^{(L)}\; D^{(L-1)}W^{(L-1)} \cdots D^{(k+1)}W^{(k+1)} $$
+        </div>
+        <p class="lead">
+          With the sigmoid every entry of every \( D \) is at most ¼, so the
+          size of this product is at most \( (\tfrac14)^{L-k} \) times the sizes
+          of the weight matrices. Ten layers back that is
+          \( 4^{-10} \approx 10^{-6} \). Unless the weights are large (which
+          pushes units into saturation, where the slopes are even smaller),
+          the gradient reaching the early layers is millions of times smaller
+          than at the top: the early layers effectively stop learning. This is
+          the <b>vanishing gradient problem</b>, and it is why deep networks
+          were so hard to train before 2010. (If the factors are instead larger
+          than 1, the product explodes; the Initialization chapter balances the
+          two.)
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A random deep network (32 units per layer, standard initialization
+            for each activation). Bars show the size of the gradient reaching
+            each layer's weights, on a log scale. Add layers and watch the
+            sigmoid's early layers fade out while ReLU and GELU keep theirs.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">activation</span>
+              <button class="pill-btn active" data-vg="sigmoid">sigmoid</button>
+              <button class="pill-btn" data-vg="tanh">tanh</button>
+              <button class="pill-btn" data-vg="relu">ReLU</button>
+              <button class="pill-btn" data-vg="gelu">GELU</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label>layers L <span class="readout" id="vgLVal"></span><input type="range" id="vgL" min="2" max="30" step="1" value="10" /></label>
+          </div>
+          <div id="vgPlot" style="min-height: 420px"></div>
+          <p class="viz-caption below"><span class="readout" id="vgOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="relu" class="section has-note">
+        <h1>ReLU: Slope 1, and the Problem of Dying Units</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>ReLU(z) = max(0, z); slope 1 or 0</li>
+            <li>Active units pass gradients back unshrunk</li>
+            <li>Sparse outputs, very cheap</li>
+            <li>Risk: a unit negative on all data stops learning</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <b>rectified linear unit</b> \( \mathrm{ReLU}(z) = \max(0, z) \)
+          has derivative exactly 1 for \( z &gt; 0 \) and 0 for
+          \( z &lt; 0 \) (at \( z = 0 \) it is undefined, and in practice
+          either value is used). Through an active unit, the gradient passes
+          back <b>unchanged</b>, so a path of active units does not shrink it at
+          all. That single property is what made deep networks trainable:
+          rectifier networks matched or beat tanh networks without any of the
+          special pre-training then thought necessary, and ReLU became the
+          default hidden activation in the deep-learning boom that followed.
+        </p>
+        <p class="lead">
+          It has bonuses too. Computing it is one comparison, with no
+          exponentials. And for any input, many units output exactly 0, so
+          the representation is <b>sparse</b>.
+        </p>
+        <p class="lead">
+          The price is the flat half. If a unit's pre-activation is negative
+          for <i>every</i> training input, its output and its gradient are
+          both zero everywhere, so gradient descent can never change its
+          weights again. The unit is <b>dead</b>. This typically happens after
+          a large update pushes a unit's bias far negative, which is why a too
+          high learning rate can quietly kill a sizable fraction of a ReLU
+          network.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            One hidden layer of 40 units, trained on the two-moons data: three
+            epochs at the learning rate you pick, then thirty gentle epochs
+            (rate 0.3) that would repair any unit that could be repaired. Each
+            bar is one hidden unit: how many of the 160 training points switch
+            it on. A stub means none do. Push the rate up and compare ReLU with
+            leaky ReLU.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">activation</span>
+              <button class="pill-btn active" data-dr="relu">ReLU</button>
+              <button class="pill-btn" data-dr="leaky">leaky ReLU (α = 0.05)</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label>learning rate, first 3 epochs <span class="readout" id="drLRVal"></span><input type="range" id="drLR" min="0.3" max="6" step="0.1" value="4" /></label>
+            <button class="pill-btn" id="drNew">↺ New random start</button>
+          </div>
+          <div id="drPlot" style="min-height: 380px"></div>
+          <p class="viz-caption below"><span class="readout" id="drOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="variants" class="section has-note">
+        <h1>Keeping the Negative Side Alive: Leaky ReLU, PReLU, ELU and SELU</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Leaky: small slope α for z &lt; 0</li>
+            <li>PReLU: learn α (start at 0.25)</li>
+            <li>ELU: smooth, saturates at −α, pulls the mean toward 0</li>
+            <li>SELU: λ ≈ 1.0507, α ≈ 1.6733 keep mean 0, variance 1</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The fixes all give the negative side a non-zero slope, so no unit
+          can die completely.
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Leaky ReLU</b>: \( \max(0, z) + \alpha \min(0, z) \) with a small
+            fixed \( 0 &lt; \alpha &lt; 1 \), for example 0.01. Its slope is 1 or
+            \( \alpha \), never 0.
+          </li>
+          <li>
+            <b>PReLU</b> (parametric ReLU): the same formula, but each unit (or
+            channel) <i>learns</i> its own \( \alpha \) by gradient descent along
+            with the weights. Its inventors initialized it at
+            \( \alpha = 0.25 \).
+          </li>
+          <li>
+            <b>ELU</b> (exponential linear unit):
+            \( z \) for \( z &gt; 0 \) and \( \alpha(e^{z} - 1) \) for
+            \( z \le 0 \). Its slope on the negative side is
+            \( \alpha e^{z} = \mathrm{ELU}(z) + \alpha \), so it is smooth if
+            \( \alpha = 1 \) and it levels off at \( -\alpha \). Because it can go
+            negative, the average output of a layer moves toward zero, which
+            its authors showed speeds up learning (the zero-centering argument
+            above, again).
+          </li>
+          <li>
+            <b>Softplus</b>: \( \ln(1 + e^{z}) \), a smooth version of ReLU.
+            Its derivative is exactly the sigmoid,
+            \( \frac{d}{dz}\ln(1 + e^{z}) = \frac{e^{z}}{1 + e^{z}} = \sigma(z) \).
+          </li>
+        </ul>
+        <h2>SELU: a network that normalizes itself</h2>
+        <p class="lead">
+          The <b>scaled ELU</b> picks the scale so that something remarkable
+          happens:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{SELU}(z) = \lambda \begin{cases} z &amp; z &gt; 0 \\ \alpha(e^{z} - 1) &amp; z \le 0 \end{cases}, \qquad \lambda \approx 1.0507,\;\; \alpha \approx 1.6733 $$
+        </div>
+        <p class="lead">
+          These two constants are the unique solution that makes a layer map
+          inputs with mean 0 and variance 1 to outputs with mean 0 and
+          variance 1 (when the weights are drawn with mean 0 and variance
+          \( 1/n \), \( n \) being the number of inputs to each unit). Even
+          better, its authors proved this is an <b>attracting fixed point</b>:
+          activations that start near mean 0 and variance 1 are pulled back
+          toward it, layer after layer, so a deep stack of SELU layers keeps
+          its signals at a healthy scale without any extra normalization
+          machinery. A quick check: feeding a million standard normal numbers
+          through SELU gives an output with mean −0.0002 and variance 0.9996.
+          The catch is that the guarantee needs that exact initialization and
+          plain fully connected layers, which is why SELU is used less often
+          than you might expect.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="smooth" class="section has-note">
+        <h1>The Smooth Modern Ones: GELU and Swish</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>GELU(x) = x Φ(x): keep x with probability Φ(x), on average</li>
+            <li>Swish(x) = x σ(βx); β = 1 is SiLU, β → ∞ is ReLU</li>
+            <li>Both are smooth and dip slightly below zero</li>
+            <li>GELU is the standard choice in transformers (BERT, GPT)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          ReLU makes a hard decision: pass \( x \) if it is positive, block it
+          if not. The <b>Gaussian error linear unit</b> softens this with a
+          probabilistic story. Multiply the input by a random mask
+          \( m \in \{0, 1\} \) that keeps it with probability \( \Phi(x) \),
+          where \( \Phi \) is the standard normal cumulative distribution
+          function (the probability that a standard normal variable is at most
+          \( x \)). Large \( x \) is almost always kept, very negative \( x \)
+          almost always dropped. The <i>average</i> output is
+        </p>
+        <div class="math-center">
+          $$ \mathbb{E}[m\,x] = \Phi(x)\cdot x + \big(1 - \Phi(x)\big)\cdot 0 = x\,\Phi(x) \;=\; \mathrm{GELU}(x) $$
+        </div>
+        <p class="lead">
+          So GELU is the deterministic average of a "keep it if it seems
+          large" gate. Unlike ReLU it is smooth everywhere, and for slightly
+          negative \( x \) it dips just below zero, to a minimum of about
+          \( -0.17 \) at \( x \approx -0.75 \). Computing \( \Phi \) exactly is
+          slow, so implementations often use one of the paper's two
+          approximations:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{GELU}(x) \approx 0.5\,x\Big(1 + \tanh\Big[\sqrt{2/\pi}\,\big(x + 0.044715\,x^3\big)\Big]\Big) \approx x\,\sigma(1.702\,x) $$
+        </div>
+        <p class="lead">
+          (on \( [-6, 2] \) the tanh version is off by at most 0.0005 and the
+          sigmoid version by at most 0.02). GELU is the activation inside BERT,
+          GPT-2 and most transformers that followed.
+        </p>
+        <p class="lead">
+          <b>Swish</b> was found differently: by an automated search over
+          possible activation formulas. It is \( \mathrm{Swish}(x) = x\,\sigma(\beta x) \),
+          the same shape as GELU's sigmoid approximation, with a knob
+          \( \beta \) that can be fixed or learned. At \( \beta = 1 \) it is the
+          <b>SiLU</b> (sigmoid-weighted linear unit), whose dip bottoms out at
+          about \( -0.28 \) near \( x \approx -1.28 \); at \( \beta = 0 \) it is
+          the straight line \( x/2 \); and as \( \beta \to \infty \),
+          \( \sigma(\beta x) \) becomes a 0/1 step, so Swish becomes ReLU.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: GELU as "x times the probability of keeping it", with the gate
+            Φ(x) dashed. Right: Swish for your β against ReLU and GELU. Push β
+            up to see Swish turn into ReLU; set it to 0 for the line x/2.
+          </p>
+          <div class="ctrl-row">
+            <label>Swish β <span class="readout" id="swBVal"></span><input type="range" id="swB" min="0" max="10" step="0.1" value="1" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="geluPlot"></div>
+            <div id="swishPlot"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="gated" class="section has-note">
+        <h1>Gated Units: How Modern LLMs Use Activations</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>GLU: one projection, gated by another</li>
+            <li>SwiGLU = Swish gate × linear branch</li>
+            <li>Three matrices, so width shrinks to ⅔</li>
+            <li>Used in many recent large language models</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In a transformer, each layer contains a small two-layer MLP called
+          the <b>feed-forward network</b> (FFN). The original design was
+          \( \mathrm{FFN}(\mathbf{x}) = \max(0, \mathbf{x}W_1)\,W_2 \): expand,
+          apply ReLU, project back. A <b>gated linear unit (GLU)</b> instead
+          computes two projections of the input and lets one switch the other
+          on and off, entry by entry:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{GLU}(\mathbf{x}) = \sigma(\mathbf{x}W + \mathbf{b}) \otimes (\mathbf{x}V + \mathbf{c}), \qquad \mathrm{FFN}_{\mathrm{SwiGLU}}(\mathbf{x}) = \big(\mathrm{Swish}_1(\mathbf{x}W) \otimes \mathbf{x}V\big)\,W_2 $$
+        </div>
+        <p class="lead">
+          Here \( \otimes \) multiplies entries one by one and
+          \( \mathrm{Swish}_1 \) is Swish with \( \beta = 1 \). Replacing the
+          sigmoid gate with GELU gives GEGLU, and with Swish gives
+          <b>SwiGLU</b>. In experiments on the transformer FFN, several of these
+          gated variants beat both ReLU and GELU. They use three weight matrices
+          instead of two, so to keep the parameter count fixed the hidden width
+          is cut to two-thirds (for example from 3072 to 2048). SwiGLU has since
+          become a common choice in large language models, which is a nice
+          reminder that this "solved" corner of deep learning is still moving.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="race" class="section has-note">
+        <h1>Put Them to the Test, and a Cheat Sheet</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Shallow nets: almost any activation works</li>
+            <li>Deep nets: sigmoid stalls first</li>
+            <li>Default: ReLU (or GELU / SwiGLU in transformers)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Theory says sigmoid should struggle as the network gets deeper, and
+          the rest should cope. Here is the same network trained four times on
+          the same data, identical except for the hidden activation.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Four copies of one network (16 units per hidden layer) learning the
+            spiral, one per activation. With one or two hidden layers the
+            sigmoid gets there, only more slowly; with six, watch its loss sit on
+            a plateau while the others learn.
+          </p>
+          <div class="ctrl-row">
+            <label>hidden layers <span class="readout" id="rcLVal"></span><input type="range" id="rcL" min="1" max="8" step="1" value="6" /></label>
+            <button class="pill-btn" id="rcPlay">▶ Race</button>
+            <button class="pill-btn" id="rcReset">↺ New start</button>
+          </div>
+          <div id="rcPlot" style="min-height: 420px"></div>
+          <p class="viz-caption below"><span class="readout" id="rcOut"></span></p>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Activation</th><th>Formula</th><th>Slope range</th><th>Use it for</th></tr></thead>
+            <tbody>
+              <tr><td>Sigmoid</td><td>1 / (1 + e⁻ᶻ)</td><td>(0, ¼]</td><td>Output layers for probabilities, and gates; avoid in deep hidden layers</td></tr>
+              <tr><td>tanh</td><td>2σ(2z) − 1</td><td>(0, 1]</td><td>Recurrent networks (LSTM, GRU) and shallow nets</td></tr>
+              <tr class="win"><td>ReLU</td><td>max(0, z)</td><td>{0, 1}</td><td>The default for hidden layers, especially CNNs</td></tr>
+              <tr><td>Leaky ReLU / PReLU</td><td>max(0, z) + α min(0, z)</td><td>{α, 1}</td><td>When many ReLU units die</td></tr>
+              <tr><td>ELU / SELU</td><td>z or α(eᶻ − 1), scaled by λ for SELU</td><td>(0, λ·max(1, α)]</td><td>SELU: deep fully connected nets with its matching initialization</td></tr>
+              <tr class="win"><td>GELU</td><td>x Φ(x)</td><td>about (−0.13, 1.13)</td><td>Transformers (BERT, GPT)</td></tr>
+              <tr><td>Swish / SiLU</td><td>x σ(βx)</td><td>about (−0.1, 1.1) at β = 1</td><td>Many vision and language models</td></tr>
+              <tr class="win"><td>SwiGLU</td><td>(Swish(xW) ⊗ xV) W₂</td><td>(a whole FFN)</td><td>Feed-forward blocks of recent LLMs</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="takeaway">
+          An activation's job is to be non-linear while letting gradients
+          through. Sigmoid and tanh saturate, and because the backward pass
+          multiplies one slope per layer, their slopes of at most ¼ and 1
+          make gradients vanish in deep networks. ReLU's slope of exactly 1
+          fixed that, at the cost of units that can die; leaky ReLU, PReLU,
+          ELU and SELU keep the negative side alive, SELU even keeping
+          activations normalized on its own. GELU and Swish are smooth,
+          slightly negative-dipping refinements, and gated versions like
+          SwiGLU power today's language models.
+        </p>
+        <p class="refs">
+          <b>References:</b> Bishop &amp; Bishop, <i>Deep Learning: Foundations
+          and Concepts</i> (2024), section 6.2.3 (hidden unit activation
+          functions); Glorot &amp; Bengio, "Understanding the difficulty of
+          training deep feedforward neural networks" (2010); Nair &amp; Hinton,
+          "Rectified linear units improve restricted Boltzmann machines"
+          (2010); Glorot, Bordes &amp; Bengio, "Deep sparse rectifier neural
+          networks" (2011); He, Zhang, Ren &amp; Sun, "Delving deep into
+          rectifiers" (2015); Clevert, Unterthiner &amp; Hochreiter, "Fast and
+          accurate deep network learning by exponential linear units (ELUs)"
+          (2015); Klambauer, Unterthiner, Mayr &amp; Hochreiter,
+          "Self-normalizing neural networks" (2017); Hendrycks &amp; Gimpel,
+          "Gaussian error linear units (GELUs)" (2016); Ramachandran, Zoph
+          &amp; Le, "Searching for activation functions" (2017); Shazeer, "GLU
+          variants improve transformer" (2020).
+        </p>
+        <nav class="page-nav">
+          <a href="../mlp/mlp.html">← From Perceptron to MLP</a>
+          <a href="../backprop/backprop.html">Next: Backpropagation →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101b"></script>
+    <script src="activations.js?v=20270101b"></script>
+  </body>
+</html>

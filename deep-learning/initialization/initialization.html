@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Weight Initialization | AI Notes</title>
+    <meta name="description" content="Weight initialization from first principles: why equal weights never break symmetry, how the scale of random weights makes signals vanish or explode through depth, deriving Xavier (Glorot) and He initialization from variance propagation, uniform versus normal versions, biases, and orthogonal initialization, with interactive visualizations." />
+    <meta property="og:title" content="Weight Initialization: Xavier, He and Why the Scale Matters | AI Beyond the Surface" />
+    <meta property="og:description" content="Watch identical units stay identical, see activations vanish or explode through 30 layers, derive Xavier and He, and race initializations on a deep network." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101b" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101b" />
+    <script src="../../js/theme.js?v=20270101b"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Weight Initialization</h2>
+      <a href="#why" class="nav">Why the Start Matters</a>
+      <a href="#symmetry" class="nav">Breaking Symmetry</a>
+      <a href="#variance" class="nav">Keeping the Variance</a>
+      <a href="#schemes" class="nav">Xavier, He &amp; Friends</a>
+      <a href="#race" class="nav">The Experiment</a>
+      <a href="#beyond" class="nav">Biases, Orthogonal &amp; Beyond</a>
+      <a href="../index.html#nn-foundations" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#nn-foundations">NN Foundations</a>
+        <span>›</span>
+        <span>Weight Initialization</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>Weight Initialization: Xavier, He and Why the Scale Matters</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Gradient descent needs a starting point</li>
+            <li>Rule 1: weights must differ (break symmetry)</li>
+            <li>Rule 2: the scale must keep signals alive through depth</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <a href="../backprop/backprop.html">Backpropagation</a> tells us
+          which way to move every weight, but gradient descent has to start
+          from <i>somewhere</i>: before the first step, each weight needs a
+          value. That choice, the <b>initialization</b>, turns out to decide
+          whether a deep network trains quickly, slowly, or not at all. There is
+          surprisingly little theory about the best starting point, but two
+          requirements are clear, and the standard recipes follow from them.
+        </p>
+        <ul class="lead">
+          <li><b>Break symmetry.</b> Units that start identical stay identical,
+            so the weights must start different, which in practice means
+            random.</li>
+          <li><b>Get the scale right.</b> Each layer multiplies the signal by
+            its weights. If the random weights are a little too small, the
+            signal (and the gradient) shrinks at every layer and vanishes in a
+            deep network; a little too large, and it explodes. The right
+            variance depends on the number of inputs to each unit and on the
+            <a href="../activations/activations.html">activation function</a>.</li>
+        </ul>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="symmetry" class="section has-note">
+        <h1>Rule 1: Breaking Symmetry</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Equal weights → equal outputs → equal errors δ</li>
+            <li>→ equal updates, forever</li>
+            <li>All zero is even worse: often nothing moves</li>
+            <li>Random starts make every unit different</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Why not start every weight at zero, or at the same small number?
+          Take a hidden layer whose units all receive the same inputs
+          \( h_i \), and suppose every unit starts with the same incoming
+          weights and the same outgoing weight. Then, step by step:
+        </p>
+        <ol class="lead">
+          <li>Same weights and same inputs give the same pre-activation
+            \( z_j = \sum_i w_{ji} h_i + b_j \), so every unit has the same output
+            \( h_j = a(z_j) \).</li>
+          <li>By the backprop formula \( \delta_j = a'(z_j) \sum_k w_{kj} \delta_k \),
+            the same \( z_j \) and the same outgoing weights \( w_{kj} \) give
+            every unit the same error \( \delta_j \).</li>
+          <li>The weight gradients \( \partial \mathcal{L} / \partial w_{ji} = \delta_j h_i \)
+            are then the same for every unit, so the update keeps their weights
+            equal.</li>
+        </ol>
+        <p class="lead">
+          So the units are still identical after the step, and after every
+          step after that: however many units the layer has, it behaves like a
+          <b>single</b> unit copied many times. Starting from all zeros is worse
+          still: with tanh, every hidden output is \( \tanh(0) = 0 \), so the
+          output weights get gradient \( \delta \cdot 0 = 0 \), and the hidden
+          errors \( \delta_j = a'(0) \cdot 0 \cdot \delta = 0 \), so the hidden
+          weights get nothing either. Only the biases can move. The cure is to
+          draw the starting weights <b>at random</b>, so that no two units are
+          alike.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A network with 6 tanh hidden units learning the two-moons data.
+            Each dot is one hidden unit, placed at its two incoming weights
+            (w₁, w₂), with a faint trail showing where it has been. Start all
+            weights equal and the six dots move as one; start them random and
+            they spread out to do different jobs.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">start</span>
+              <button class="pill-btn" data-sy="zero">all zero</button>
+              <button class="pill-btn" data-sy="equal">all equal (0.5)</button>
+              <button class="pill-btn active" data-sy="random">random</button></span>
+            <button class="pill-btn" id="syPlay">▶ Train</button>
+            <button class="pill-btn" id="syReset">↺ Reset</button>
+          </div>
+          <div class="viz-row">
+            <div id="syPlot"></div>
+            <div id="syRegion"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="syOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="variance" class="section has-note">
+        <h1>Rule 2: Keeping the Variance Constant Through Depth</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Var(z) = n · σ² · E[h²] for each layer</li>
+            <li>Linear / tanh near 0: σ² = 1/n keeps it constant</li>
+            <li>ReLU zeroes half: σ² = 2/n</li>
+            <li>Off by a factor c → cᴸ after L layers</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Now the scale. Draw every weight independently with mean 0 and
+          variance \( \sigma^2 \), and look at one unit with \( n \) inputs
+          (its <b>fan-in</b>). Its pre-activation
+          \( z = \sum_{i=1}^{n} w_i h_i \) (bias 0 at the start) is a sum of
+          \( n \) terms. Each term has mean
+          \( \mathbb{E}[w_i h_i] = \mathbb{E}[w_i]\,\mathbb{E}[h_i] = 0 \),
+          because the weight is independent of its input and has mean zero.
+          The terms are uncorrelated for the same reason, so the variance of the
+          sum is the sum of the variances, and
+        </p>
+        <div class="math-center">
+          $$ \mathrm{Var}(z) = \sum_{i=1}^{n} \mathrm{Var}(w_i h_i) = \sum_{i=1}^{n} \mathbb{E}[w_i^2]\,\mathbb{E}[h_i^2] = n\,\sigma^2\,\mathbb{E}[h^2] $$
+        </div>
+        <p class="lead">
+          (using \( \mathrm{Var}(w_i h_i) = \mathbb{E}[w_i^2 h_i^2] - 0^2 \) and
+          independence). The input to the next layer is \( h = a(z) \) of the
+          previous layer's \( z \), so what \( \mathbb{E}[h^2] \) is depends on
+          the activation:
+        </p>
+        <ul class="lead">
+          <li>
+            <b>Linear, or tanh in its near-linear middle</b>
+            (\( \tanh z \approx z \) for small \( z \)): \( h \approx z \), so
+            \( \mathbb{E}[h^2] = \mathrm{Var}(z_{\text{prev}}) \) and
+            \( \mathrm{Var}(z) = n\sigma^2\,\mathrm{Var}(z_{\text{prev}}) \). The
+            variance stays the same from layer to layer exactly when
+            \( \sigma^2 = 1/n \).
+          </li>
+          <li>
+            <b>ReLU</b>: \( z_{\text{prev}} \) is symmetric around 0, so half the
+            time it is negative and \( h = 0 \); the other half \( h = z \). So
+            \( \mathbb{E}[h^2] = \tfrac12 \mathbb{E}[z_{\text{prev}}^2] = \tfrac12\mathrm{Var}(z_{\text{prev}}) \),
+            and \( \mathrm{Var}(z) = \tfrac{n\sigma^2}{2}\,\mathrm{Var}(z_{\text{prev}}) \).
+            ReLU throws away half the signal's energy, so the weights must make
+            up for it: \( \sigma^2 = 2/n \).
+          </li>
+        </ul>
+        <p class="lead">
+          Get it wrong by a constant factor \( c \) per layer and the variance
+          after \( L \) layers is multiplied by \( c^L \). With the linear-case
+          choice \( \sigma^2 = 1/n \) in a 20-layer ReLU network, \( c = \tfrac12 \)
+          and the last layer sees \( 2^{-20} \approx 10^{-6} \) of the input's
+          variance. The same argument runs backward: by the backprop formula the
+          error \( \delta \) is a sum over the \( n_{\text{out}} \) units a unit
+          feeds, so \( \mathrm{Var}(\delta) \) is multiplied each layer by
+          \( n_{\text{out}}\,\sigma^2\,\mathbb{E}[a'(z)^2] \), and the
+          gradients vanish or explode by the same mechanism.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A random deep network (64 units per layer) fed 200 random inputs.
+            Left: the spread (standard deviation) of each layer's activations on
+            the way forward, and of the errors δ on the way back, on a log scale.
+            Flat lines are healthy. Right: the distribution of activations at
+            the first, middle and last layer.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">activation</span>
+              <button class="pill-btn" data-va="tanh">tanh</button>
+              <button class="pill-btn active" data-va="relu">ReLU</button></span>
+            <span class="pill-group"><span class="lbl">weights σ²</span>
+              <button class="pill-btn" data-vi="small">too small, 0.1/n</button>
+              <button class="pill-btn" data-vi="xavier">Xavier, 1/n</button>
+              <button class="pill-btn active" data-vi="he">He, 2/n</button>
+              <button class="pill-btn" data-vi="large">too large, 8/n</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label>layers L <span class="readout" id="vLVal"></span><input type="range" id="vL" min="2" max="30" step="1" value="20" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="vStd"></div>
+            <div id="vHist"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="vOut"></span></p>
+        </div>
+        <p class="lead">
+          Play with the tanh case too. With \( \sigma^2 = 1/n \) the signal
+          shrinks slowly, because tanh's slope is below 1 away from zero. Push
+          the weights to 8/n and two things happen at once: many activations
+          pile up near ±1, where tanh is
+          <a href="../activations/activations.html#sigmoid">saturated</a>, and
+          yet the errors passing back <i>grow</i> layer after layer, because
+          the large weights multiply them by more than the small slopes shrink
+          them. A flat forward line does not guarantee a healthy backward one.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="schemes" class="section has-note">
+        <h1>The Standard Recipes: LeCun, Xavier (Glorot) and He</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>LeCun: σ² = 1/n_in</li>
+            <li>Xavier: σ² = 2/(n_in + n_out), a forward/backward compromise</li>
+            <li>He: σ² = 2/n_in, for ReLU</li>
+            <li>Uniform version: bound √(3σ²)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Write \( n_{\text{in}} \) for a layer's fan-in (inputs per unit) and
+          \( n_{\text{out}} \) for its <b>fan-out</b> (the number of units in the
+          layer, each of which sends errors back). The forward argument above
+          wants \( \sigma^2 = 1/n_{\text{in}} \); the backward argument wants
+          \( \sigma^2 = 1/n_{\text{out}} \). These agree only when the layers
+          have equal width. Glorot and Bengio's 2010 proposal, now called
+          <b>Xavier</b> or <b>Glorot initialization</b>, takes the average of the
+          two fan counts:
+        </p>
+        <div class="math-center">
+          $$ \sigma^2_{\text{Xavier}} = \frac{2}{n_{\text{in}} + n_{\text{out}}}, \qquad \sigma^2_{\text{He}} = \frac{2}{n_{\text{in}}}, \qquad \sigma^2_{\text{LeCun}} = \frac{1}{n_{\text{in}}} $$
+        </div>
+        <p class="lead">
+          It was derived for activations that are roughly linear around zero,
+          like tanh. <b>He initialization</b> (He, Zhang, Ren and Sun, 2015)
+          redoes the forward argument for ReLU, giving the factor 2 we derived.
+          The older <b>LeCun initialization</b> is the plain forward-only
+          version.
+        </p>
+        <p class="lead">
+          Any distribution with mean 0 and the right variance works; the two
+          usual ones are a normal distribution \( \mathcal{N}(0, \sigma^2) \)
+          and a uniform distribution on \( [-r, r] \). A uniform distribution on
+          \( [-r, r] \) has variance
+          \( \frac{1}{2r}\int_{-r}^{r} w^2\,dw = \frac{r^2}{3} \), so matching
+          \( \sigma^2 \) needs \( r = \sqrt{3\sigma^2} \):
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Scheme</th><th>Variance σ²</th><th>Normal: std</th><th>Uniform: bound r</th><th>Made for</th></tr></thead>
+            <tbody>
+              <tr><td>LeCun</td><td>1 / n_in</td><td>√(1 / n_in)</td><td>√(3 / n_in)</td><td>tanh, linear, SELU</td></tr>
+              <tr class="win"><td>Xavier / Glorot</td><td>2 / (n_in + n_out)</td><td>√(2 / (n_in + n_out))</td><td>√(6 / (n_in + n_out))</td><td>tanh, sigmoid, linear</td></tr>
+              <tr class="win"><td>He / Kaiming</td><td>2 / n_in</td><td>√(2 / n_in)</td><td>√(6 / n_in)</td><td>ReLU and its relatives</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Libraries often express these as a <b>gain</b> \( g \) times the
+          LeCun scale, \( \sigma^2 = g^2 / n_{\text{in}} \): \( g = \sqrt2 \) is
+          He. PyTorch's <code>torch.nn.init</code> module provides all of them
+          (<code>xavier_uniform_</code>, <code>kaiming_normal_</code>, and so on)
+          and suggests a gain of 5/3 for tanh, a little above 1 to make up for
+          tanh's slope dropping below 1. Its plain <code>nn.Linear</code> layer,
+          if you change nothing, draws from \( U(-1/\sqrt{n_{\text{in}}}, 1/\sqrt{n_{\text{in}}}) \),
+          which is variance \( 1/(3n_{\text{in}}) \): smaller than any row of
+          the table, so worth knowing about when a deep network refuses to
+          train.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="race" class="section has-note">
+        <h1>The Experiment: Same Network, Four Starts</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Too small: stuck at the start</li>
+            <li>Xavier with deep ReLU: signal halves every layer</li>
+            <li>He with ReLU: trains</li>
+            <li>Too large: unstable or diverges</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The variance argument says that in a deep ReLU network only the He
+          scale keeps the signal alive. Here is the same deep network trained
+          four times on the spiral data with plain gradient descent, identical
+          except for the scale of the starting weights. (Adaptive optimizers
+          such as Adam rescale each gradient and partly hide this effect, so
+          plain gradient descent shows it most clearly.)
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Training loss for four initial scales (16 units per hidden layer).
+            A loss stuck at 0.69 = ln 2 means the network is outputting 0.5 for
+            everything: it has not started learning. A curve that stops early
+            diverged.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">activation</span>
+              <button class="pill-btn" data-ra="tanh">tanh</button>
+              <button class="pill-btn active" data-ra="relu">ReLU</button></span>
+            <label>hidden layers <span class="readout" id="rLVal"></span><input type="range" id="rL" min="2" max="20" step="1" value="16" /></label>
+          </div>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="rPlay">▶ Train all four</button>
+            <button class="pill-btn" id="rReset">↺ New start</button>
+          </div>
+          <div id="rPlot" style="min-height: 400px"></div>
+          <p class="viz-caption below"><span class="readout" id="rOut"></span></p>
+        </div>
+        <p class="lead">
+          Switch to tanh and the picture changes in the way the theory
+          predicts: the too-small start is still stuck, but 1/n now trains,
+          only slowly, and the slightly larger 2/n does best, which is the
+          reason for that 5/3 gain. Now make the ReLU network shallow, say 4
+          layers: the too-large start no longer diverges and even learns
+          fastest, because larger weights also act like a larger step size, so
+          the initial scale and the learning rate interact. What does not change
+          is the trend: the wrong scale costs a factor per layer, so its damage
+          grows with depth.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="beyond" class="section has-note">
+        <h1>Biases, Orthogonal Weights and Beyond</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Biases: usually 0 (small positive can help ReLU)</li>
+            <li>Orthogonal: preserves lengths exactly</li>
+            <li>Normalization and residual links ease the problem</li>
+            <li>Best start of all: pretrained weights</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Biases</b> do not need random values, since the random weights
+          already break the symmetry, so they are usually set to zero. A small
+          positive bias is sometimes used for ReLU units, so that most of them
+          start in their active region where the gradient is nonzero.
+        </p>
+        <p class="lead">
+          <b>Orthogonal initialization</b> goes a step further than matching the
+          variance. An <b>orthogonal matrix</b> \( Q \) (one with
+          \( Q^\top Q = I \)) satisfies
+          \( \lVert Q\mathbf{h} \rVert^2 = \mathbf{h}^\top Q^\top Q\,\mathbf{h} = \lVert \mathbf{h} \rVert^2 \):
+          it rotates vectors without stretching any of them. A random Gaussian
+          matrix with the right variance preserves lengths only on average,
+          stretching some directions and squashing others, and over many layers
+          those distortions compound. Taking each weight matrix to be a random
+          orthogonal matrix (times a gain for the activation) avoids that.
+          Saxe, McClelland and Ganguli showed that in deep <i>linear</i>
+          networks this start makes learning time essentially independent of
+          depth.
+        </p>
+        <p class="lead">
+          Initialization is also not the only defense. <b>Normalization layers</b>
+          rescale activations during training instead of relying on the starting
+          scale, and <b>residual connections</b> give the signal a path that
+          skips layers; both get their own chapters. And often the best starting
+          point is not random at all: <b>transfer learning</b> starts from the
+          weights of a network already trained on a related task, which is how
+          most practical models, including fine-tuned language models, begin.
+        </p>
+        <p class="takeaway">
+          Initial weights must be random, because identical units receive
+          identical gradients and stay identical forever. Their scale must keep
+          the signal's variance constant through depth: a layer of units with
+          n inputs each multiplies the variance by n·σ² (times ½ after a ReLU),
+          so linear-like activations want σ² = 1/n (LeCun, or Xavier's 2/(n_in + n_out) to
+          balance the backward pass) and ReLU, which zeroes half its inputs,
+          wants σ² = 2/n (He). Any factor off compounds as cᴸ, so the deeper the
+          network, the more the scale matters.
+        </p>
+        <p class="refs">
+          <b>References:</b> Bishop &amp; Bishop, <i>Deep Learning: Foundations
+          and Concepts</i> (2024), section 7.2.5 (parameter initialization);
+          Goodfellow, Bengio &amp; Courville, <i>Deep Learning</i> (2016),
+          section 8.4; LeCun, Bottou, Orr &amp; Müller, "Efficient backprop", in
+          <i>Neural Networks: Tricks of the Trade</i>, LNCS 1524 (1998); Glorot
+          &amp; Bengio, "Understanding the difficulty of training deep
+          feedforward neural networks", AISTATS, PMLR 9:249–256 (2010); He,
+          Zhang, Ren &amp; Sun, "Delving deep into rectifiers: surpassing
+          human-level performance on ImageNet classification" (2015); Saxe,
+          McClelland &amp; Ganguli, "Exact solutions to the nonlinear dynamics
+          of learning in deep linear neural networks", ICLR (2014).
+        </p>
+        <nav class="page-nav">
+          <a href="../losses/losses.html">← Losses &amp; Output Layers</a>
+          <span class="soon">Next: Optimizers (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101b"></script>
+    <script src="initialization.js?v=20270101b"></script>
+  </body>
+</html>

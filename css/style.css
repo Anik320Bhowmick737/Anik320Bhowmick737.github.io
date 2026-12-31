@@ -917,3 +917,56 @@ body.home .car-track .card { background: rgba(11, 18, 32, 0.88); }
 @media (max-width: 800px) {
   .about .avatar { width: 180px; height: 246px; }
 }
+
+/* ---------- landing: topic tabs above the carousel (same look as the section tabs) ---------- */
+.topic-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 1240px;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 6px auto 4px;
+  padding: 0 16px;
+}
+.topic-tabs button {
+  font: inherit;
+  font-size: 0.9rem;
+  color: #94a3b8;
+  background: transparent;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.topic-tabs button:hover { color: #38bdf8; border-color: rgba(56, 189, 248, 0.6); }
+.topic-tabs button[aria-current="true"] {
+  color: #e0f2fe;
+  border-color: rgba(56, 189, 248, 0.8);
+  background: rgba(56, 189, 248, 0.16);
+}
+[data-theme="light"] .topic-tabs button { color: #475569; border-color: rgba(15, 23, 42, 0.14); }
+[data-theme="light"] .topic-tabs button:hover { color: #0284c7; border-color: rgba(2, 132, 199, 0.5); }
+[data-theme="light"] .topic-tabs button[aria-current="true"] {
+  color: #0c4a6e;
+  border-color: rgba(2, 132, 199, 0.7);
+  background: rgba(255, 255, 255, 0.85);
+}
+/* phones: one swipeable row instead of several wrapped lines */
+@media (max-width: 760px) {
+  .topic-tabs {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px 14px 6px;
+    margin-top: 2px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 88%, transparent);
+            mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 88%, transparent);
+  }
+  .topic-tabs::-webkit-scrollbar { display: none; }
+  .topic-tabs button { flex-shrink: 0; white-space: nowrap; font-size: 0.8rem; padding: 5px 11px; }
+}

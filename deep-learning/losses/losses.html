@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Losses &amp; Output Layers | AI Notes</title>
+    <meta name="description" content="Loss functions and output layers from first principles: every standard loss as a negative log-likelihood, squared and absolute error and Huber loss for regression, sigmoid with binary cross-entropy, softmax with cross-entropy, why the matched pairs give the gradient prediction minus target, numerically stable log-sum-exp, label smoothing and focal loss, with interactive visualizations." />
+    <meta property="og:title" content="Losses &amp; Output Layers: Matching the Loss to the Task | AI Beyond the Surface" />
+    <meta property="og:description" content="Derive MSE, cross-entropy and softmax from likelihoods, watch outliers drag the mean, see why sigmoid with MSE stalls, and break a naive softmax with big numbers." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101b" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101b" />
+    <script src="../../js/theme.js?v=20270101b"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Losses &amp; Output Layers</h2>
+      <a href="#nll" class="nav">Losses Are Likelihoods</a>
+      <a href="#regression" class="nav">Regression: MSE, MAE, Huber</a>
+      <a href="#binary" class="nav">Binary: Sigmoid + BCE</a>
+      <a href="#multiclass" class="nav">Multi-class: Softmax</a>
+      <a href="#stable" class="nav">Computing It Safely</a>
+      <a href="#variants" class="nav">Smoothing, Focal &amp; More</a>
+      <a href="#cheat" class="nav">Cheat Sheet</a>
+      <a href="../index.html#nn-foundations" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#nn-foundations">NN Foundations</a>
+        <span>›</span>
+        <span>Losses &amp; Output Layers</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="nll" class="section has-note">
+        <h1>Losses &amp; Output Layers: Matching the Loss to the Task</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>The network outputs the parameters of a distribution</li>
+            <li>Loss = negative log-likelihood of the targets</li>
+            <li>The task picks the distribution</li>
+            <li>…which picks both output layer and loss</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Training minimizes a <b>loss</b> \( \mathcal{L} \), and
+          <a href="../backprop/backprop.html">backpropagation</a> starts from
+          its derivative at the output. But which loss? Squared error,
+          cross-entropy, and the rest can look like a menu of unrelated
+          choices. They are not: almost all of them come from one recipe.
+        </p>
+        <p class="lead">
+          Let the network describe its uncertainty about the target \( y \)
+          with a probability distribution \( p(y \mid \mathbf{x}) \), whose
+          parameters it outputs. For a number, that might be the mean of a
+          bell curve; for a yes/no label, the probability of "yes". A good
+          network gives the training targets high probability. The
+          <b>likelihood</b> of a training set of \( N \) independent examples
+          is the product of the probabilities of all their targets,
+          \( \prod_{n} p(y_n \mid \mathbf{x}_n) \). Products of many small
+          numbers are awkward, so take the logarithm (which turns the product
+          into a sum and does not move the maximum, because \( \ln \) is
+          increasing) and flip the sign so that we minimize:
+        </p>
+        <div class="math-center">
+          $$ \mathcal{L} = -\sum_{n=1}^{N} \ln p(y_n \mid \mathbf{x}_n) $$
+        </div>
+        <p class="lead">
+          This is the <b>negative log-likelihood</b> (NLL), and minimizing it is
+          <b>maximum likelihood</b> estimation (the
+          <a href="../../foundations/probability/probability.html">Probability</a>
+          page covers the idea). So choosing a loss really means choosing what
+          kind of distribution the target follows, and that choice also fixes
+          the network's last layer: its <b>output activation</b> must turn the
+          final pre-activations (the <b>logits</b>, written \( z \)) into valid
+          parameters, such as a probability between 0 and 1. The rest of the
+          chapter runs the recipe for each kind of task.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="regression" class="section has-note">
+        <h1>Regression: Squared Error, Absolute Error and Huber</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Gaussian noise → squared error (MSE) → the mean</li>
+            <li>Laplace noise → absolute error (MAE) → the median</li>
+            <li>Huber: squared near 0, linear far out</li>
+            <li>Output layer: linear (no activation)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For a real-valued target, the simplest assumption is that \( y \) is
+          the network's output \( \mu = z \) plus Gaussian noise of fixed
+          variance \( \sigma^2 \):
+          \( p(y \mid \mathbf{x}) = \frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\big(-\frac{(y - \mu)^2}{2\sigma^2}\big) \).
+          Its negative log is
+        </p>
+        <div class="math-center">
+          $$ -\ln p(y \mid \mathbf{x}) = \frac{(y - \mu)^2}{2\sigma^2} + \tfrac12 \ln(2\pi\sigma^2) $$
+        </div>
+        <p class="lead">
+          The second term does not depend on the network, and \( \sigma^2 \)
+          only scales the first, so minimizing the NLL is minimizing the
+          <b>squared error</b> \( \tfrac12 (\mu - y)^2 \), or its average, the
+          <b>mean squared error</b> (MSE). The output layer is
+          <b>linear</b> (no activation), since a mean can be any number, and
+          the output error is \( \delta = \partial \mathcal{L}/\partial z = \mu - y \):
+          prediction minus target again.
+        </p>
+        <p class="lead">
+          Squared error has a famous weakness. Suppose the network must predict
+          one constant \( c \) for a set of targets. Setting the derivative of
+          \( \sum_n \tfrac12 (c - y_n)^2 \) to zero gives
+          \( \sum_n (c - y_n) = 0 \), so \( c \) is the <b>mean</b>, and one wild
+          outlier can drag the mean anywhere, because its squared error grows so
+          fast. Assume instead <b>Laplace</b> noise,
+          \( p(y \mid \mathbf{x}) = \frac{1}{2b} e^{-|y - \mu|/b} \), whose tails
+          are fatter. Its NLL is \( |y - \mu|/b + \ln 2b \): the
+          <b>absolute error</b> (MAE). Its best constant has
+          \( \sum_n \mathrm{sign}(c - y_n) = 0 \), as many targets above \( c \)
+          as below, which is the <b>median</b>, and an outlier only counts as
+          one vote however far away it is.
+        </p>
+        <p class="lead">
+          The <b>Huber loss</b> takes the best of both: quadratic for small
+          residuals \( r = \mu - y \), linear for large ones, joined smoothly at a
+          threshold \( \delta_H \):
+        </p>
+        <div class="math-center">
+          $$ \mathcal{L}_{\text{Huber}}(r) = \begin{cases} \tfrac12 r^2 &amp; |r| \le \delta_H \\ \delta_H\big(|r| - \tfrac12\delta_H\big) &amp; |r| &gt; \delta_H \end{cases} $$
+        </div>
+        <p class="lead">
+          (at \( |r| = \delta_H \) both pieces equal \( \tfrac12\delta_H^2 \) and
+          have slope \( \delta_H \), so the join is smooth). Its gradient is
+          \( r \) near zero but never more than \( \delta_H \) in size, so a
+          single outlier's pull is capped. The estimators it gives sit between
+          the mean and the median.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: the three losses against the residual. Right: nine targets
+            near 2, plus one outlier you can drag out with the slider. The
+            vertical lines are the single best prediction under each loss: the
+            mean (MSE), the median (MAE), and the Huber estimate.
+          </p>
+          <div class="ctrl-row">
+            <label>outlier at <span class="readout" id="rgOVal"></span><input type="range" id="rgO" min="2" max="40" step="0.5" value="20" /></label>
+            <label>Huber δ <span class="readout" id="rgDVal"></span><input type="range" id="rgD" min="0.2" max="6" step="0.1" value="1" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="rgLoss"></div>
+            <div id="rgFit"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="rgOut"></span></p>
+        </div>
+        <p class="lead">
+          One more option: let the network output the noise level too, a mean
+          \( \mu \) and a variance \( \sigma^2 \) for every input (with an
+          activation such as \( \sigma^2 = e^{z_2} \) to keep it positive). Then
+          the \( \tfrac12\ln\sigma^2 \) term no longer drops out, and the network
+          learns where its predictions are reliable. Going further, it can
+          output a whole mixture of bell curves, for targets with several
+          plausible values; that model is called a <b>mixture density
+          network</b>.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="binary" class="section has-note">
+        <h1>Binary Classification: Sigmoid with Cross-Entropy</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Bernoulli target → binary cross-entropy (BCE)</li>
+            <li>Sigmoid output: a probability in (0, 1)</li>
+            <li>BCE gradient: ŷ − y, never stalls when wrong</li>
+            <li>MSE + sigmoid: gradient ≈ 0 when confidently wrong</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For a yes/no target \( y \in \{0, 1\} \), the network outputs the
+          probability of "yes", \( \hat y = \sigma(z) = 1/(1 + e^{-z}) \), where
+          the <b>sigmoid</b> squashes any logit into \( (0, 1) \). The target is
+          then a <b>Bernoulli</b> variable, and its probability can be written in
+          one line as \( p(y) = \hat y^{\,y}(1 - \hat y)^{1 - y} \) (it gives
+          \( \hat y \) when \( y = 1 \) and \( 1 - \hat y \) when \( y = 0 \)). The
+          negative log is the <b>binary cross-entropy</b>:
+        </p>
+        <div class="math-center">
+          $$ \mathcal{L}_{\text{BCE}} = -\big[\, y \ln \hat y + (1 - y)\ln(1 - \hat y) \,\big], \qquad \frac{\partial \mathcal{L}_{\text{BCE}}}{\partial z} = \hat y - y $$
+        </div>
+        <p class="lead">
+          The gradient was derived in the
+          <a href="../backprop/backprop.html#network">Backpropagation chapter</a>:
+          the \( \hat y(1 - \hat y) \) from the sigmoid's slope cancels exactly
+          against the \( 1/\hat y \) and \( 1/(1 - \hat y) \) from the
+          logarithms. Why not just use squared error on the probability? Then
+          the chain rule gives
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial}{\partial z}\,\tfrac12(\hat y - y)^2 = (\hat y - y)\cdot\underbrace{\hat y(1 - \hat y)}_{\sigma'(z)} $$
+        </div>
+        <p class="lead">
+          and nothing cancels the sigmoid's slope. When the network is
+          <i>confidently wrong</i>, say \( y = 1 \) but \( z = -6 \) so that
+          \( \hat y \approx 0.0025 \), the slope \( \hat y(1 - \hat y) \) is
+          almost zero, and so is the gradient: the worst mistakes produce the
+          weakest corrections. Cross-entropy gives a gradient of nearly
+          \( -1 \) in the same spot, because its loss \( -\ln \hat y \) grows
+          without limit as \( \hat y \to 0 \). That is the practical reason
+          sigmoid outputs are paired with cross-entropy.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            True label y = 1. Left: each loss against the logit z (very wrong on
+            the left, very right on the right). Right: the size of the gradient
+            ∂ℒ/∂z that backprop would start from. Move the marker into the
+            confidently-wrong region.
+          </p>
+          <div class="ctrl-row">
+            <label>logit z <span class="readout" id="bzVal"></span><input type="range" id="bz" min="-8" max="8" step="0.1" value="-5" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="bLoss"></div>
+            <div id="bGrad"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="bOut"></span></p>
+        </div>
+        <p class="lead">
+          If one input can have several labels at once (a photo can contain
+          both a dog and a car), that is <b>multi-label</b> classification: use
+          one sigmoid output per label and add up their binary cross-entropies,
+          treating the labels as independent yes/no questions.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="multiclass" class="section has-note">
+        <h1>Multi-class Classification: Softmax with Cross-Entropy</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Softmax: pₖ = e^{zₖ} / Σⱼ e^{zⱼ}</li>
+            <li>Loss: −ln p_true = −z_true + ln Σ e^{zⱼ}</li>
+            <li>Gradient: p − y (one-hot y)</li>
+            <li>Adding a constant to all logits changes nothing</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          With \( K \) mutually exclusive classes, the network outputs \( K \)
+          logits \( z_1, \dots, z_K \) and needs to turn them into \( K \)
+          probabilities that are positive and sum to 1. Exponentiate (to make
+          them positive) and divide by the total (to make them sum to 1): that
+          is the <b>softmax</b>,
+        </p>
+        <div class="math-center">
+          $$ p_k = \mathrm{softmax}(\mathbf{z})_k = \frac{e^{z_k}}{\sum_{j=1}^{K} e^{z_j}} $$
+        </div>
+        <p class="lead">
+          The target is one class \( c \), written as a <b>one-hot</b> vector
+          \( \mathbf{y} \) (1 in position \( c \), 0 elsewhere), and the NLL is
+          the <b>cross-entropy</b>
+          \( \mathcal{L} = -\sum_k y_k \ln p_k = -\ln p_c \). Substituting the
+          softmax gives a form that is easy to differentiate:
+        </p>
+        <div class="math-center">
+          $$ \mathcal{L} = -\ln \frac{e^{z_c}}{\sum_j e^{z_j}} = -z_c + \ln \sum_{j} e^{z_j} $$
+        </div>
+        <p class="lead">
+          The derivative of \( -z_c \) with respect to \( z_k \) is \( -1 \) if
+          \( k = c \) and 0 otherwise, which is \( -y_k \). The derivative of
+          \( \ln \sum_j e^{z_j} \) is
+          \( \frac{e^{z_k}}{\sum_j e^{z_j}} = p_k \) (the chain rule through the
+          logarithm). Together,
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial \mathcal{L}}{\partial z_k} = p_k - y_k $$
+        </div>
+        <p class="lead">
+          The predicted probabilities minus the one-hot target: the same
+          "prediction minus target" form as the other two matched pairs. The
+          true class's logit is pushed up by \( 1 - p_c \), and every other logit
+          is pushed down in proportion to the probability it wrongly received.
+        </p>
+        <p class="lead">
+          Two properties are worth knowing. Adding the same constant \( a \) to
+          every logit multiplies the top and bottom of the softmax by
+          \( e^{a} \), so the probabilities do not change: only the differences
+          between logits matter. And dividing all logits by a
+          <b>temperature</b> \( T \) before the softmax controls how peaked it
+          is: \( T &lt; 1 \) sharpens it toward the largest logit,
+          \( T &gt; 1 \) flattens it toward uniform. (Language models use
+          exactly this knob when sampling text.) With \( K = 2 \), softmax
+          reduces to the sigmoid of the logit difference,
+          \( p_1 = 1/(1 + e^{-(z_1 - z_2)}) \), so binary classification is the
+          special case.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Three classes. Set the logits, the temperature and the true class.
+            Left: the softmax probabilities. Right: the gradient p − y that
+            training would push back into each logit (negative means "raise
+            this logit"). Try the +1 button: every logit rises, nothing
+            changes.
+          </p>
+          <div class="ctrl-row">
+            <label>z₁ <span class="readout" id="sz1Val"></span><input type="range" id="sz1" min="-5" max="5" step="0.1" value="2" /></label>
+            <label>z₂ <span class="readout" id="sz2Val"></span><input type="range" id="sz2" min="-5" max="5" step="0.1" value="1" /></label>
+            <label>z₃ <span class="readout" id="sz3Val"></span><input type="range" id="sz3" min="-5" max="5" step="0.1" value="-1" /></label>
+          </div>
+          <div class="ctrl-row">
+            <label>temperature T <span class="readout" id="sTVal"></span><input type="range" id="sT" min="0.1" max="5" step="0.05" value="1" /></label>
+            <span class="pill-group"><span class="lbl">true class</span>
+              <button class="pill-btn active" data-sc="0">1</button>
+              <button class="pill-btn" data-sc="1">2</button>
+              <button class="pill-btn" data-sc="2">3</button></span>
+            <button class="pill-btn" id="sShift">+1 to every logit</button>
+          </div>
+          <div class="viz-row">
+            <div id="sProb"></div>
+            <div id="sGrad"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="sOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="stable" class="section has-note">
+        <h1>Computing It Safely: Log-Sum-Exp and Logits</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>e^z overflows: float32 at z ≈ 88.7</li>
+            <li>Subtract the max logit first (log-sum-exp)</li>
+            <li>Compute log-probabilities directly</li>
+            <li>So frameworks' losses take raw logits</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The formulas above are exact, but computers are not. The largest
+          number a 32-bit float (the usual format on GPUs) can hold is about
+          \( 3.4 \times 10^{38} \), and \( e^{z} \) passes that at
+          \( z \approx 88.7 \). A logit of 100 is not unusual, and the naive
+          softmax then computes \( \infty / \infty \), which is "not a number"
+          (NaN), and training dies. In the other direction, \( e^{z} \) for a
+          very negative \( z \) rounds to 0, and \( \ln 0 = -\infty \).
+        </p>
+        <p class="lead">
+          The fix uses the shift property. Let \( m = \max_j z_j \); since
+          \( \sum_j e^{z_j} = e^{m} \sum_j e^{z_j - m} \),
+        </p>
+        <div class="math-center">
+          $$ \ln \sum_j e^{z_j} = m + \ln \sum_j e^{z_j - m}, \qquad \ln p_k = z_k - m - \ln \sum_j e^{z_j - m} $$
+        </div>
+        <p class="lead">
+          Now every exponent \( z_j - m \) is at most 0, so nothing overflows,
+          and the largest term is exactly \( e^0 = 1 \), so the sum is at least
+          1 and its logarithm is safe. This is the <b>log-sum-exp</b> trick,
+          and computing \( \ln p_k \) directly this way (the
+          <b>log-softmax</b>) never takes the log of a rounded-off zero. The
+          binary case has the same fix: writing
+          \( \ln \sigma(z) = -\ln(1 + e^{-z}) \) and
+          \( \ln(1 - \sigma(z)) = -z - \ln(1 + e^{-z}) \), the BCE becomes
+          \( (1 - y)z + \ln(1 + e^{-z}) \), which is evaluated stably as
+        </p>
+        <div class="math-center">
+          $$ \mathcal{L}_{\text{BCE}}(z, y) = \max(z, 0) - y\,z + \ln\big(1 + e^{-|z|}\big) $$
+        </div>
+        <p class="lead">
+          (for \( z \ge 0 \) the two forms are identical; for \( z &lt; 0 \) use
+          \( \ln(1 + e^{-z}) = -z + \ln(1 + e^{z}) \)). This is why deep-learning
+          libraries want the <b>raw logits</b>, not probabilities: PyTorch's
+          <code>CrossEntropyLoss</code> applies the log-softmax itself, and
+          <code>BCEWithLogitsLoss</code> uses the formula above. Applying your
+          own softmax first and then taking a log throws the safety away.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Three logits (s, 0, −s). Grow s and compare the naive computation
+            with the stable one, in 32-bit floats as on a GPU or 64-bit as in
+            this browser.
+          </p>
+          <div class="ctrl-row">
+            <label>logit size s <span class="readout" id="nsVal"></span><input type="range" id="ns" min="1" max="1000" step="1" value="60" /></label>
+            <span class="pill-group"><span class="lbl">precision</span>
+              <button class="pill-btn active" data-np="32">float32</button>
+              <button class="pill-btn" data-np="64">float64</button></span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Quantity</th><th>Naive</th><th>Stable (log-sum-exp)</th></tr></thead>
+              <tbody id="nsTable"></tbody>
+            </table>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="nsOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="variants" class="section has-note">
+        <h1>Label Smoothing, Focal Loss and Class Weights</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Label smoothing: target (1 − ε)·one-hot + ε/K</li>
+            <li>Stops logits racing to infinity</li>
+            <li>Focal: −(1 − p)^γ ln p, focuses on hard examples</li>
+            <li>Class weights: rescale rare classes</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Cross-entropy on a one-hot target is only satisfied when
+          \( p_c = 1 \), which a softmax reaches only as \( z_c - z_j \to \infty \).
+          So on data it can classify perfectly, a network keeps growing its
+          logits forever and becomes overconfident. <b>Label smoothing</b>
+          softens the target: with a small \( \varepsilon \) (often 0.1), the
+          true class gets \( 1 - \varepsilon + \varepsilon/K \) and every class
+          gets at least \( \varepsilon/K \):
+        </p>
+        <div class="math-center">
+          $$ \mathbf{y}^{\text{smooth}} = (1 - \varepsilon)\,\mathbf{y} + \frac{\varepsilon}{K}\,\mathbf{1}, \qquad \frac{\partial \mathcal{L}}{\partial z_k} = p_k - y^{\text{smooth}}_k $$
+        </div>
+        <p class="lead">
+          (the gradient keeps the same form, because the derivation above never
+          used that \( \mathbf{y} \) was one-hot, only that it sums to 1). Now the
+          gradient vanishes when \( \mathbf{p} \) matches the smoothed target, at
+          finite logits.
+        </p>
+        <p class="lead">
+          When one class vastly outnumbers another (rare diseases, or
+          background versus objects in a photo), the many easy examples can
+          dominate the total loss even though each contributes little. Two
+          fixes: <b>class weights</b> multiply each example's loss by a weight
+          larger for rarer classes; the <b>focal loss</b> scales each example's
+          cross-entropy by how wrong it is. Writing \( p_t \) for the probability
+          given to the true class,
+        </p>
+        <div class="math-center">
+          $$ \mathcal{L}_{\text{focal}} = -(1 - p_t)^{\gamma} \ln p_t $$
+        </div>
+        <p class="lead">
+          With \( \gamma = 0 \) it is ordinary cross-entropy. With
+          \( \gamma &gt; 0 \), a well-classified example (\( p_t \) near 1) has its
+          loss multiplied by a factor near 0, while a misclassified one keeps
+          most of its loss, so training concentrates on the hard examples.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Loss against the probability given to the true class. Raise γ to
+            see easy examples (right side) fade out while hard ones (left)
+            keep their loss.
+          </p>
+          <div class="ctrl-row">
+            <label>focal γ <span class="readout" id="fgVal"></span><input type="range" id="fg" min="0" max="5" step="0.1" value="2" /></label>
+          </div>
+          <div id="fPlot" style="min-height: 380px"></div>
+          <p class="viz-caption below"><span class="readout" id="fOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="cheat" class="section has-note">
+        <h1>Cheat Sheet</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Pick the distribution of the target</li>
+            <li>Its NLL is the loss</li>
+            <li>Its natural output activation keeps δ = ŷ − y</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Each row pairs a kind of target with the output activation and loss
+          that come from its distribution. In every row the gradient at the
+          logit is prediction minus target, which is the reason these
+          particular pairs are the standard ones. (The Poisson row is for counts:
+          the output is a rate \( \lambda = e^{z} \), and the NLL
+          \( \lambda - y \ln \lambda + \ln y! \) has
+          \( \partial \mathcal{L}/\partial z = \lambda - y \).)
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Target</th><th>Distribution</th><th>Output activation</th><th>Loss</th><th>∂ℒ/∂z</th></tr></thead>
+            <tbody>
+              <tr class="win"><td>Real number</td><td>Gaussian</td><td>linear</td><td>squared error (MSE)</td><td>ŷ − y</td></tr>
+              <tr><td>Real number, outliers</td><td>Laplace</td><td>linear</td><td>absolute error (MAE), or Huber</td><td>sign(ŷ − y)</td></tr>
+              <tr class="win"><td>Yes / no</td><td>Bernoulli</td><td>sigmoid</td><td>binary cross-entropy</td><td>ŷ − y</td></tr>
+              <tr><td>Several yes / no labels</td><td>independent Bernoullis</td><td>one sigmoid each</td><td>sum of binary cross-entropies</td><td>ŷₖ − yₖ</td></tr>
+              <tr class="win"><td>One of K classes</td><td>categorical</td><td>softmax</td><td>cross-entropy</td><td>pₖ − yₖ</td></tr>
+              <tr><td>Count (0, 1, 2, …)</td><td>Poisson</td><td>exponential, λ = e^z</td><td>Poisson NLL</td><td>λ − y</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="takeaway">
+          A loss is the negative log-likelihood of the targets under a
+          distribution the network's outputs parameterize. Gaussian noise gives
+          squared error (and the mean), Laplace noise gives absolute error (and
+          the median), with Huber in between; a Bernoulli gives sigmoid with
+          binary cross-entropy, and a categorical gives softmax with
+          cross-entropy. These matched pairs all start backprop with the same
+          simple error, prediction minus target, while mismatched pairs like
+          sigmoid with squared error stall exactly when the network is most
+          wrong. Compute them from raw logits with log-sum-exp to avoid
+          overflow, and adjust with label smoothing, class weights or the focal
+          loss when the data calls for it.
+        </p>
+        <p class="refs">
+          <b>References:</b> Bishop &amp; Bishop, <i>Deep Learning: Foundations
+          and Concepts</i> (2024), sections 6.4 (error functions) and 6.5
+          (mixture density networks); Goodfellow, Bengio &amp; Courville,
+          <i>Deep Learning</i> (2016), section 6.2; Huber, "Robust estimation
+          of a location parameter", <i>Annals of Mathematical Statistics</i>
+          35(1), 73–101 (1964); Bishop, "Mixture density networks", Aston
+          University technical report (1994); Szegedy, Vanhoucke, Ioffe, Shlens
+          &amp; Wojna, "Rethinking the Inception architecture for computer
+          vision", CVPR (2016), label smoothing; Lin, Goyal, Girshick, He &amp;
+          Dollár, "Focal loss for dense object detection", ICCV, 2980–2988
+          (2017).
+        </p>
+        <nav class="page-nav">
+          <a href="../backprop/backprop.html">← Backpropagation</a>
+          <a href="../initialization/initialization.html">Next: Initialization →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101b"></script>
+    <script src="losses.js?v=20270101b"></script>
+  </body>
+</html>

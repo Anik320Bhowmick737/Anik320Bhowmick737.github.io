@@ -52,7 +52,33 @@
     },
   };
 
-  /* 2. Deep learning: signals travelling through a layered network */
+  /* 3. Classical NLP: a sentence whose dependency arcs draw in one by one */
+  const nlp = {
+    rgb: "103,232,249", rgbL: "14,116,144", rgb2: "253,230,138", rgb2L: "161,98,7",
+    init() { this.wd = ["the", "quick", "fox", "jumps", "over", "lazy", "dogs"]; this.arcs = [[2, 0], [2, 1], [3, 2], [3, 4], [4, 6], [6, 5]]; },
+    draw(t, a) {
+      const c = light() ? this.rgbL : this.rgb, c2 = light() ? this.rgb2L : this.rgb2;
+      const n = this.wd.length, gap = W / (n + 1), y0 = H * 0.94;
+      ctx.font = `600 ${Math.max(16, Math.min(28, W / 45)).toFixed(0)}px Inter, sans-serif`; ctx.textAlign = "center";
+      this.wd.forEach((w, i) => { ctx.fillStyle = col(c, 0.4 * a); ctx.fillText(w, gap * (i + 1), y0); });
+      ctx.textAlign = "start";
+      const cyc = (t * 0.4) % (this.arcs.length + 3);
+      this.arcs.forEach(([h, d], k) => {
+        const p = Math.max(0, Math.min(1, cyc - k)), fade = cyc > this.arcs.length + 1.5 ? Math.max(0, 1 - (cyc - this.arcs.length - 1.5) / 1.5) : 1;
+        if (p <= 0) return;
+        const x1 = gap * (h + 1), x2 = gap * (d + 1), hh = Math.min(H * 0.22, Math.abs(x2 - x1) * 0.35 + 24);
+        ctx.strokeStyle = col(c2, 0.5 * a * fade); ctx.lineWidth = 2; ctx.beginPath();
+        for (let u = 0; u <= p + 1e-9; u += 0.04) {
+          const x = (1 - u) * (1 - u) * x1 + 2 * u * (1 - u) * ((x1 + x2) / 2) + u * u * x2;
+          const y = (1 - u) * (1 - u) * (y0 - 30) + 2 * u * (1 - u) * (y0 - 30 - hh) + u * u * (y0 - 30);
+          u ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+      });
+    },
+  };
+
+  /* 4. Deep learning: signals travelling through a layered network */
   const deep = {
     rgb: "52,211,153", rgbL: "5,150,105", nodes: [], links: [], pulses: [],
     init() {
@@ -94,7 +120,59 @@
     },
   };
 
-  /* 3. Reinforcement learning: an agent explores a grid world and finds the reward */
+  /* 2. Classical computer vision: a scan line sweeps across drifting shapes, turning them into edge maps */
+  const vision = {
+    rgb: "110,231,183", rgbL: "4,120,87", rgb2: "253,224,71", rgb2L: "161,98,7", sh: [],
+    init() { this.sh = Array.from({ length: 9 }, (_, i) => ({ x: rnd(0.08, 0.92), y: rnd(0.15, 0.85), r: rnd(0.04, 0.09), sq: i % 3 === 0, ph: rnd(0, 6.3) })); },
+    draw(t, a) {
+      const c = light() ? this.rgbL : this.rgb, c2 = light() ? this.rgb2L : this.rgb2, m = Math.min(W, H);
+      const sx = ((t * 0.06) % 1.2 - 0.1) * W;
+      this.sh.forEach((q) => {
+        const x = (q.x + 0.02 * Math.sin(t * 0.2 + q.ph)) * W, y = (q.y + 0.02 * Math.cos(t * 0.17 + q.ph)) * H, r = q.r * m;
+        const edge = x < sx;
+        ctx.beginPath();
+        if (q.sq) ctx.rect(x - r, y - r, 2 * r, 2 * r); else ctx.arc(x, y, r, 0, 6.283);
+        if (edge) { ctx.strokeStyle = col(c, 0.5 * a); ctx.lineWidth = 2; ctx.stroke(); }
+        else { ctx.fillStyle = col(c, 0.16 * a); ctx.fill(); }
+        if (edge && q.sq) {
+          ctx.strokeStyle = col(c2, 0.6 * a); ctx.lineWidth = 1.6;
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v]) => { ctx.beginPath(); ctx.arc(x + u * r, y + v * r, 5, 0, 6.283); ctx.stroke(); });
+        }
+      });
+      ctx.strokeStyle = col(c2, 0.35 * a); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
+    },
+  };
+
+  /* 5. Speech & audio: a waveform on the left feeding a scrolling spectrogram on the right */
+  const speech = {
+    rgb: "252,211,77", rgbL: "180,83,9",
+    init() {},
+    draw(t, a) {
+      const c = light() ? this.rgbL : this.rgb, mid = W * 0.42;
+      ctx.strokeStyle = col(c, 0.4 * a); ctx.lineWidth = 2; ctx.beginPath();
+      for (let x = 0; x <= mid; x += 3) {
+        const env = 0.3 + 0.7 * Math.abs(Math.sin(x * 0.006 + t * 0.5));
+        const y = H * 0.5 + H * 0.16 * env * Math.sin(x * 0.045 - t * 2.2);
+        x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+      const cw = Math.max(12, W / 80), rh = Math.max(9, H / 36), nx = Math.ceil((W - mid) / cw), ny = Math.ceil(H / rh);
+      const base = Math.floor(t * 4);
+      for (let i = 0; i < nx; i++) {
+        const u = (base - i) * 0.17, voiced = 0.4 + 0.6 * Math.abs(Math.sin(u * 0.6));
+        const f1 = 0.7 + 0.06 * Math.sin(u), f2 = 0.46 + 0.08 * Math.cos(u * 0.8), f3 = 0.24 + 0.04 * Math.sin(u * 1.3);
+        for (let j = 0; j < ny; j++) {
+          const v = j / ny, e = voiced * Math.max(Math.exp(-(((v - f1) / 0.04) ** 2)), 0.8 * Math.exp(-(((v - f2) / 0.04) ** 2)), 0.5 * Math.exp(-(((v - f3) / 0.03) ** 2)));
+          if (e < 0.05) continue;
+          ctx.fillStyle = col(c, 0.3 * e * a);
+          ctx.fillRect(mid + 20 + i * cw, j * rh, cw - 1.5, rh - 1.5);
+        }
+      }
+    },
+  };
+
+  /* 6. Reinforcement learning: an agent explores a grid world and finds the reward */
   const rl = {
     rgb: "167,139,250", rgbL: "109,40,217",
     init() {
@@ -146,7 +224,7 @@
     },
   };
 
-  /* 4. Causal inference: effects flowing along the arrows of a causal graph */
+  /* 7. Causal inference: effects flowing along the arrows of a causal graph */
   const causal = {
     rgb: "251,146,60", rgbL: "194,65,12", nodes: [], edges: [],
     init() {
@@ -178,7 +256,7 @@
     },
   };
 
-  /* 5. ML in practice: ROC curves of better and better models being traced out */
+  /* 8. ML in practice: ROC curves of better and better models being traced out */
   const practice = {
     rgb: "147,197,253", rgbL: "37,99,235", curves: [],
     init() { this.curves = []; this.t0 = 0; },
@@ -207,7 +285,31 @@
     },
   };
 
-  const scenes = [foundations, deep, rl, causal, practice];
+  /* 9. Classical AI: an A*-style search spreads toward a goal, then the found path lights up */
+  const classicai = {
+    rgb: "253,164,175", rgbL: "190,18,60", rgb2: "253,230,138", rgb2L: "161,98,7",
+    init() {},
+    draw(t, a) {
+      const c = light() ? this.rgbL : this.rgb, c2 = light() ? this.rgb2L : this.rgb2;
+      const cs = Math.max(30, Math.min(W, H) / 14), nx = Math.ceil(W / cs), ny = Math.ceil(H / cs);
+      const sx = Math.floor(nx * 0.12), sy = Math.floor(ny * 0.75), gx = Math.floor(nx * 0.85), gy = Math.floor(ny * 0.2);
+      const cyc = (t * 0.5) % 6, r = Math.min(cyc, 4) / 4;
+      const D = Math.abs(gx - sx) + Math.abs(gy - sy);
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+        const g = Math.abs(i - sx) + Math.abs(j - sy), h = Math.abs(gx - i) + Math.abs(gy - j);
+        if (g + h > D + 4 || g > r * D) continue; // A* only looks near the straight line to the goal
+        ctx.fillStyle = col(c, 0.08 * a);
+        ctx.fillRect(i * cs + 2, j * cs + 2, cs - 4, cs - 4);
+      }
+      if (cyc > 4) {
+        ctx.strokeStyle = col(c2, 0.6 * a * Math.min(1, 6 - cyc)); ctx.lineWidth = 3; ctx.beginPath();
+        ctx.moveTo((sx + 0.5) * cs, (sy + 0.5) * cs); ctx.lineTo((gx + 0.5) * cs, (sy + 0.5) * cs); ctx.lineTo((gx + 0.5) * cs, (gy + 0.5) * cs); ctx.stroke();
+      }
+      [[sx, sy], [gx, gy]].forEach(([i, j]) => { ctx.strokeStyle = col(c2, 0.6 * a); ctx.lineWidth = 2.5; ctx.strokeRect(i * cs + 3, j * cs + 3, cs - 6, cs - 6); });
+    },
+  };
+
+  const scenes = [foundations, vision, nlp, deep, speech, rl, causal, practice, classicai];
   const n = scenes.length, wrap = (d) => ((d % n) + n + n / 2) % n - n / 2;
   let last = performance.now();
   function frame(now) {

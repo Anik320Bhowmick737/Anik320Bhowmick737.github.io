@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>From Perceptron to MLP | AI Notes</title>
+    <meta name="description" content="Multilayer perceptrons from first principles: why one neuron cannot solve XOR, hidden layers and the forward pass, why non-linear activations are essential, how hidden layers bend space, universal approximation, why depth helps, counting parameters and a first look at training, with interactive visualizations." />
+    <meta property="og:title" content="From Perceptron to MLP: Why Stacking Neurons Works | AI Beyond the Surface" />
+    <meta property="og:description" content="Solve XOR by hand, watch a hidden layer bend space, build any curve out of neuron bumps, and see a network learn." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101b" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101b" />
+    <script src="../../js/theme.js?v=20270101b"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- MathJax -->
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [
+            ["$", "$"],
+            ["\\(", "\\)"],
+          ],
+          displayMath: [["$$", "$$"]],
+        },
+        svg: { fontCache: "global" },
+        startup: {
+          pageReady: () => MathJax.startup.defaultPageReady(),
+        },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>From Perceptron to MLP</h2>
+      <a href="#limit" class="nav">Where One Neuron Stops</a>
+      <a href="#hidden" class="nav">The Hidden Layer</a>
+      <a href="#nonlinear" class="nav">Why Non-linearity</a>
+      <a href="#geometry" class="nav">Bending Space</a>
+      <a href="#approx" class="nav">Universal Approximation</a>
+      <a href="#depth" class="nav">Why Depth Helps</a>
+      <a href="#training" class="nav">Parameters &amp; Training</a>
+      <a href="../index.html#nn-foundations" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#nn-foundations">NN Foundations</a>
+        <span>›</span>
+        <span>From Perceptron to MLP</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="limit" class="section has-note">
+        <h1>From Perceptron to MLP: Why Stacking Neurons Works</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>One neuron = one straight boundary</li>
+            <li>XOR needs two boundaries, so one neuron fails</li>
+            <li>Fix: feed neurons into neurons (a hidden layer)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A single artificial <b>neuron</b> takes inputs
+          \( x_1, \dots, x_d \), multiplies each by a <b>weight</b>
+          \( w_i \), adds a <b>bias</b> \( b \), and passes the total through
+          an <b>activation function</b> \( \sigma \):
+        </p>
+        <div class="math-center">
+          $$ \text{output} = \sigma\big(w_1x_1 + \dots + w_dx_d + b\big) = \sigma\big(\mathbf{w}^\top\mathbf{x} + b\big) $$
+        </div>
+        <p class="lead">
+          With the step function as \( \sigma \) this is the
+          <a href="../../foundations/perceptron/perceptron.html">perceptron</a>;
+          with the sigmoid it is
+          <a href="../../foundations/logistic-regression/logistic-regression.html">logistic regression</a>.
+          Either way, the neuron's decision changes only where
+          \( \mathbf{w}^\top\mathbf{x} + b = 0 \), which is a straight line in
+          2-D (a flat hyperplane in general). So a single neuron can only
+          separate classes that a straight line can separate.
+        </p>
+        <p class="lead">
+          <b>XOR</b> ("exclusive or") is the classic example it cannot handle.
+          Its output is 1 when exactly one of the two inputs is 1:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <tr><th>x₁</th><th>x₂</th><th>XOR</th></tr>
+            <tr><td>0</td><td>0</td><td>0</td></tr>
+            <tr><td>0</td><td>1</td><td><b>1</b></td></tr>
+            <tr><td>1</td><td>0</td><td><b>1</b></td></tr>
+            <tr><td>1</td><td>1</td><td>0</td></tr>
+          </table>
+        </div>
+        <p class="lead">
+          Plotted, the two 1s sit on one diagonal of the square and the two 0s
+          on the other, and no single line puts both 1s on one side and both 0s
+          on the other. You can check it algebraically: we would need
+          \( b \le 0 \) (from (0,0)), \( w_1 + b &gt; 0 \) and
+          \( w_2 + b &gt; 0 \) (from the 1s), and \( w_1 + w_2 + b \le 0 \)
+          (from (1,1)). Adding the middle two gives
+          \( w_1 + w_2 + 2b &gt; 0 \), so \( w_1 + w_2 + b &gt; -b \ge 0 \),
+          which contradicts the last condition. The Perceptron page ends
+          exactly here. This page is about the fix.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="hidden" class="section has-note">
+        <h1>Stacking Neurons: the Hidden Layer</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Layer l: \( \mathbf{h}^{(l)} = \sigma(W^{(l)}\mathbf{h}^{(l-1)} + \mathbf{b}^{(l)}) \)</li>
+            <li>\( W^{(l)} \): one row per neuron, one column per input</li>
+            <li>XOR = AND(OR, NAND): two lines, then combine them</li>
+            <li>The hidden layer remaps the points so one line works</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The idea is to let some neurons look at the inputs, and another
+          neuron look at <i>their</i> outputs. XOR then has a short recipe
+          built from three gates you can each draw with one line:
+          <b>OR</b> (at least one input is 1), <b>NAND</b> (not both are 1),
+          and <b>AND</b> of those two. "At least one, but not both" is
+          exactly XOR. With the step function \( H(z) = 1 \) if \( z &gt; 0 \)
+          and 0 otherwise:
+        </p>
+        <div class="math-center">
+          $$ h_1 = H(x_1 + x_2 - 0.5) \;\;(\text{OR}), \qquad h_2 = H(-x_1 - x_2 + 1.5) \;\;(\text{NAND}), \qquad \hat{y} = H(h_1 + h_2 - 1.5) \;\;(\text{AND}) $$
+        </div>
+        <p class="lead">
+          Check one row: for \( (x_1, x_2) = (1, 1) \),
+          \( h_1 = H(1.5) = 1 \), \( h_2 = H(-0.5) = 0 \), and
+          \( \hat{y} = H(1 + 0 - 1.5) = H(-0.5) = 0 \). The neurons
+          \( h_1, h_2 \) are called <b>hidden units</b>, because they are
+          neither inputs nor the final output, and together they form a
+          <b>hidden layer</b>. A network built from layers of neurons like
+          this is a <b>multilayer perceptron (MLP)</b>.
+        </p>
+        <h2>The general recipe: the forward pass</h2>
+        <p class="lead">
+          Number the layers \( l = 1, \dots, L \), let layer \( l \) have
+          \( n_l \) neurons, and call the input \( \mathbf{h}^{(0)} = \mathbf{x} \)
+          (so \( n_0 = d \)). Neuron \( j \) of layer \( l \) computes a
+          weighted sum of everything in the layer below, its
+          <b>pre-activation</b> \( z^{(l)}_j \), and then its
+          <b>activation</b> \( h^{(l)}_j \):
+        </p>
+        <div class="math-center">
+          $$ z^{(l)}_j = \sum_{i=1}^{n_{l-1}} W^{(l)}_{ji}\, h^{(l-1)}_i + b^{(l)}_j, \qquad h^{(l)}_j = \sigma\big(z^{(l)}_j\big) $$
+        </div>
+        <p class="lead">
+          Here \( W^{(l)}_{ji} \) is the weight from neuron \( i \) of layer
+          \( l-1 \) to neuron \( j \) of layer \( l \). Stacking the
+          \( n_l \) equations of a layer, row \( j \) of the
+          \( n_l \times n_{l-1} \) <b>weight matrix</b> \( W^{(l)} \) holds
+          neuron \( j \)'s weights, \( \mathbf{b}^{(l)} \) is the vector of
+          biases, and \( \sigma \) is applied to each entry separately:
+        </p>
+        <div class="math-center">
+          $$ \mathbf{z}^{(l)} = W^{(l)}\,\mathbf{h}^{(l-1)} + \mathbf{b}^{(l)}, \qquad \mathbf{h}^{(l)} = \sigma\big(\mathbf{z}^{(l)}\big), \qquad l = 1, \dots, L $$
+        </div>
+        <p class="lead">
+          Computing the layers in order from \( \mathbf{h}^{(0)} = \mathbf{x} \) to
+          the output \( \hat{y} = h^{(L)} \) is the <b>forward pass</b>. For
+          XOR, \( L = 2 \): the hidden layer has
+          \( W^{(1)} = \begin{pmatrix} 1 &amp; 1 \\ -1 &amp; -1 \end{pmatrix} \),
+          \( \mathbf{b}^{(1)} = (-0.5,\; 1.5)^\top \), and the output layer has
+          \( W^{(2)} = (1 \;\; 1) \), \( b^{(2)} = -1.5 \). The output
+          layer's activation is chosen for the task: a step or a sigmoid for
+          yes/no answers, nothing at all (the identity) for predicting a
+          number.
+        </p>
+        <h2>What the hidden layer really did</h2>
+        <p class="lead">
+          Look at where the four inputs land in the hidden layer's
+          coordinates \( (h_1, h_2) \): (0,0) goes to (0,1), both (0,1) and
+          (1,0) go to (1,1), and (1,1) goes to (1,0). In these new coordinates
+          the two 1s sit together in one corner, and a single line,
+          \( h_1 + h_2 = 1.5 \), separates them. The hidden layer did not
+          classify anything. It <b>moved the points</b> until the problem
+          became linearly separable, and then the output neuron did the easy
+          part. That is the central idea of every neural network.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: the input square with the OR line (green) and the NAND line
+            (purple); the shading is the network's final answer. Right: where
+            the four points land in hidden coordinates, with the output
+            neuron's line. Move the biases and watch both views; switch to the
+            smooth sigmoid to see the hidden points slide instead of jump.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">activation</span>
+              <button class="pill-btn active" data-xact="step">step</button>
+              <button class="pill-btn" data-xact="sigmoid">sigmoid</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label>OR neuron bias b₁ <span class="readout" id="xb1Val"></span><input type="range" id="xb1" min="-2.5" max="0.5" step="0.05" value="-0.5" /></label>
+            <label>NAND neuron bias b₂ <span class="readout" id="xb2Val"></span><input type="range" id="xb2" min="0.5" max="3" step="0.05" value="1.5" /></label>
+          </div>
+          <div class="viz-row">
+            <div id="xorIn"></div>
+            <div id="xorHid"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="xorOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="nonlinear" class="section has-note">
+        <h1>Why the Activation Must Be Non-linear</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Linear layers compose into one linear layer</li>
+            <li>So depth without non-linearity adds nothing</li>
+            <li>Any non-linear σ (ReLU, tanh, sigmoid) breaks the collapse</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          It is tempting to skip \( \sigma \) and just stack weighted sums.
+          It does not work, and the reason takes two lines. With the identity
+          as activation, two layers compute
+        </p>
+        <div class="math-center">
+          $$ \mathbf{h}^{(2)} = W^{(2)}\big(W^{(1)}\mathbf{x} + \mathbf{b}^{(1)}\big) + \mathbf{b}^{(2)}
+          = \underbrace{\big(W^{(2)}W^{(1)}\big)}_{W'}\mathbf{x} + \underbrace{\big(W^{(2)}\mathbf{b}^{(1)} + \mathbf{b}^{(2)}\big)}_{\mathbf{b}'} $$
+        </div>
+        <p class="lead">
+          The first step multiplies out the bracket; the second groups the
+          terms that multiply \( \mathbf{x} \) and the terms that do not. The
+          result \( W'\mathbf{x} + \mathbf{b}' \) is a single linear layer.
+          Applying the same argument again shows that any number of linear
+          layers collapses into one, so a deep linear network has exactly the
+          power of one neuron per output, and still cannot do XOR.
+        </p>
+        <p class="lead">
+          A non-linear \( \sigma \) blocks the collapse, because
+          \( \sigma(W^{(1)}\mathbf{x} + \mathbf{b}^{(1)}) \) can no longer be
+          written as a matrix times \( \mathbf{x} \) plus a constant. The two
+          most common choices are the hyperbolic tangent
+          \( \tanh(z) = (e^z - e^{-z})/(e^z + e^{-z}) \), a smooth S-curve from
+          −1 to 1, and the <b>ReLU</b> (rectified linear unit)
+          \( \mathrm{ReLU}(z) = \max(0, z) \), which is linear on each side of
+          zero but bends at zero. That single bend is enough. Which activation
+          to use, and why ReLU took over, is the subject of the next chapter.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The same network (2 inputs, 8 hidden units, 1 output) trained on
+            noisy XOR data, three times: once with no activation, once with
+            ReLU and once with tanh. Without an activation the boundary is a
+            straight line, however hard it trains.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">hidden activation</span>
+              <button class="pill-btn" data-linact="identity">none (identity)</button>
+              <button class="pill-btn active" data-linact="relu">ReLU</button>
+              <button class="pill-btn" data-linact="tanh">tanh</button></span>
+          </div>
+          <div id="linPlot" style="min-height: 440px"></div>
+          <p class="viz-caption below"><span class="readout" id="linOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="geometry" class="section has-note">
+        <h1>What a Hidden Layer Does: Bending Space</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A layer = linear map, then a squash per coordinate</li>
+            <li>The squash bends straight grid lines</li>
+            <li>Goal: make the classes linearly separable</li>
+            <li>A straight line in hidden space is a curve in input space</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Each layer does two things to the space of its inputs. First the
+          linear part \( W\mathbf{h} + \mathbf{b} \) rotates, stretches,
+          shears and shifts it (the moves from the
+          <a href="../../foundations/linear-algebra/linear-algebra.html">Linear Algebra</a>
+          page), so straight lines stay straight. Then \( \sigma \) acts on
+          each coordinate separately, and because it is not linear it
+          <b>bends</b> the space: with tanh, values far from zero get squashed
+          toward ±1 while values near zero barely move.
+        </p>
+        <p class="lead">
+          Training chooses the weights so that, after this bending, the
+          classes can be split by the output neuron's straight line. Mapped
+          back to the input space, that straight line becomes a curve, which
+          is how a network draws curved decision boundaries out of straight
+          pieces.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A real hidden layer with two tanh units, \( \mathbf{h} = \tanh(W\mathbf{x} + \mathbf{b}) \),
+            trained on the "two moons" data. Slide from the input space (0) to
+            the hidden space (1). The grid bends, and regions far from the
+            boundary get squashed flat where tanh levels off at ±1. In hidden
+            space a straight line (dashed) separates the moons.
+          </p>
+          <div class="ctrl-row">
+            <label>input space → hidden space <span class="readout" id="wpTVal"></span><input type="range" id="wpT" min="0" max="1" step="0.01" value="0" /></label>
+            <button class="pill-btn" id="wpPlay">▶ Bend the space</button>
+          </div>
+          <div id="warpPlot" style="min-height: 480px"></div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="approx" class="section has-note">
+        <h1>Width: the Universal Approximation Theorem</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Two steep neurons make one "bump"</li>
+            <li>Many bumps side by side trace any continuous curve</li>
+            <li>One hidden layer is enough in principle…</li>
+            <li>…but may need a huge number of units</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          How much can one hidden layer do? The answer is: anything
+          continuous, given enough units. Here is a construction you can see.
+          A sigmoid \( s(z) = 1/(1 + e^{-z}) \) with a large steepness
+          \( k \) is almost a step: \( s(k(x - a)) \) jumps from 0 to 1 at
+          \( x = a \). The difference of two such steps is a <b>bump</b>,
+          about 1 between \( a \) and \( c \) and about 0 elsewhere:
+        </p>
+        <div class="math-center">
+          $$ \text{bump}_{[a,c]}(x) = s\big(k(x - a)\big) - s\big(k(x - c)\big) \approx \begin{cases} 1 &amp; a &lt; x &lt; c \\ 0 &amp; \text{otherwise} \end{cases} $$
+        </div>
+        <p class="lead">
+          This uses two hidden units, with output weights +1 and −1. Now cut
+          the interval into \( m \) pieces \( [a_j, a_{j+1}] \), give each
+          piece a bump scaled by the target's value at its middle point
+          \( c_j \), and add them up:
+        </p>
+        <div class="math-center">
+          $$ g(x) = \sum_{j=1}^{m} f(c_j)\, \text{bump}_{[a_j, a_{j+1}]}(x) $$
+        </div>
+        <p class="lead">
+          That is a one-hidden-layer network with \( 2m \) hidden units, and
+          \( g \) is a staircase that follows \( f \). Because a continuous
+          \( f \) changes very little across a short piece, making the pieces
+          shorter (more units) and the steps sharper (larger \( k \)) makes
+          the staircase as close to \( f \) as we like. This is the idea
+          behind the <b>universal approximation theorem</b>: a network with one
+          hidden layer and a suitable non-linear activation can approximate
+          any continuous function on a bounded region to any accuracy, given
+          enough hidden units (proved for sigmoids by Cybenko in 1989, and for
+          general activations by Hornik and others).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            One hidden layer building a curve out of bumps. Each pair of hidden
+            units adds one bump (thin lines, shown when there are few). More
+            units shrink the steps; more sharpness makes each bump squarer.
+          </p>
+          <div class="ctrl-row">
+            <label>hidden units 2m <span class="readout" id="uaNVal"></span><input type="range" id="uaN" min="2" max="80" step="2" value="8" /></label>
+            <label>sharpness k <span class="readout" id="uaKVal"></span><input type="range" id="uaK" min="0" max="3" step="0.05" value="1.8" /></label>
+            <button class="pill-btn" id="uaPlay">▶ Add units</button>
+          </div>
+          <div id="uaPlot" style="min-height: 440px"></div>
+          <p class="viz-caption below"><span class="readout" id="uaOut"></span></p>
+        </div>
+        <p class="lead">
+          Read the theorem carefully, because it promises less than it seems.
+          It says a good network <i>exists</i>. It does not say how many units
+          you need (for a wiggly function in many dimensions, the count can be
+          astronomically large), and it does not say that training will find
+          those weights. Those two gaps are why practical networks are
+          <i>deep</i> rather than just wide.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="depth" class="section has-note">
+        <h1>Depth: Why More Layers Beat More Units</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Layers compose: each one folds the output of the last</li>
+            <li>L folding layers → 2ᴸ pieces from only 2L units</li>
+            <li>One hidden layer of n ReLUs → at most n + 1 pieces</li>
+            <li>Depth reuses work; width repeats it</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A clean example shows the difference. A network of ReLUs computes a
+          <b>piecewise linear</b> function (straight segments joined at
+          corners), because each ReLU is linear on both sides of one corner
+          and sums and compositions of such functions stay piecewise linear.
+          So we can measure a ReLU network's power by how many linear pieces
+          it can make.
+        </p>
+        <p class="lead">
+          <b>Width.</b> In one dimension, a hidden ReLU
+          \( \max(0, wx + b) \) has a single corner, at \( x = -b/w \). The
+          output is a weighted sum of \( n \) such functions, so it can only
+          change slope at those \( n \) corners, giving at most \( n + 1 \)
+          pieces.
+        </p>
+        <p class="lead">
+          <b>Depth.</b> Now take the "tent" function on \( [0, 1] \), built
+          from two ReLUs:
+        </p>
+        <div class="math-center">
+          $$ t(x) = 2\,\mathrm{ReLU}(x) - 4\,\mathrm{ReLU}(x - 0.5) = \begin{cases} 2x &amp; 0 \le x \le 0.5 \\ 2 - 2x &amp; 0.5 &lt; x \le 1 \end{cases} $$
+        </div>
+        <p class="lead">
+          (For \( x \le 0.5 \) only the first ReLU is on; past 0.5 the second
+          one switches on and its −4 turns the slope from +2 to −2.) The tent
+          maps \( [0, 1] \) onto \( [0, 1] \) twice: once going up and once
+          coming down. So composing it with itself,
+          \( t(t(x)) \), traces two full tents, and stacking \( L \) such
+          layers gives \( 2^{L-1} \) teeth, that is \( 2^L \) linear pieces,
+          from only \( 2L \) hidden units. One hidden layer would need at
+          least \( 2^L - 1 \) units to make that many pieces. Depth lets
+          later layers <b>reuse</b> the folds made by earlier ones, while a
+          wide shallow network has to build every fold separately.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Composing the tent function: each extra layer (just two ReLUs)
+            doubles the number of teeth.
+          </p>
+          <div class="ctrl-row">
+            <label>layers L <span class="readout" id="dpLVal"></span><input type="range" id="dpL" min="1" max="7" step="1" value="3" /></label>
+          </div>
+          <div id="depthPlot" style="min-height: 400px"></div>
+          <p class="viz-caption below"><span class="readout" id="dpOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="training" class="section has-note">
+        <h1>Counting Parameters, and a First Look at Training</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Parameters: Σ nₗ (nₗ₋₁ + 1) weights and biases</li>
+            <li>Training = gradient descent on a loss</li>
+            <li>Backpropagation computes the gradients (next chapters)</li>
+            <li>Too few units underfit; harder shapes need more</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <b>parameters</b> of an MLP are all its weights and biases.
+          Layer \( l \) has an \( n_l \times n_{l-1} \) weight matrix and
+          \( n_l \) biases, so the total is
+        </p>
+        <div class="math-center">
+          $$ \#\text{parameters} = \sum_{l=1}^{L} n_l\,(n_{l-1} + 1) $$
+        </div>
+        <p class="lead">
+          For example, a network for 28×28 digit images
+          (\( n_0 = 784 \)) with hidden layers of 128 and 64 units and 10
+          outputs has \( 128 \cdot 785 + 64 \cdot 129 + 10 \cdot 65 = 100{,}480 + 8{,}256 + 650 = 109{,}386 \)
+          parameters. Nobody sets those by hand, as we did for XOR.
+        </p>
+        <p class="lead">
+          Instead they are <b>learned</b>, exactly the way logistic regression
+          is: define a <b>loss</b> that measures how wrong the outputs are
+          (here the cross-entropy from the
+          <a href="../../foundations/logistic-regression/logistic-regression.html">Logistic Regression</a>
+          page, with the network's sigmoid output \( \hat{y} \) as the
+          predicted probability), then repeatedly nudge every parameter
+          against its gradient, as on the
+          <a href="../../foundations/optimization/optimization.html">Optimization</a>
+          page. The new difficulty is computing the gradient with respect to a
+          weight buried several layers deep; the chain rule does it, and doing
+          it efficiently for every weight at once is
+          <b>backpropagation</b>, which gets its own chapter. For now, just
+          watch it work.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A small MLP learning to classify points it has never been told how
+            to separate. Left: the decision regions as training runs. Right:
+            the loss going down. Try the spiral with 2 hidden units, then with
+            16 units and two hidden layers.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">data</span>
+              <button class="pill-btn active" data-trd="xor">XOR</button>
+              <button class="pill-btn" data-trd="circles">circles</button>
+              <button class="pill-btn" data-trd="moons">moons</button>
+              <button class="pill-btn" data-trd="spiral">spiral</button></span>
+            <span class="pill-group"><span class="lbl">hidden layers</span>
+              <button class="pill-btn active" data-trl="1">1</button>
+              <button class="pill-btn" data-trl="2">2</button></span>
+            <span class="pill-group"><span class="lbl">activation</span>
+              <button class="pill-btn active" data-tra="tanh">tanh</button>
+              <button class="pill-btn" data-tra="relu">ReLU</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label>units per hidden layer <span class="readout" id="trHVal"></span><input type="range" id="trH" min="1" max="32" step="1" value="6" /></label>
+            <button class="pill-btn" id="trPlay">▶ Train</button>
+            <button class="pill-btn" id="trReset">↺ New start</button>
+          </div>
+          <div class="viz-row">
+            <div id="trPlot"></div>
+            <div id="trLoss"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="trOut"></span></p>
+        </div>
+        <p class="takeaway">
+          One neuron draws one straight boundary, so it cannot solve XOR. A
+          hidden layer fixes that by remapping the inputs until one straight
+          line is enough, which only works because the activation is
+          non-linear (otherwise all layers collapse into one). With enough
+          hidden units a single layer can approximate any continuous function,
+          but depth gets there far more cheaply by reusing earlier layers'
+          work. All the weights are learned by gradient descent, and
+          computing those gradients is backpropagation, coming up next.
+        </p>
+        <p class="refs">
+          <b>References:</b> Minsky &amp; Papert, <i>Perceptrons</i> (1969);
+          Rumelhart, Hinton &amp; Williams, "Learning representations by
+          back-propagating errors" (1986); Cybenko, "Approximation by
+          superpositions of a sigmoidal function" (1989); Hornik, "Approximation
+          capabilities of multilayer feedforward networks" (1991); Telgarsky,
+          "Benefits of depth in neural networks" (2016); Goodfellow, Bengio &amp;
+          Courville, <i>Deep Learning</i> (2016), chapter 6; Prince,
+          <i>Understanding Deep Learning</i> (2023), chapters 3 and 4.
+        </p>
+        <nav class="page-nav">
+          <a href="../../foundations/perceptron/perceptron.html">← Perceptron (Classical ML)</a>
+          <a href="../activations/activations.html">Next: Activation Functions →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101b"></script>
+    <script src="mlp.js?v=20270101b"></script>
+  </body>
+</html>

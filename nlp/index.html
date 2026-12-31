@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Classical NLP | AI Notes</title>
+    <meta name="description" content="Classical natural language processing from first principles: text processing, edit distance, bag of words and TF-IDF, BM25 retrieval, topic models, word2vec and GloVe, n-gram language models, HMM part-of-speech tagging, CRFs and named entity recognition, parsing and statistical machine translation, with interactive visualizations." />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../foundations/style.css?v=20270101b" />
+    <link rel="stylesheet" href="../css/theme.css?v=20270101b" />
+    <script src="../js/theme.js?v=20270101b"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  </head>
+
+  <body class="section scene-hills">
+    <canvas id="bgScene" aria-hidden="true"></canvas>
+    <div class="hero">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a>
+        <span>›</span>
+        <span>Classical NLP</span>
+      </div>
+
+      <h1>Classical NLP, language before transformers</h1>
+
+      <p>
+        Long before LLMs, language was handled with counts, probabilities and grammars: TF-IDF, n-grams, hidden Markov models, CRFs and parsers. They still run search engines and pipelines today, and they explain why modern models are built the way they are.
+      </p>
+    </div>
+
+    <div class="gslider" id="groupSlider" tabindex="0" aria-roledescription="carousel" aria-label="Topic groups">
+      <div class="gs-bar">
+        <button class="gs-btn prev" type="button" aria-label="Previous group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <nav class="group-nav">
+      <a href="#text">Text Basics</a>
+      <a href="#representing">Representing Text</a>
+      <a href="#lms">Language Models</a>
+      <a href="#labeling">Sequence Labeling</a>
+      <a href="#structure">Structure &amp; Translation</a>
+    </nav>
+        <button class="gs-btn next" type="button" aria-label="Next group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <p class="gs-hint" id="gsHint" aria-hidden="true"><span>⟷ Swipe for more groups</span></p>
+      <div class="gs-viewport">
+        <div class="gs-track">
+    <section class="group" id="text" data-scene="words">
+      <h2 class="group-title">Text Basics</h2>
+      <p class="group-desc">Turning raw text into clean units a program can count and compare.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/nlp/text-processing.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Text Processing</h3>
+          <p>Tokenization, normalization, stemming, lemmatization &amp; regular expressions</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/nlp/edit-distance.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Edit Distance &amp; Spelling Correction</h3>
+          <p>Levenshtein distance by dynamic programming &amp; the noisy channel</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="representing" data-scene="clusters">
+      <h2 class="group-title">Representing Text</h2>
+      <p class="group-desc">Turning documents and words into vectors.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/nlp/bow-tfidf.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Bag of Words &amp; TF-IDF</h3>
+          <p>Counting words, weighting rare ones &amp; cosine similarity</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/nlp/retrieval.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Information Retrieval &amp; BM25</h3>
+          <p>Inverted indexes, BM25 ranking &amp; how search engines score documents</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/nlp/topic-models.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Topic Models</h3>
+          <p>LSA with the SVD, LDA &amp; documents as mixtures of topics</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/nlp/word-embeddings.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Word Embeddings</h3>
+          <p>word2vec, GloVe &amp; meaning as geometry</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="lms" data-scene="attention">
+      <h2 class="group-title">Language Models</h2>
+      <p class="group-desc">Assigning probabilities to sentences.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/nlp/ngram.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>N-gram Language Models</h3>
+          <p>Markov assumptions, smoothing, backoff &amp; perplexity</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="labeling" data-scene="series">
+      <h2 class="group-title">Sequence Labeling</h2>
+      <p class="group-desc">Giving every word a tag.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/nlp/pos-hmm.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>POS Tagging with HMMs</h3>
+          <p>Hidden Markov models, the forward algorithm &amp; Viterbi decoding</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/nlp/crf-ner.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>CRFs &amp; Named Entity Recognition</h3>
+          <p>Conditional random fields, BIO tags &amp; finding names in text</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="structure" data-scene="tree">
+      <h2 class="group-title">Structure &amp; Translation</h2>
+      <p class="group-desc">Finding grammatical structure, and translating between languages.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/nlp/parsing.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Parsing</h3>
+          <p>Context-free grammars, CKY &amp; dependency parsing</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/nlp/smt.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Statistical Machine Translation</h3>
+          <p>IBM alignment models, phrase-based translation &amp; BLEU</p>
+        </div>
+      </div>
+    </section>
+        </div>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+
+    <script src="../foundations/animations.js?v=20270101b"></script>
+    <script src="../js/group-bg.js?v=20270101b"></script>
+    <script src="../js/group-slider.js?v=20270101b"></script>
+  </body>
+</html>

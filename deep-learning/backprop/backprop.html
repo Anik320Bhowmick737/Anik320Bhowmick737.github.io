@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Backpropagation | AI Notes</title>
+    <meta name="description" content="Backpropagation derived from the chain rule: computational graphs, the delta recursion for every weight, the matrix form for layers and mini-batches, why it costs only about as much as a forward pass, gradient checking with finite differences, and forward versus reverse mode automatic differentiation, with interactive step-through visualizations." />
+    <meta property="og:title" content="Backpropagation: How Networks Get Their Gradients | AI Beyond the Surface" />
+    <meta property="og:description" content="Step through the chain rule on a graph, watch the error signals flow backward through a real network, and measure why backprop beats finite differences." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101b" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101b" />
+    <script src="../../js/theme.js?v=20270101b"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      /* step-through diagrams drawn as SVG */
+      .bp-svg { width: 100%; max-width: 760px; display: block; margin: 0 auto; }
+      .bp-svg text { font-family: Inter, system-ui, sans-serif; }
+      .bp-step { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92rem; line-height: 1.55; min-height: 3.2em; }
+      .bp-table td, .bp-table th { font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Backpropagation</h2>
+      <a href="#what" class="nav">What Backprop Is</a>
+      <a href="#graph" class="nav">Chain Rule on a Graph</a>
+      <a href="#network" class="nav">Backprop in a Network</a>
+      <a href="#matrix" class="nav">Matrix Form</a>
+      <a href="#cost" class="nav">Cost &amp; Gradient Checks</a>
+      <a href="#modes" class="nav">Forward vs Reverse Mode</a>
+      <a href="../index.html#nn-foundations" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#nn-foundations">NN Foundations</a>
+        <span>›</span>
+        <span>Backpropagation</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="what" class="section has-note">
+        <h1>Backpropagation: How Networks Get Their Gradients</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Training needs ∂ℒ/∂w for every weight</li>
+            <li>Backprop computes all of them in one backward sweep</li>
+            <li>It is the chain rule, applied in a clever order</li>
+            <li>The optimizer (the update step) is a separate job</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          An <a href="../mlp/mlp.html">MLP</a> is trained like
+          <a href="../../foundations/logistic-regression/logistic-regression.html">logistic regression</a>:
+          pick a <b>loss</b> \( \mathcal{L} \) that measures how wrong the
+          outputs are, then repeatedly nudge every parameter a little way
+          against its partial derivative \( \partial \mathcal{L} / \partial w \)
+          (the <a href="../../foundations/optimization/optimization.html">gradient descent</a>
+          step). The vector of all these partial derivatives is the
+          <b>gradient</b> \( \nabla_{\mathbf{w}} \mathcal{L} \). A modern
+          network has millions or billions of weights, most of them buried
+          many layers away from the loss, so the real question is how to get
+          that gradient cheaply.
+        </p>
+        <p class="lead">
+          <b>Backpropagation</b> is the answer: a procedure that computes the
+          partial derivative of the loss with respect to every weight in about
+          the time of one extra pass through the network. The word is sometimes
+          stretched to mean the whole training loop, but here it means only
+          the gradient computation. What you <i>do</i> with the gradient
+          (plain gradient descent, momentum, Adam) is the optimizer's job and
+          has its own chapter.
+        </p>
+        <p class="lead">
+          There is no new mathematics in it. It is the multivariable
+          <b>chain rule</b> (the
+          <a href="../../foundations/matrix-calculus/matrix-calculus.html">Matrix Calculus</a>
+          page), applied in an order that reuses every intermediate result
+          instead of recomputing it. The idea goes back to Linnainmaa's 1970
+          thesis on the "reverse mode" of differentiating computer programs, and
+          it was the 1986 paper by Rumelhart, Hinton and Williams that showed
+          what it could do for multilayer networks and made it standard.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="graph" class="section has-note">
+        <h1>The Chain Rule on a Graph</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Any computation = a graph of simple operations</li>
+            <li>Forward mode: carry ∂vᵢ/∂x₁ along with each value</li>
+            <li>Reverse mode: carry ∂f/∂vᵢ backward from the output</li>
+            <li>Reverse gives all input derivatives in one pass</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Start without any network. Take the function
+        </p>
+        <div class="math-center">
+          $$ f(x_1, x_2) = x_1 x_2 + e^{x_1 x_2} - \sin x_2 $$
+        </div>
+        <p class="lead">
+          A computer evaluates it as a sequence of elementary steps, each
+          producing an intermediate value \( v_i \) from earlier ones:
+          \( v_1 = x_1,\; v_2 = x_2,\; v_3 = v_1 v_2,\; v_4 = \sin v_2,\;
+          v_5 = e^{v_3},\; v_6 = v_3 - v_4,\; v_7 = v_5 + v_6 = f \). Drawing an
+          arrow from each value to the steps that use it gives a
+          <b>computational graph</b>. The values that feed a node are its
+          <b>parents</b>, and the nodes it feeds are its <b>children</b>.
+          Every elementary step has a derivative we know by heart, so the
+          question is only how to chain them together. There are two orders.
+        </p>
+        <h2>Forward mode: derivatives ride along with values</h2>
+        <p class="lead">
+          Pick one input, say \( x_1 \), and attach to every value its
+          <b>tangent</b> \( \dot v_i = \partial v_i / \partial x_1 \). The
+          inputs start at \( \dot v_1 = 1 \) (since \( \partial x_1/\partial x_1 = 1 \))
+          and \( \dot v_2 = 0 \). Each node's tangent then follows from its
+          parents' by the chain rule, summed over every parent \( j \):
+        </p>
+        <div class="math-center">
+          $$ \dot v_i = \sum_{j \,\in\, \text{parents}(i)} \frac{\partial v_i}{\partial v_j}\, \dot v_j $$
+        </div>
+        <p class="lead">
+          For example \( v_3 = v_1 v_2 \) gives
+          \( \dot v_3 = v_2 \dot v_1 + v_1 \dot v_2 \) (the product rule).
+          Sweeping forward, the last tangent \( \dot v_7 \) is
+          \( \partial f / \partial x_1 \). But only that one: to get
+          \( \partial f / \partial x_2 \) we must sweep again with the starting
+          tangents swapped. <b>One forward sweep per input.</b>
+        </p>
+        <h2>Reverse mode: derivatives flow back from the output</h2>
+        <p class="lead">
+          Now go the other way. Attach to every value its <b>adjoint</b>
+          \( \bar v_i = \partial f / \partial v_i \): how much the final output
+          would change if \( v_i \) were nudged. At the output,
+          \( \bar v_7 = \partial f/\partial f = 1 \). A node influences \( f \)
+          only through its children, so by the chain rule its adjoint is a sum
+          over every child \( k \):
+        </p>
+        <div class="math-center">
+          $$ \bar v_i = \sum_{k \,\in\, \text{children}(i)} \bar v_k\, \frac{\partial v_k}{\partial v_i} $$
+        </div>
+        <p class="lead">
+          For example \( v_3 \) feeds both \( v_5 = e^{v_3} \) and
+          \( v_6 = v_3 - v_4 \), so
+          \( \bar v_3 = \bar v_5\, e^{v_3} + \bar v_6 \cdot 1 \). Each
+          \( \partial v_k/\partial v_i \) needs only values already computed in
+          the forward pass, so we first run forward (storing the values), then
+          sweep backward once. At the end, \( \bar v_1 \) and \( \bar v_2 \)
+          are \( \partial f/\partial x_1 \) and \( \partial f/\partial x_2 \):
+          <b>every input's derivative from one backward sweep.</b> That is the
+          whole trick of backpropagation.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Step through it. The forward pass fills in each node's value
+            (top number); then forward mode fills in tangents, or reverse mode
+            fills in adjoints (bottom number), one node at a time. The line
+            below the graph shows the arithmetic for the current step.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">mode</span>
+              <button class="pill-btn active" data-gm="rev">reverse (∂f / everything)</button>
+              <button class="pill-btn" data-gm="fwd1">forward (∂ / ∂x₁)</button>
+              <button class="pill-btn" data-gm="fwd2">forward (∂ / ∂x₂)</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label>x₁ <span class="readout" id="gx1Val"></span><input type="range" id="gx1" min="-2" max="2" step="0.1" value="1.5" /></label>
+            <label>x₂ <span class="readout" id="gx2Val"></span><input type="range" id="gx2" min="-2" max="2" step="0.1" value="0.5" /></label>
+          </div>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="gBack">◀ Step back</button>
+            <button class="pill-btn" id="gNext">Step ▶</button>
+            <button class="pill-btn" id="gPlay">▶ Play</button>
+            <button class="pill-btn" id="gReset">↺ Reset</button>
+          </div>
+          <div id="gSvg"></div>
+          <p class="viz-caption below bp-step" id="gOut"></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="network" class="section has-note">
+        <h1>Backpropagation in a Network</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>δⱼ = ∂ℒ/∂zⱼ: the "error" at unit j</li>
+            <li>∂ℒ/∂wⱼᵢ = δⱼ · hᵢ (error at the end × input at the start)</li>
+            <li>Output: δ = ŷ − y (sigmoid + cross-entropy)</li>
+            <li>Hidden: δⱼ = a′(zⱼ) Σₖ wₖⱼ δₖ</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A network is just a bigger computational graph, so reverse mode
+          applies directly. Writing it out in network terms gives a few clean
+          formulas. Use the notation of the
+          <a href="../mlp/mlp.html#hidden">MLP chapter</a>: unit \( j \) forms
+          the weighted sum (its <b>pre-activation</b>)
+          \( z_j = \sum_i w_{ji} h_i + b_j \) of the outputs \( h_i \) of the
+          units feeding it, then outputs \( h_j = a(z_j) \), where \( a \) is
+          its <a href="../activations/activations.html">activation function</a>.
+          The inputs count as \( h_i = x_i \).
+        </p>
+        <h2>Step 1: every weight gradient is a product</h2>
+        <p class="lead">
+          A weight \( w_{ji} \) affects the loss only through the one
+          pre-activation it feeds, \( z_j \). So by the chain rule
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial \mathcal{L}}{\partial w_{ji}} = \frac{\partial \mathcal{L}}{\partial z_j}\,\frac{\partial z_j}{\partial w_{ji}} = \delta_j\, h_i, \qquad \text{where } \delta_j \equiv \frac{\partial \mathcal{L}}{\partial z_j} $$
+        </div>
+        <p class="lead">
+          because \( z_j = \sum_i w_{ji} h_i + b_j \) has
+          \( \partial z_j / \partial w_{ji} = h_i \). The number
+          \( \delta_j \) is called the <b>error</b> at unit \( j \) (it is the
+          adjoint of \( z_j \) in the language above). The rule is easy to
+          remember: <i>the gradient of a weight is the error at its output end
+          times the activation at its input end</i>. For a bias,
+          \( \partial z_j / \partial b_j = 1 \), so
+          \( \partial \mathcal{L} / \partial b_j = \delta_j \). Everything now
+          hinges on finding the \( \delta \)'s.
+        </p>
+        <h2>Step 2: the error at the output</h2>
+        <p class="lead">
+          Take one sigmoid output \( \hat y = \sigma(z) \) with the
+          cross-entropy loss
+          \( \mathcal{L} = -[\,y \ln \hat y + (1 - y)\ln(1 - \hat y)\,] \) for
+          a target \( y \in \{0, 1\} \). The chain rule through \( \hat y \),
+          using \( \sigma'(z) = \hat y (1 - \hat y) \) from the
+          <a href="../activations/activations.html#sigmoid">Activations chapter</a>, gives
+        </p>
+        <div class="math-center">
+          $$ \delta_{\text{out}} = \frac{\partial \mathcal{L}}{\partial \hat y}\,\frac{\partial \hat y}{\partial z} = \Big(-\frac{y}{\hat y} + \frac{1 - y}{1 - \hat y}\Big)\,\hat y (1 - \hat y) = -y(1 - \hat y) + (1 - y)\hat y = \hat y - y $$
+        </div>
+        <p class="lead">
+          The prediction minus the target: the same tidy result as in
+          logistic regression. (A linear output with squared error
+          \( \tfrac12(\hat y - y)^2 \), and a softmax output with its
+          cross-entropy, give the same \( \hat y - y \) form, which is one
+          reason these pairs are the standard ones.)
+        </p>
+        <h2>Step 3: passing the error backward</h2>
+        <p class="lead">
+          A hidden unit \( j \) influences the loss only through the units
+          \( k \) it feeds. Its pre-activation \( z_j \) changes its output
+          \( h_j = a(z_j) \), which changes each \( z_k = \sum_j w_{kj} h_j + b_k \)
+          by \( w_{kj} \) per unit of \( h_j \). Summing over those paths,
+        </p>
+        <div class="math-center">
+          $$ \delta_j = \frac{\partial \mathcal{L}}{\partial z_j} = \sum_k \frac{\partial \mathcal{L}}{\partial z_k}\,\frac{\partial z_k}{\partial h_j}\,\frac{\partial h_j}{\partial z_j} = a'(z_j) \sum_k w_{kj}\, \delta_k $$
+        </div>
+        <p class="lead">
+          This is the <b>backpropagation formula</b>. Each unit's error is a
+          weighted sum of the errors of the units above it, using the same
+          weights as the forward pass but traveling the other way, multiplied
+          by the unit's own activation slope. (That slope factor, repeated
+          layer after layer, is exactly what makes gradients
+          <a href="../activations/activations.html#vanishing">vanish</a>
+          for saturating activations.) Starting from the output error, one
+          backward sweep fills in every \( \delta \), and Step 1 turns them
+          into every weight gradient.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A real 2-2-1 network (tanh hidden units, sigmoid output,
+            cross-entropy loss). Step forward to fill in the values, then
+            backward to fill in each error δ (in the units) and each weight
+            gradient δ·h (on the edges). The last step checks every
+            gradient against a brute-force estimate.
+          </p>
+          <div class="ctrl-row">
+            <label>x₁ <span class="readout" id="nx1Val"></span><input type="range" id="nx1" min="-2" max="2" step="0.1" value="1" /></label>
+            <label>x₂ <span class="readout" id="nx2Val"></span><input type="range" id="nx2" min="-2" max="2" step="0.1" value="-0.5" /></label>
+            <span class="pill-group"><span class="lbl">target y</span>
+              <button class="pill-btn active" data-nt="1">1</button>
+              <button class="pill-btn" data-nt="0">0</button></span>
+          </div>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="nBack">◀ Step back</button>
+            <button class="pill-btn" id="nNext">Step ▶</button>
+            <button class="pill-btn" id="nPlay">▶ Play</button>
+            <button class="pill-btn" id="nReset">↺ Reset</button>
+          </div>
+          <div id="nSvg"></div>
+          <p class="viz-caption below bp-step" id="nOut"></p>
+          <div class="table-wrap" id="nCheckWrap" hidden>
+            <table class="data-table bp-table">
+              <thead><tr><th>Parameter</th><th>Backprop δ·h</th><th>Finite difference</th><th>Difference</th></tr></thead>
+              <tbody id="nCheck"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="matrix" class="section has-note">
+        <h1>Matrix Form: Whole Layers and Mini-Batches</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>δ⁽ˡ⁾ = a′(z⁽ˡ⁾) ⊙ W⁽ˡ⁺¹⁾ᵀ δ⁽ˡ⁺¹⁾</li>
+            <li>∂ℒ/∂W⁽ˡ⁾ = δ⁽ˡ⁾ h⁽ˡ⁻¹⁾ᵀ (an outer product)</li>
+            <li>A batch turns vectors into matrices</li>
+            <li>The forward activations must be stored: memory cost</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Doing this one unit at a time is how to understand it; doing it a
+          layer at a time is how to compute it, because it becomes matrix
+          arithmetic that GPUs are built for. Collect layer \( l \)'s errors
+          into a vector \( \boldsymbol{\delta}^{(l)} \) with entries
+          \( \delta^{(l)}_j \). The sum \( \sum_k w_{kj} \delta_k \) runs down
+          column \( j \) of the next layer's weight matrix
+          \( W^{(l+1)} \) (row \( k \), column \( j \) holds \( w_{kj} \)), which
+          is entry \( j \) of the product \( W^{(l+1)\top} \boldsymbol{\delta}^{(l+1)} \)
+          with the <b>transposed</b> matrix. Writing \( \odot \) for
+          multiplying two vectors entry by entry:
+        </p>
+        <div class="math-center">
+          $$ \boldsymbol{\delta}^{(L)} = \hat{\mathbf{y}} - \mathbf{y}, \qquad \boldsymbol{\delta}^{(l)} = a'\big(\mathbf{z}^{(l)}\big) \odot \Big( W^{(l+1)\top}\, \boldsymbol{\delta}^{(l+1)} \Big), \qquad \frac{\partial \mathcal{L}}{\partial W^{(l)}} = \boldsymbol{\delta}^{(l)}\, \mathbf{h}^{(l-1)\top}, \qquad \frac{\partial \mathcal{L}}{\partial \mathbf{b}^{(l)}} = \boldsymbol{\delta}^{(l)} $$
+        </div>
+        <p class="lead">
+          The weight gradient is an <b>outer product</b>: a column of errors
+          times a row of inputs gives a matrix whose entry \( (j, i) \) is
+          \( \delta_j h_i \), Step 1 for every weight at once. Compare the
+          forward pass, \( \mathbf{z}^{(l+1)} = W^{(l+1)} \mathbf{h}^{(l)} + \mathbf{b}^{(l+1)} \):
+          backward uses the same matrix, transposed.
+        </p>
+        <p class="lead">
+          For a <b>mini-batch</b> of \( B \) examples, stack the examples as
+          columns: \( H^{(l-1)} \) becomes an \( n_{l-1} \times B \) matrix and
+          \( \Delta^{(l)} \) an \( n_l \times B \) matrix of errors. The loss is
+          usually the average over the batch, and since the derivative of a sum
+          is the sum of derivatives,
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial \mathcal{L}}{\partial W^{(l)}} = \frac{1}{B}\, \Delta^{(l)}\, H^{(l-1)\top} $$
+        </div>
+        <p class="lead">
+          a single matrix product that adds up all \( B \) outer products. So
+          the whole algorithm is:
+        </p>
+        <ol class="lead">
+          <li><b>Forward:</b> for \( l = 1, \dots, L \), compute
+            \( Z^{(l)} \) and \( H^{(l)} = a(Z^{(l)}) \), and <i>keep them</i>.</li>
+          <li><b>Output error:</b> \( \Delta^{(L)} = \hat Y - Y \).</li>
+          <li><b>Backward:</b> for \( l = L, \dots, 1 \), record the gradient
+            \( \tfrac1B \Delta^{(l)} H^{(l-1)\top} \) (and the row sums of
+            \( \Delta^{(l)} \) for the biases), then, if \( l &gt; 1 \), pass the
+            error down: \( \Delta^{(l-1)} = a'(Z^{(l-1)}) \odot W^{(l)\top}\Delta^{(l)} \).</li>
+        </ol>
+        <p class="lead">
+          Step 1's "keep them" is the hidden price. The backward pass needs
+          every layer's \( H \) and \( Z \), so training must store all the
+          activations of the forward pass, for every example in the batch, until
+          the backward pass has used them. That is why training a model needs
+          far more memory than running it. (A common trade, <b>gradient
+          checkpointing</b>, stores only some layers and recomputes the rest
+          during the backward pass: less memory, roughly one more forward
+          pass of time.)
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="cost" class="section has-note">
+        <h1>Why It Is Cheap, and How to Check It</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Backprop: O(W) for all W gradients</li>
+            <li>Finite differences: 2W forward passes, O(W²)</li>
+            <li>But finite differences make a great test</li>
+            <li>Central differences: error ~ ε², until rounding bites</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Count the work for a network with \( W \) weights and biases. A
+          forward pass does about one multiply-add per weight, so it costs
+          \( O(W) \). The backward pass does the same again (one multiply-add
+          per weight to pass errors down, one to form \( \delta_j h_i \)), so it
+          is also \( O(W) \), a small constant times the forward pass. All
+          \( W \) gradients for the price of about two or three forward passes.
+        </p>
+        <p class="lead">
+          The obvious alternative is to estimate each derivative numerically:
+          nudge one weight by a small \( \varepsilon \), rerun the network, and
+          see how much the loss moved. The <b>central difference</b>
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial \mathcal{L}}{\partial w} \approx \frac{\mathcal{L}(w + \varepsilon) - \mathcal{L}(w - \varepsilon)}{2\varepsilon} $$
+        </div>
+        <p class="lead">
+          needs two forward passes <i>per weight</i>: \( 2W \) passes of cost
+          \( O(W) \) each, so \( O(W^2) \) in total. For a million weights that
+          is a million times slower than backprop. The figure below measures
+          both on your own device.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Time to get the full gradient of a small network (two hidden layers,
+            30 training points), growing the width. Both axes are logarithmic,
+            so a straight line of slope 1 means time ∝ W and slope 2 means
+            time ∝ W². (For tiny networks fixed overheads dominate, which
+            flattens both lines; the gap is what matters.) The button adds
+            larger networks, which take a few seconds.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="cRun">▶ Measure on this device</button>
+          </div>
+          <div id="cPlot" style="min-height: 400px"></div>
+          <p class="viz-caption below"><span class="readout" id="cOut"></span></p>
+        </div>
+        <p class="lead">
+          Finite differences are still worth having, as a test. Hand-written
+          gradient code is easy to get subtly wrong, and comparing it with the
+          numerical estimate on a small network (a <b>gradient check</b>)
+          catches the bugs. How small should \( \varepsilon \) be? Expanding
+          \( \mathcal{L}(w \pm \varepsilon) \) in a Taylor series,
+          \( \mathcal{L}(w) \pm \varepsilon \mathcal{L}' + \tfrac{\varepsilon^2}{2}\mathcal{L}'' \pm \tfrac{\varepsilon^3}{6}\mathcal{L}''' + \cdots \),
+          the even-order terms cancel in the difference, so the central
+          estimate is off by about \( \tfrac{\varepsilon^2}{6}\mathcal{L}''' \):
+          shrinking \( \varepsilon \) tenfold cuts the error a hundredfold. The
+          one-sided <b>forward difference</b>
+          \( [\mathcal{L}(w + \varepsilon) - \mathcal{L}(w)]/\varepsilon \)
+          keeps the \( \tfrac{\varepsilon}{2}\mathcal{L}'' \) term and is only
+          \( O(\varepsilon) \) accurate. But \( \varepsilon \) cannot shrink
+          forever: computers store about 16 significant digits, so subtracting
+          two nearly equal losses loses digits, a <b>rounding error</b> of
+          roughly \( 10^{-16}/\varepsilon \) that grows as \( \varepsilon \)
+          shrinks. The two effects make a V.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Relative error of the numerical estimate of one weight's gradient,
+            against the exact backprop value, as ε shrinks (right to left).
+            Truncation error falls with slope 2 (central) or 1 (forward) until
+            rounding error takes over.
+          </p>
+          <div id="ePlot" style="min-height: 400px"></div>
+          <p class="viz-caption below"><span class="readout" id="eOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="modes" class="section has-note">
+        <h1>Forward vs Reverse Mode, and What Frameworks Do</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>f: n inputs → m outputs</li>
+            <li>Forward mode: n sweeps; reverse mode: m sweeps</li>
+            <li>A loss has m = 1: reverse mode wins</li>
+            <li>PyTorch's .backward() = reverse mode on a recorded graph</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Go back to the graph section with a general function
+          \( \mathbf{f} \) from \( n \) inputs to \( m \) outputs. Its full
+          set of derivatives is the \( m \times n \) <b>Jacobian</b> matrix
+          \( J_{ki} = \partial f_k / \partial x_i \). A forward-mode sweep
+          seeded with input \( i \) produces column \( i \) of \( J \); a
+          reverse-mode sweep seeded with output \( k \) (set its adjoint to 1,
+          the others to 0) produces row \( k \). Both kinds of sweep cost a
+          small multiple of one evaluation of \( \mathbf{f} \), so the whole
+          Jacobian takes \( n \) forward sweeps or \( m \) reverse sweeps.
+        </p>
+        <p class="lead">
+          Training a network is the extreme case: the input is the
+          parameter vector (\( n \) in the millions or billions) and the output
+          is a single number, the loss (\( m = 1 \)). Reverse mode gets the
+          whole gradient in one sweep; forward mode would need one sweep per
+          parameter. That asymmetry is why reverse mode, under the name
+          backpropagation, runs all of deep learning. (Forward mode still wins
+          when there are few inputs and many outputs, and it needs no stored
+          forward pass.)
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Sweeps needed for the full Jacobian of a function with n inputs and m
+            outputs. Slide n up toward a real network's parameter count with
+            m = 1, then make m large to see forward mode come back.
+          </p>
+          <div class="ctrl-row">
+            <label>inputs n (log₁₀) <span class="readout" id="mnVal"></span><input type="range" id="mn" min="0" max="9" step="1" value="6" /></label>
+            <label>outputs m (log₁₀) <span class="readout" id="mmVal"></span><input type="range" id="mm" min="0" max="9" step="1" value="0" /></label>
+          </div>
+          <div id="mPlot" style="min-height: 340px"></div>
+          <p class="viz-caption below"><span class="readout" id="mOut"></span></p>
+        </div>
+        <p class="lead">
+          This is also all that <code>loss.backward()</code> in PyTorch (or
+          <code>jax.grad</code>, or TensorFlow's <code>GradientTape</code>) does.
+          As your code runs forward, the framework records each operation and
+          keeps the values the backward pass will need: the computational
+          graph, built on the fly. Calling backward sets the loss's adjoint to
+          1 and walks the record in reverse, applying each operation's own small
+          derivative rule, exactly as in the graph figure above. Because it
+          records what actually ran, loops, branches and function calls are
+          handled for free. This is called <b>automatic differentiation</b>, and
+          it is different from both finite differences (it is exact, to
+          rounding) and from computer algebra that manipulates formulas (it
+          never builds a formula, so the expressions cannot blow up in size).
+        </p>
+        <p class="takeaway">
+          Backpropagation is the chain rule applied in reverse order. Run the
+          network forward and keep every value; set the output error
+          δ = ŷ − y; pass errors backward with δⱼ = a′(zⱼ) Σₖ wₖⱼ δₖ; and read
+          off every weight gradient as δⱼ hᵢ. In matrix form it is two matrix
+          products per layer, so all W gradients cost about as much as a couple
+          of forward passes, against O(W²) for finite differences, which remain
+          the standard way to test gradient code. Reverse mode wins because a
+          loss is one number depending on many parameters, and automatic
+          differentiation frameworks do exactly this for any program you write.
+        </p>
+        <p class="refs">
+          <b>References:</b> Bishop &amp; Bishop, <i>Deep Learning: Foundations
+          and Concepts</i> (2024), chapter 8 (backpropagation and automatic
+          differentiation); Goodfellow, Bengio &amp; Courville, <i>Deep
+          Learning</i> (2016), section 6.5; Linnainmaa, master's thesis,
+          University of Helsinki (1970), the reverse mode of differentiation;
+          Werbos, "Beyond regression", PhD thesis, Harvard University (1974);
+          Rumelhart, Hinton &amp; Williams, "Learning representations by
+          back-propagating errors", <i>Nature</i> 323, 533–536 (1986); Baydin,
+          Pearlmutter, Radul &amp; Siskind, "Automatic differentiation in
+          machine learning: a survey", <i>JMLR</i> 18(153), 1–43 (2018).
+        </p>
+        <nav class="page-nav">
+          <a href="../activations/activations.html">← Activation Functions</a>
+          <a href="../losses/losses.html">Next: Losses &amp; Output Layers →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101b"></script>
+    <script src="backprop.js?v=20270101b"></script>
+  </body>
+</html>

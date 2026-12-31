@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Classical Computer Vision | AI Notes</title>
+    <meta name="description" content="Classical computer vision from first principles: images as signals, filtering, the Fourier transform, image pyramids, edge, corner and blob detection, SIFT, the Hough transform, homographies, RANSAC, panorama stitching, camera models, stereo, structure from motion, optical flow, tracking, segmentation and recognition before deep learning, with interactive visualizations." />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../foundations/style.css?v=20270101b" />
+    <link rel="stylesheet" href="../css/theme.css?v=20270101b" />
+    <script src="../js/theme.js?v=20270101b"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  </head>
+
+  <body class="section scene-mountains">
+    <canvas id="bgScene" aria-hidden="true"></canvas>
+    <div class="hero">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a>
+        <span>›</span>
+        <span>Classical Computer Vision</span>
+      </div>
+
+      <h1>Classical Computer Vision, before and beyond CNNs</h1>
+
+      <p>
+        Computer vision is much older than deep learning. Filters, Fourier analysis, edges, SIFT features, homographies and RANSAC still power panoramas, AR, mapping and robotics, and every idea here returns inside today’s neural networks.
+      </p>
+    </div>
+
+    <div class="gslider" id="groupSlider" tabindex="0" aria-roledescription="carousel" aria-label="Topic groups">
+      <div class="gs-bar">
+        <button class="gs-btn prev" type="button" aria-label="Previous group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <nav class="group-nav">
+      <a href="#images">Images &amp; Filtering</a>
+      <a href="#features">Features</a>
+      <a href="#geometry">Geometry &amp; 3D</a>
+      <a href="#motion">Motion</a>
+      <a href="#segmentation">Segmentation &amp; Recognition</a>
+    </nav>
+        <button class="gs-btn next" type="button" aria-label="Next group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <p class="gs-hint" id="gsHint" aria-hidden="true"><span>⟷ Swipe for more groups</span></p>
+      <div class="gs-viewport">
+        <div class="gs-track">
+    <section class="group" id="images" data-scene="stripes">
+      <h2 class="group-title">Images &amp; Filtering</h2>
+      <p class="group-desc">An image is a grid of numbers. Filtering, frequencies and scale are the tools for working with it.</p>
+      <div class="grid">
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/images-as-signals.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Images as Signals</h3>
+          <p>Pixels, colour spaces, histograms, point operations &amp; contrast</p>
+        </div>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/linear-filtering.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Linear Filtering</h3>
+          <p>Convolution, Gaussian blur, separable kernels, median &amp; bilateral filters</p>
+        </div>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/fourier.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Fourier Transform &amp; Aliasing</h3>
+          <p>Frequencies in images, filtering in the frequency domain, sampling &amp; aliasing</p>
+        </div>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/pyramids.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Image Pyramids</h3>
+          <p>Gaussian &amp; Laplacian pyramids, multi-scale processing &amp; blending</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/morphology.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Morphological Operations</h3>
+          <p>Erosion, dilation, opening, closing &amp; cleaning up binary masks</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/gabor.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Gabor Filters &amp; Texture</h3>
+          <p>Oriented filter banks, LBP texture descriptors &amp; why CNN filters look like Gabors</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="features" data-scene="edges">
+      <h2 class="group-title">Features</h2>
+      <p class="group-desc">Finding the parts of an image worth paying attention to, and describing them so they can be matched.</p>
+      <div class="grid">
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/edges.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Edge Detection</h3>
+          <p>Image gradients, Sobel, the Canny detector &amp; Laplacian of Gaussian</p>
+        </div>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/corners-blobs.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Corners &amp; Blobs</h3>
+          <p>The Harris detector, scale space, LoG &amp; difference of Gaussians</p>
+        </div>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/sift.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>SIFT &amp; Feature Descriptors</h3>
+          <p>SIFT, HOG &amp; ORB, matching &amp; the ratio test</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="geometry" data-scene="matches">
+      <h2 class="group-title">Geometry &amp; 3D</h2>
+      <p class="group-desc">How points in different images relate, and how to recover the 3D world from 2D pictures.</p>
+      <div class="subrow">
+        <h3 class="subgroup">2D geometry</h3>
+        <div class="grid">
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/computer-vision/hough.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>Hough Transform</h3>
+            <p>Voting for lines and circles in parameter space</p>
+          </div>
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/computer-vision/homographies.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>Transformations &amp; Homographies</h3>
+            <p>Homogeneous coordinates, affine &amp; projective warps, the DLT</p>
+          </div>
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/computer-vision/ransac.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>RANSAC</h3>
+            <p>Robust model fitting when most matches are wrong</p>
+          </div>
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/computer-vision/panorama.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>Panorama Stitching</h3>
+            <p>Features + RANSAC + homographies + blending, end to end</p>
+          </div>
+        </div>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">3D vision</h3>
+        <div class="grid">
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/computer-vision/camera-model.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>Camera Model &amp; Calibration</h3>
+            <p>The pinhole camera, intrinsics &amp; extrinsics, lens distortion</p>
+          </div>
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/computer-vision/stereo.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>Stereo &amp; Epipolar Geometry</h3>
+            <p>Epipolar lines, the fundamental &amp; essential matrices, depth from disparity</p>
+          </div>
+          <div class="card soon" aria-disabled="true">
+            <img class="thumb" src="../images/thumbs/computer-vision/sfm.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+            <span class="badge">Coming soon</span>
+            <h3>Structure from Motion</h3>
+            <p>Triangulation, bundle adjustment &amp; 3D reconstruction from photos</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="motion" data-scene="flow">
+      <h2 class="group-title">Motion</h2>
+      <p class="group-desc">What moves between frames, and how to follow it.</p>
+      <div class="grid">
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/optical-flow.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Optical Flow</h3>
+          <p>Brightness constancy, Lucas–Kanade &amp; Horn–Schunck</p>
+        </div>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/tracking.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Tracking</h3>
+          <p>KLT feature tracking, mean shift &amp; the Kalman filter in vision</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="segmentation" data-scene="clusters">
+      <h2 class="group-title">Segmentation &amp; Recognition</h2>
+      <p class="group-desc">Splitting images into regions and recognizing objects, the way it was done before deep learning.</p>
+      <div class="grid">
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/segmentation.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Classical Segmentation</h3>
+          <p>Otsu thresholding, k-means, mean shift, graph cuts &amp; watershed</p>
+        </div>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/computer-vision/recognition.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Classic Recognition</h3>
+          <p>Bag of visual words, Viola–Jones faces &amp; HOG + SVM pedestrians</p>
+        </div>
+      </div>
+    </section>
+        </div>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+
+    <script src="../foundations/animations.js?v=20270101b"></script>
+    <script src="../js/group-bg.js?v=20270101b"></script>
+    <script src="../js/group-slider.js?v=20270101b"></script>
+  </body>
+</html>

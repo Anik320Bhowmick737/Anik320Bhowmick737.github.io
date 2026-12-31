@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Classical AI | AI Notes</title>
+    <meta name="description" content="Classical artificial intelligence for the curious: search with BFS and A*, local search and simulated annealing, minimax, alpha-beta and Monte Carlo tree search, constraint satisfaction, logic, SAT solvers and planning, genetic algorithms, evolution strategies and swarm intelligence, Bayesian networks and fuzzy logic, with interactive visualizations." />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../foundations/style.css?v=20270101b" />
+    <link rel="stylesheet" href="../css/theme.css?v=20270101b" />
+    <script src="../js/theme.js?v=20270101b"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  </head>
+
+  <body class="section scene-forest">
+    <canvas id="bgScene" aria-hidden="true"></canvas>
+    <div class="hero">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a>
+        <span>›</span>
+        <span>Classical AI</span>
+      </div>
+
+      <h1>Classical AI, for the curious</h1>
+
+      <p>
+        This is where AI began, decades before machine learning took over: programs that search, reason with logic, play games and evolve solutions. None of it is needed for the rest of the site, but it is a fascinating detour, and its ideas still power route planners, chess engines, chip verification and AlphaGo.
+      </p>
+    </div>
+
+    <div class="gslider" id="groupSlider" tabindex="0" aria-roledescription="carousel" aria-label="Topic groups">
+      <div class="gs-bar">
+        <button class="gs-btn prev" type="button" aria-label="Previous group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <nav class="group-nav">
+      <a href="#search">Search</a>
+      <a href="#games">Games</a>
+      <a href="#logic">Constraints &amp; Logic</a>
+      <a href="#evolution">Evolution &amp; Swarms</a>
+      <a href="#uncertain">Uncertain Reasoning</a>
+    </nav>
+        <button class="gs-btn next" type="button" aria-label="Next group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <p class="gs-hint" id="gsHint" aria-hidden="true"><span>⟷ Swipe for more groups</span></p>
+      <div class="gs-viewport">
+        <div class="gs-track">
+    <section class="group" id="search" data-scene="frontier">
+      <h2 class="group-title">Search</h2>
+      <p class="group-desc">Finding a path to a goal by exploring possibilities systematically.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/uninformed-search.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Uninformed Search</h3>
+          <p>Breadth-first, depth-first &amp; uniform-cost search</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/astar.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>A* &amp; Heuristics</h3>
+          <p>Admissible heuristics, why A* is optimal, and route planning</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/local-search.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Local Search &amp; Simulated Annealing</h3>
+          <p>Hill climbing, local optima &amp; cooling schedules</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="games" data-scene="tree">
+      <h2 class="group-title">Games</h2>
+      <p class="group-desc">Planning against an opponent who plans against you.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/minimax.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Minimax &amp; Alpha-Beta</h3>
+          <p>Game trees, optimal play &amp; pruning branches that cannot matter</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/mcts.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Monte Carlo Tree Search</h3>
+          <p>Random playouts, UCT &amp; the search inside AlphaGo</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="logic" data-scene="tree">
+      <h2 class="group-title">Constraints &amp; Logic</h2>
+      <p class="group-desc">Reasoning with rules and constraints instead of numbers.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/csp.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Constraint Satisfaction</h3>
+          <p>Variables, domains, backtracking &amp; arc consistency</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/logic.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Propositional &amp; First-Order Logic</h3>
+          <p>Inference, resolution &amp; knowledge representation</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/sat.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>SAT Solvers</h3>
+          <p>DPLL, clause learning &amp; why SAT is everywhere</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/planning.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Classical Planning</h3>
+          <p>STRIPS, state spaces &amp; planning as search</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="evolution" data-scene="evolve">
+      <h2 class="group-title">Evolution &amp; Swarms</h2>
+      <p class="group-desc">Optimizing by imitating nature: populations, mutation and collective behaviour.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/genetic-algorithms.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Genetic Algorithms</h3>
+          <p>Selection, crossover, mutation &amp; the schema theorem</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/evolution-strategies.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Evolution Strategies &amp; CMA-ES</h3>
+          <p>Searching with adaptive Gaussian clouds</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/genetic-programming.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Genetic Programming</h3>
+          <p>Evolving programs and formulas as trees</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/swarm.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Swarm Intelligence</h3>
+          <p>Particle swarm optimization &amp; ant colony optimization</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="uncertain" data-scene="posterior">
+      <h2 class="group-title">Uncertain Reasoning</h2>
+      <p class="group-desc">Reasoning when the facts are not certain.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/bayesian-networks.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Bayesian Networks</h3>
+          <p>Conditional independence, exact inference &amp; explaining away</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/classical-ai/fuzzy-expert.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Fuzzy Logic &amp; Expert Systems</h3>
+          <p>Degrees of truth, membership functions &amp; rule-based systems</p>
+        </div>
+      </div>
+    </section>
+        </div>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+
+    <script src="../foundations/animations.js?v=20270101b"></script>
+    <script src="../js/group-bg.js?v=20270101b"></script>
+    <script src="../js/group-slider.js?v=20270101b"></script>
+  </body>
+</html>
