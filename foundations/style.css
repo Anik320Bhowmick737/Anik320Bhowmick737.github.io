@@ -493,22 +493,23 @@ html, body { overscroll-behavior-x: none; }
   backdrop-filter: none;
 }
 
-/* one-time hint under the group tabs: starts hidden and fades up with the
-   other page items (animations.js), then gives one small wiggle */
+/* hints (always visible): sideways under the tabs, chapter count in each group */
+@keyframes hintIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 0.9; transform: none; } }
 .gs-hint {
   text-align: center;
   font-size: 0.85rem;
   color: #7dd3fc;
-  margin: 2px 0 0;
-  max-height: 3em;
-  opacity: 0;
-  transform: translateY(16px);
+  margin: 4px 0 0;
+  opacity: 0.9;
+  animation: hintIn 0.6s ease 0.6s both;
 }
-.gs-hint > span { display: inline-block; }
-.gs-hint.wiggle > span { animation: gsHintWiggle 1.8s ease-in-out 2; }
-@keyframes gsHintWiggle {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-6px); }
-  75% { transform: translateX(6px); }
+.group-count {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #7dd3fc;
+  opacity: 0.85;
+  margin: 6px 0 0;
+  animation: hintIn 0.6s ease 0.8s both;
 }
-@media (prefers-reduced-motion: reduce) { .gs-hint.wiggle > span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gs-hint, .group-count { animation: none; } }
+

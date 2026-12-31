@@ -377,8 +377,8 @@
       $("kerCVal").textContent = C < 1 ? C.toPrecision(2) : C.toFixed(C < 10 ? 1 : 0);
       $("kerGVal").textContent = (10 ** +gS.value).toPrecision(2);
       $("kerDVal").textContent = dS.value;
-      $("kerGWrap").style.opacity = ker === "rbf" ? 1 : 0.35;
-      $("kerDWrap").style.opacity = ker === "poly" ? 1 : 0.35;
+      $("kerGWrap").hidden = ker !== "rbf"; // γ only matters for the RBF kernel
+      $("kerDWrap").hidden = ker !== "poly"; // degree only matters for the polynomial kernel
       const m = S.smo(D.X, D.y, C, k);
       const Zg = G.map((yy) => G.map((xx) => m.decision([xx, yy])));
       const sv = m.alpha.map((a, i) => i).filter((i) => m.alpha[i] > 1e-8);

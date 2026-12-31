@@ -572,3 +572,4 @@ details.about[open] .about-text,
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
 }
 [data-theme="light"] .gs-hint { color: #0369a1; }
+[data-theme="light"] .group-count { color: #0369a1; }

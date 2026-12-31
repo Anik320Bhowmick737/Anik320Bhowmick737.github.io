@@ -12,9 +12,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../../css/article.css?v=20261230" />
-    <link rel="stylesheet" href="../../css/theme.css?v=20261230" />
-    <script src="../../js/theme.js?v=20261230"></script>
+    <link rel="stylesheet" href="../../css/article.css?v=20261231" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20261231" />
+    <script src="../../js/theme.js?v=20261231"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
@@ -214,14 +214,15 @@
               <button class="pill-btn" data-mx="singular">singular</button></span>
             <button class="pill-btn" id="gridPlay">▶ Replay</button>
           </div>
-          <div class="ctrl-row">
-            <span>A = [[</span>
-            <label><span class="readout" id="mAVal"></span><input type="range" id="mA" min="-2" max="2" step="0.1" /></label>
-            <label><span class="readout" id="mBVal"></span><input type="range" id="mB" min="-2" max="2" step="0.1" /></label>
-            <span>], [</span>
-            <label><span class="readout" id="mCVal"></span><input type="range" id="mC" min="-2" max="2" step="0.1" /></label>
-            <label><span class="readout" id="mDVal"></span><input type="range" id="mD" min="-2" max="2" step="0.1" /></label>
-            <span>]]: <span class="readout" id="mName"></span></span>
+          <div class="ctrl-row mat-ctrl">
+            <span class="mat-label">A =</span>
+            <div class="mat-input" role="group" aria-label="2 by 2 matrix A">
+              <label><span class="readout" id="mAVal"></span><input type="range" id="mA" min="-2" max="2" step="0.1" /></label>
+              <label><span class="readout" id="mBVal"></span><input type="range" id="mB" min="-2" max="2" step="0.1" /></label>
+              <label><span class="readout" id="mCVal"></span><input type="range" id="mC" min="-2" max="2" step="0.1" /></label>
+              <label><span class="readout" id="mDVal"></span><input type="range" id="mD" min="-2" max="2" step="0.1" /></label>
+            </div>
+            <span class="readout mat-name" id="mName"></span>
           </div>
           <div id="gridPlot" style="min-height: 480px"></div>
           <p class="viz-caption below">det A = <span class="readout" id="mDet"></span></p>
@@ -640,14 +641,14 @@
             The green and amber arrows start as v₁ and v₂ and end as σ₁u₁ and
             σ₂u₂: perpendicular in, perpendicular out.
           </p>
-          <div class="ctrl-row">
-            <span>A = [[</span>
-            <label><span class="readout" id="svAVal"></span><input type="range" id="svA" min="-2" max="2" step="0.1" value="1.5" /></label>
-            <label><span class="readout" id="svBVal"></span><input type="range" id="svB" min="-2" max="2" step="0.1" value="1" /></label>
-            <span>], [</span>
-            <label><span class="readout" id="svCVal"></span><input type="range" id="svC" min="-2" max="2" step="0.1" value="-0.3" /></label>
-            <label><span class="readout" id="svDVal"></span><input type="range" id="svD" min="-2" max="2" step="0.1" value="1.2" /></label>
-            <span>]]</span>
+          <div class="ctrl-row mat-ctrl">
+            <span class="mat-label">A =</span>
+            <div class="mat-input" role="group" aria-label="2 by 2 matrix A">
+              <label><span class="readout" id="svAVal"></span><input type="range" id="svA" min="-2" max="2" step="0.1" value="1.5" /></label>
+              <label><span class="readout" id="svBVal"></span><input type="range" id="svB" min="-2" max="2" step="0.1" value="1" /></label>
+              <label><span class="readout" id="svCVal"></span><input type="range" id="svC" min="-2" max="2" step="0.1" value="-0.3" /></label>
+              <label><span class="readout" id="svDVal"></span><input type="range" id="svD" min="-2" max="2" step="0.1" value="1.2" /></label>
+            </div>
           </div>
           <div class="ctrl-row">
             <label>stage <input type="range" id="svStage" min="0" max="3" step="0.01" value="0" /></label>
@@ -808,7 +809,7 @@
     </footer>
     </main>
 
-    <script src="../../js/article.js?v=20261230"></script>
-    <script src="linalg.js?v=20261230"></script>
+    <script src="../../js/article.js?v=20261231"></script>
+    <script src="linalg.js?v=20261231"></script>
   </body>
 </html>

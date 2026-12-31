@@ -271,7 +271,7 @@
       const t = PT(), rho = +rS.value, x0 = +xS.value, { X, Y } = sample();
       $("jtRhoVal").textContent = rho.toFixed(2);
       $("jtXVal").textContent = x0.toFixed(2);
-      $("jtRhoWrap").style.opacity = mode === "normal" ? 1 : 0.35;
+      $("jtRhoWrap").hidden = mode !== "normal"; // ρ only applies to the normal case
       const near = X.map((x, i) => i).filter((i) => Math.abs(X[i] - x0) < 0.12);
       const xs = Array.from({ length: 81 }, (_, i) => -3.5 + (7 * i) / 80);
       const condMean = mode === "normal" ? (x) => rho * x : (x) => x * x - 1;

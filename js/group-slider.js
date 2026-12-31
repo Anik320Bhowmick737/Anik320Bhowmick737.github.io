@@ -58,30 +58,29 @@
     raf = requestAnimationFrame(animate);
   }
   const settle = () => { if (!raf) raf = requestAnimationFrame(animate); };
-  // one-time hint under the tabs; gone for good after the first change of group.
-  // It fades in with the rest of the page (animations.js) and wiggles once in.
+  // hints, always visible:
+  //  - under the tabs: sideways = more groups (wording for mouse vs touch)
+  //  - in each group, under its description: how many chapters, and whether
+  //    to scroll down for them (only when the group runs past the screen)
   const hint = document.getElementById("gsHint");
-  const HINT_KEY = "ai-notes-group-hint-seen";
-  let seen = false;
-  try { seen = localStorage.getItem(HINT_KEY) === "1"; } catch (e) {}
-  if (hint) {
-    if (seen) hint.remove();
-    else {
-      const mouse = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
-      if (mouse) hint.firstElementChild.textContent = "⟷ Use the arrows or swipe for more groups · ↓ Scroll for more chapters";
-      hint.hidden = false;
-      setTimeout(() => hint.classList.add("wiggle"), 2600);
-    }
+  const mouse = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
+  if (hint && mouse) hint.firstElementChild.textContent = "⟷ Use the arrows or swipe for more groups";
+  const counts = slides.map((s) => {
+    const n = s.querySelectorAll(".card").length;
+    const p = document.createElement("p");
+    p.className = "group-count";
+    p.dataset.n = n;
+    const desc = s.querySelector(".group-desc") || s.querySelector(".group-title");
+    desc.insertAdjacentElement("afterend", p);
+    return p;
+  });
+  function updateCounts() {
+    counts.forEach((p, i) => {
+      const n = +p.dataset.n, tall = slides[i].getBoundingClientRect().top + slides[i].offsetHeight > window.innerHeight + 40;
+      p.textContent = tall ? `↓ Scroll for all ${n} chapters` : `${n} chapter${n === 1 ? "" : "s"}`;
+    });
   }
-  function dismissHint() {
-    if (!hint || !hint.isConnected) return;
-    try { localStorage.setItem(HINT_KEY, "1"); } catch (e) {}
-    hint.style.transition = "opacity 0.5s ease, max-height 0.6s ease 0.3s, margin 0.6s ease 0.3s";
-    hint.style.opacity = "0";
-    hint.style.maxHeight = "0";
-    hint.style.margin = "0";
-    setTimeout(() => hint.remove(), 1000);
-  }
+  function dismissHint() {}
 
   function goTo(i) { target = Math.round(target) + wrap(i - idx(target)); settle(); }
   const step = (k) => { target = Math.round(target) + k; settle(); };
@@ -142,6 +141,8 @@
   // heights change as cards reveal or images load, and on resize
   const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => { if (!raf) render(); }) : null;
   if (ro) slides.forEach((s) => ro.observe(s));
-  window.addEventListener("resize", render);
+  window.addEventListener("resize", () => { render(); updateCounts(); });
   render();
+  updateCounts();
+  window.addEventListener("load", updateCounts);
 })();

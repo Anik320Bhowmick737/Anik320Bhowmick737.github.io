@@ -952,3 +952,36 @@ input[type="range"] {
 .js-plotly-plot .svg-container {
   max-width: 100%;
 }
+
+/* controls that do not apply to the current choice are hidden, not just dimmed */
+[hidden] { display: none !important; }
+
+/* 2×2 matrix input: four sliders laid out as the matrix itself, in brackets,
+   so it reads as a matrix on any screen width instead of wrapping into a line */
+.mat-ctrl { align-items: center; gap: 14px 18px; }
+.mat-label { font-size: 1.05rem; }
+.mat-input {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(110px, 170px));
+  gap: 12px 22px;
+  padding: 8px 18px;
+}
+.mat-input::before,
+.mat-input::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  border: 2px solid currentColor;
+  opacity: 0.7;
+}
+.mat-input::before { left: 0; border-right: none; border-radius: 3px 0 0 3px; }
+.mat-input::after { right: 0; border-left: none; border-radius: 0 3px 3px 0; }
+.mat-input label { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; min-width: 0; }
+.mat-input input[type="range"] { width: 100%; }
+.mat-name { flex-basis: 100%; text-align: center; }
+@media (max-width: 480px) {
+  .mat-input { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; padding: 8px 14px; }
+}
