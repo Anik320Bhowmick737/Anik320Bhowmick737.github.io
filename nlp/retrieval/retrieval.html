@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Information Retrieval &amp; BM25 | AI Notes</title>
+    <meta name="description" content="Information retrieval from first principles: the inverted index and postings lists, Boolean retrieval by merging, ranked retrieval, the BM25 ranking function with its saturating term frequency and length normalization derived step by step, the Robertson–Spärck Jones idf, and evaluation with precision, recall, average precision and nDCG, with interactive visualizations." />
+    <meta property="og:title" content="Information Retrieval &amp; BM25: How Search Engines Score Documents | AI Beyond the Surface" />
+    <meta property="og:description" content="Build an inverted index, watch BM25 saturate repeated words and penalize long documents, and score the rankings with precision and nDCG." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .tp-input { width: 100%; box-sizing: border-box; font: 0.95rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.55); color: inherit; }
+      [data-theme="light"] .tp-input { background: #fff; border-color: rgba(15, 23, 42, 0.2); }
+      .postings { font: 0.85rem/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; max-height: 340px; overflow: auto; padding: 8px 12px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); }
+      .postings .term { display: inline-block; min-width: 9em; font-weight: 700; }
+      .postings .hot { background: rgba(250, 204, 21, 0.3); border-radius: 4px; }
+      .post { display: inline-block; padding: 0 5px; margin: 1px 2px; border-radius: 4px; background: rgba(56, 189, 248, 0.18); }
+      .post.match { background: rgba(74, 222, 128, 0.45); }
+      /* a search results page */
+      .serp { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 14px; }
+      .serp h4 { margin: 0 0 8px; font-size: 0.95rem; opacity: 0.85; }
+      .hit { padding: 10px 12px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); margin-bottom: 8px; font-size: 0.88rem; line-height: 1.45; }
+      .hit .ttl { color: #60a5fa; font-weight: 600; font-size: 0.98rem; }
+      [data-theme="light"] .hit .ttl { color: #1d4ed8; }
+      .hit .meta { font-size: 0.78rem; opacity: 0.75; margin: 2px 0 4px; }
+      .hit mark { background: rgba(250, 204, 21, 0.35); color: inherit; border-radius: 3px; padding: 0 2px; }
+      .hit .bars { display: flex; gap: 2px; height: 6px; margin-top: 6px; border-radius: 3px; overflow: hidden; }
+      .rel2 { border-left: 4px solid #22c55e; } .rel1 { border-left: 4px solid #eab308; } .rel0 { border-left: 4px solid transparent; }
+      .viz-row.short > div { min-height: 320px; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .data-table td.win { font-weight: 700; color: #22c55e; }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>IR &amp; BM25</h2>
+      <a href="#task" class="nav">The Retrieval Problem</a>
+      <a href="#index" class="nav">The Inverted Index</a>
+      <a href="#bm25" class="nav">BM25</a>
+      <a href="#search" class="nav">Searching</a>
+      <a href="#eval" class="nav">Evaluation</a>
+      <a href="#beyond" class="nav">Beyond BM25</a>
+      <a href="../index.html#representing" class="nav back-link">← All Classical NLP</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Classical NLP</a>
+        <span>›</span>
+        <a href="../index.html#representing">Representing Text</a>
+        <span>›</span>
+        <span>Information Retrieval &amp; BM25</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="task" class="section has-note">
+        <h1>Information Retrieval &amp; BM25: How Search Engines Score Documents</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Given a query, rank the documents by relevance</li>
+            <li>It must be fast: billions of documents, milliseconds</li>
+            <li>BM25 has been the standard score for 30 years</li>
+            <li>It still powers search and the retrieval step of RAG</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Information retrieval</b> (IR) is finding, in a large
+          <b>collection</b> of documents, the ones that satisfy an information
+          need expressed as a short <b>query</b>. A document is
+          <b>relevant</b> if it actually helps the person who asked; the system
+          cannot know that, so it computes a <b>score</b> for every document and
+          returns them in decreasing order: <b>ranked retrieval</b>.
+        </p>
+        <p class="lead">
+          The Bag of Words &amp; TF-IDF chapter already gave one score, the
+          cosine between tf-idf vectors. This chapter adds the two things that
+          make search practical. The <b>inverted index</b> makes scoring fast
+          enough for billions of documents, and <b>BM25</b> (Best Match 25)
+          fixes how term frequency and document length are counted. BM25,
+          developed by Robertson and colleagues in the 1990s, is still the
+          default ranking function in Elasticsearch, OpenSearch and Lucene, and
+          the keyword half of the "hybrid search" behind many
+          retrieval-augmented generation (RAG) systems. The examples use a
+          collection of 24 short documents on four topics, with a few long ones
+          added on purpose.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="index" class="section has-note">
+        <h1>The Inverted Index</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>For each term: the list of documents containing it</li>
+            <li>Built once, offline</li>
+            <li>A query only touches its terms' lists</li>
+            <li>AND = intersect sorted lists in one pass</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Comparing a query with every document is hopeless at web scale. The
+          trick is to turn the term-document matrix on its side. For every term
+          \( t \), store its <b>postings list</b>: the sorted list of IDs of the
+          documents that contain it, each with the term's frequency
+          \( f(t, d) \) there. The whole structure, a dictionary of terms
+          pointing to postings lists, is an <b>inverted index</b> (inverted
+          because it maps words to documents instead of documents to words).
+          The length of a term's list is its document frequency
+          \( \mathrm{df}_t \).
+        </p>
+        <p class="lead">
+          Answering a query now only touches the lists of its own terms, usually
+          a tiny part of the collection. For a <b>Boolean AND</b> query, walk
+          through the two sorted lists with one pointer each, always advancing
+          the pointer at the smaller ID, and output every ID found in both; this
+          <b>merge</b> takes time proportional to the two lists' lengths, not to
+          the collection's size. Ranked retrieval works the same way: only
+          documents on at least one list can score above zero, so only they are
+          scored. Real engines add compression, skip pointers and
+          early-termination tricks, but the idea is the one shown here. (Terms
+          are lowercased, stop words are removed, and a light stemmer strips a
+          plural -s, as in the Text Processing chapter.)
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The inverted index of the collection: each term with its postings,
+            written document:frequency. Type a query: its terms' lists are
+            highlighted and intersected, and the readout counts the work.
+          </p>
+          <div class="ctrl-row">
+            <label style="flex: 1 1 100%">query <input class="tp-input" id="ixQ" type="text" value="pilot fog" spellcheck="false" maxlength="80" /></label>
+          </div>
+          <div class="postings" id="ixList"></div>
+          <p class="viz-caption below"><span class="readout" id="ixOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="bm25" class="section has-note">
+        <h1>BM25</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Repeated words help, but with diminishing returns</li>
+            <li>k₁ sets how fast the benefit saturates</li>
+            <li>Long documents use words more often by chance; b corrects</li>
+            <li>idf from the probabilistic model of relevance</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Add up one contribution per query term, as tf-idf does, and ask what a
+          good contribution should look like. Three observations shape it.
+        </p>
+        <p class="lead">
+          <b>First, saturation.</b> The first occurrence of "fog" in a document
+          is strong evidence that it is about fog; the tenth adds little. A
+          weight that grows without limit lets one document win just by repeating
+          a word, like the pilot biography below. BM25 uses a curve that starts
+          out steep and levels off at a ceiling:
+        </p>
+        <div class="math-center">
+          $$ \frac{f\,(k_1 + 1)}{f + k_1}, \qquad f = f(t, d) . $$
+        </div>
+        <p class="lead">
+          For \( f = 0 \) it is 0; for \( f = 1 \) it is exactly 1; as
+          \( f \to \infty \) it approaches \( k_1 + 1 \). The parameter
+          \( k_1 \ge 0 \) sets how quickly it saturates: \( k_1 = 0 \) counts
+          only presence, and a very large \( k_1 \) behaves like raw counts.
+          Typical values are 1.2 to 2. The shape is not arbitrary: it
+          approximates what the probabilistic model below predicts if some
+          documents are truly "about" a term (and use it often) while others
+          mention it in passing, the "2-Poisson" model of term counts.
+        </p>
+        <p class="lead">
+          <b>Second, length.</b> A long document uses every word more often just
+          because it is long, so its counts should be discounted. BM25 replaces
+          \( k_1 \) by \( k_1 \big(1 - b + b \, \frac{|d|}{\mathrm{avgdl}}\big) \),
+          where \( |d| \) is the document's length in terms and
+          \( \mathrm{avgdl} \) the average length in the collection. A document
+          of average length is unchanged; a document twice as long needs more
+          occurrences to earn the same weight. The parameter \( b \in [0, 1] \)
+          says how much to trust length: \( b = 0 \) ignores it and \( b = 1 \)
+          normalizes fully; 0.75 is the usual default.
+        </p>
+        <p class="lead">
+          <b>Third, rarity.</b> The weight of a term as evidence comes from the
+          <b>Robertson–Spärck Jones</b> probabilistic model. Among documents
+          without any relevance information, a term found in \( n_t \) of the
+          \( N \) documents gets
+          \( \log \frac{N - n_t + 0.5}{n_t + 0.5} \): the log of how much more
+          often the term is absent than present, with 0.5 added so that counts
+          of zero cause no division by zero. That can go negative for terms in
+          more than half of the documents, so Lucene and most libraries use
+          \( \log\!\big(1 + \frac{N - n_t + 0.5}{n_t + 0.5}\big) \), which is
+          always positive. Putting the three together, the <b>BM25 score</b> of
+          document \( d \) for query \( q \) is
+        </p>
+        <div class="math-center">
+          $$ \mathrm{BM25}(d, q) = \sum_{t \in q} \log\!\left(1 + \frac{N - n_t + 0.5}{n_t + 0.5}\right) \cdot \frac{f(t, d)\,(k_1 + 1)}{f(t, d) + k_1 \left(1 - b + b\, \frac{|d|}{\mathrm{avgdl}}\right)} . $$
+        </div>
+        <p class="lead">
+          Compare it with the tf-idf cosine of the previous chapter. There, the
+          dampening was a logarithm, which never levels off, and length was
+          handled by dividing by the vector's norm, which also penalizes a
+          document for containing other, unrelated words. BM25 handles both
+          with two tunable knobs and no vector norm at all, which also makes it
+          cheap: each document's score is a sum over the query's terms, read
+          straight off the postings lists.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: the weight of one term against how often it occurs, for an
+            average-length document (raw counts for comparison). Right: the
+            weight of a term occurring 3 times, against the document's length
+            relative to the average.
+          </p>
+          <div class="ctrl-row">
+            <label>k₁ <span class="readout" id="skVal"></span><input type="range" id="sk" min="0" max="5" step="0.1" value="1.2" /></label>
+            <label>b <span class="readout" id="sbVal"></span><input type="range" id="sb" min="0" max="1" step="0.05" value="0.75" /></label>
+          </div>
+          <div class="viz-row short"><div id="satPlot"></div><div id="lenPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="satOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="search" class="section has-note">
+        <h1>Searching the Collection</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Three rankers, side by side</li>
+            <li>Raw counts reward repetition and length</li>
+            <li>BM25's knobs fix both</li>
+            <li>Green edge: relevant; yellow: partly</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Here are three ways to score the same query, shown as search result
+          pages. <b>Raw counts × idf</b> sums
+          \( f(t, d) \cdot \log(N/n_t) \) with no saturation and no length
+          correction. <b>TF-IDF cosine</b> is the previous chapter's score.
+          <b>BM25</b> uses the formula above with your \( k_1 \) and \( b \).
+          For the preset queries, a colored edge marks the documents judged
+          relevant. The small bar under each result shows how much each query
+          term contributed to its score.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Try "pilot landing in fog": the raw ranker puts the pilot's life
+            story first, because "pilot" appears seven times. Then lower k₁ or
+            raise b and watch BM25 push it down.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">query</span>
+              <button class="pill-btn active" data-sq="0">pilot landing in fog</button>
+              <button class="pill-btn" data-sq="1">bake bread dough</button>
+              <button class="pill-btn" data-sq="2">goalkeeper penalty save</button>
+              <button class="pill-btn" data-sq="3">satellite orbit</button>
+              <button class="pill-btn" data-sq="4">jet engine</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label style="flex: 1 1 260px">or type your own <input class="tp-input" id="sqIn" type="text" value="pilot landing in fog" spellcheck="false" maxlength="80" /></label>
+            <label>BM25 k₁ <span class="readout" id="qkVal"></span><input type="range" id="qk" min="0" max="5" step="0.1" value="1.2" /></label>
+            <label>BM25 b <span class="readout" id="qbVal"></span><input type="range" id="qb" min="0" max="1" step="0.05" value="0.75" /></label>
+          </div>
+          <div class="serp" id="serp"></div>
+          <p class="viz-caption below"><span class="readout" id="sqOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="eval" class="section has-note">
+        <h1>How Good Is a Ranking?</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Need relevance judgments: people label results</li>
+            <li>Precision@k: share of the top k that is relevant</li>
+            <li>Average precision rewards relevant results early</li>
+            <li>nDCG handles graded relevance, discounted by rank</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          To compare rankers we need <b>relevance judgments</b>: for a set of
+          test queries, people mark which documents are relevant (often on a
+          scale, say 2 = highly relevant, 1 = partly, 0 = not). Large shared
+          test collections built this way, starting with the TREC conferences
+          in 1992, are how IR made steady, measurable progress. Given the
+          judgments, several measures summarize a ranked list:
+        </p>
+        <ul class="lead">
+          <li><b>Precision at k</b> (P@k): the fraction of the top \( k \)
+            results that are relevant. <b>Recall</b> is the fraction of all
+            relevant documents that were retrieved.</li>
+          <li><b>Average precision</b> (AP): walk down the list, and at each
+            relevant document record the precision so far; average these over
+            all relevant documents (counting missed ones as 0). It is high only
+            if the relevant documents come early. Its mean over queries is
+            <b>MAP</b>.</li>
+          <li><b>nDCG</b> (normalized discounted cumulative gain) uses graded
+            judgments. A result at rank \( i \) with grade \( g_i \) gains
+            \( 2^{g_i} - 1 \), discounted by \( \log_2(i + 1) \) because people
+            rarely look far down:
+            \( \mathrm{DCG@}k = \sum_{i=1}^{k} \frac{2^{g_i} - 1}{\log_2(i + 1)} \).
+            Dividing by the DCG of the best possible ordering gives a number
+            between 0 and 1.</li>
+        </ul>
+        <p class="lead">
+          One honest caveat. On a collection this small and clean, the tf-idf
+          cosine and BM25 come out close, and which one wins depends on the
+          query. BM25's advantage is well established on large test collections
+          with real queries and documents of very different lengths, which is
+          why it became the standard; the figure shows the mechanisms on a scale
+          you can inspect by eye.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The five judged queries, scored for each ranker. BM25 uses the k₁
+            and b of the search figure above. Bold green: the best value in each
+            row.
+          </p>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Query</th><th>Measure</th><th>Raw counts × idf</th><th>TF-IDF cosine</th><th>BM25</th></tr></thead>
+              <tbody id="evTable"></tbody>
+            </table>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="evOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="beyond" class="section has-note">
+        <h1>Beyond BM25</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Exact words only: synonyms are still missed</li>
+            <li>Query expansion and relevance feedback help</li>
+            <li>Dense retrieval matches meanings with embeddings</li>
+            <li>Hybrid: BM25 + dense, then a reranker</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          BM25 still matches only exact terms: "bake bread" finds nothing about
+          loaves unless a document says "bread". Classical fixes include
+          <b>query expansion</b> (adding related terms) and <b>relevance
+          feedback</b> (Rocchio's method: move the query vector toward documents
+          the user marked relevant, or, in <i>pseudo</i>-relevance feedback,
+          toward the top few results). It also ignores word order and
+          proximity: for "jet engine", a document that says "rocket engine ...
+          unlike a jet engine" competes on equal terms with one about jet
+          engines.
+        </p>
+        <p class="lead">
+          Modern systems add <b>dense retrieval</b>: queries and documents
+          become vectors from a neural encoder (the next chapter, Word
+          Embeddings, starts that story), and relevance is their dot product,
+          searched with approximate nearest-neighbor indexes. BM25 remains hard
+          to beat on rare names, codes and exact phrases, so production search
+          and RAG pipelines typically run both (<b>hybrid retrieval</b>), merge
+          the lists, and let a slower, more accurate <b>cross-encoder
+          reranker</b> reorder the top few dozen results.
+        </p>
+        <p class="takeaway">
+          An inverted index stores, for each term, the sorted list of documents
+          containing it, so a query touches only its own terms' postings and
+          Boolean AND becomes a linear merge. BM25 scores a document by summing,
+          over the query's terms, an idf from the Robertson–Spärck Jones model
+          times a saturating term frequency f(k₁ + 1)/(f + k₁(1 − b + b|d|/avgdl)):
+          k₁ caps the reward for repetition and b discounts long documents.
+          Rankings are judged against human relevance labels with precision,
+          average precision and nDCG. BM25 matches exact words only, which
+          dense retrieval with embeddings addresses; in practice the two are
+          combined and reranked.
+        </p>
+        <p class="refs">
+          <b>References:</b> Manning, Raghavan &amp; Schütze, <i>Introduction to
+          Information Retrieval</i> (2008), chapters 1–2 (inverted index), 8
+          (evaluation) and 11 (probabilistic retrieval and BM25); Robertson &amp;
+          Spärck Jones, "Relevance weighting of search terms", <i>Journal of the
+          American Society for Information Science</i> 27(3), 129–146 (1976);
+          Robertson &amp; Walker, "Some simple effective approximations to the
+          2-Poisson model for probabilistic weighted retrieval", SIGIR (1994);
+          Robertson et al., "Okapi at TREC-3" (1995); Robertson &amp; Zaragoza,
+          "The probabilistic relevance framework: BM25 and beyond",
+          <i>Foundations and Trends in Information Retrieval</i> 3(4), 333–389
+          (2009); Järvelin &amp; Kekäläinen, "Cumulated gain-based evaluation of
+          IR techniques", <i>ACM Transactions on Information Systems</i> 20(4),
+          422–446 (2002); Rocchio, "Relevance feedback in information
+          retrieval", in <i>The SMART Retrieval System</i> (1971); Jurafsky
+          &amp; Martin, <i>Speech and Language Processing</i>, 3rd edition draft
+          (2026), the chapter on information retrieval and RAG.
+        </p>
+        <nav class="page-nav">
+          <a href="../bow-tfidf/bow-tfidf.html">← Bag of Words &amp; TF-IDF</a>
+          <a href="../topic-models/topic-models.html">Next: Topic Models →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="retrieval.js?v=20270101f"></script>
+  </body>
+</html>

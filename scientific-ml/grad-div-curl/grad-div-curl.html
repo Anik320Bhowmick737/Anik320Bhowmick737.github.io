@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Grad, Div &amp; Curl | AI Notes</title>
+    <meta name="description" content="Vector calculus from first principles: scalar and vector fields, partial derivatives, the gradient and directional derivatives, divergence as outflow, curl as local spin, the Laplacian as a comparison with the neighbors, the divergence theorem and Green's and Stokes' theorems checked numerically, point sources and free vortices, and the identities behind potential flow, with interactive visualizations." />
+    <meta property="og:title" content="Grad, Div &amp; Curl: The Language of Fields | AI Beyond the Surface" />
+    <meta property="og:description" content="Drag a paddlewheel through a flow and watch it spin where the curl is nonzero, then check Gauss's and Green's theorems numerically on any circle you draw." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <style>
+      .field-wrap { display: flex; justify-content: center; margin-top: 18px; }
+      canvas.field { width: 100%; max-width: 480px; aspect-ratio: 1 / 1; border-radius: 12px; display: block; cursor: crosshair; touch-action: none; }
+      .legend-bar { display: flex; align-items: center; gap: 8px; justify-content: center; font-size: 0.85rem; opacity: 0.85; margin-top: 8px; }
+      .legend-bar .bar { width: 160px; height: 10px; border-radius: 5px; }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Grad, Div &amp; Curl</h2>
+      <a href="#fields" class="nav">Fields</a>
+      <a href="#gradient" class="nav">The Gradient</a>
+      <a href="#divergence" class="nav">Divergence</a>
+      <a href="#curl" class="nav">Curl</a>
+      <a href="#laplacian" class="nav">The Laplacian</a>
+      <a href="#theorems" class="nav">Gauss &amp; Green</a>
+      <a href="#identities" class="nav">Two Identities</a>
+      <a href="../index.html#background" class="nav back-link">← All Scientific ML</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Scientific ML</a>
+        <span>›</span>
+        <a href="../index.html#background">Physics Background</a>
+        <span>›</span>
+        <span>Grad, Div &amp; Curl</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="fields" class="section has-note">
+        <h1>Grad, Div &amp; Curl: The Language of Fields</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Scalar field: one number at every point</li>
+            <li>Vector field: an arrow at every point</li>
+            <li>Partial derivative: change along one axis</li>
+            <li>∇ bundles the partial derivatives together</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          This chapter is optional background: there is no machine learning in
+          it. It sets up the notation that every equation in this section is
+          written in, from the heat equation to Navier–Stokes, so that the ML
+          chapters can use it without stopping to explain.
+        </p>
+        <p class="lead">
+          A <b>scalar field</b> assigns one number to every point of space: the
+          temperature \( T(x, y) \) across a metal plate, the air pressure
+          \( p(x, y, z) \) around a wing, the height of a landscape. A
+          <b>vector field</b> assigns an arrow to every point: the velocity
+          \( \mathbf{v}(x, y) = (v_x, v_y) \) of the air, with \( v_x \) and
+          \( v_y \) its components along the two axes, or the electric field
+          around a charge. We work in two dimensions, where everything can be
+          drawn; each idea carries over to three.
+        </p>
+        <p class="lead">
+          The tool for asking how a field changes is the <b>partial
+          derivative</b>. \( \partial f / \partial x \) is the rate of change of
+          \( f \) as you move in the \( x \) direction with \( y \) held fixed:
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial f}{\partial x}(x, y) = \lim_{h \to 0} \frac{f(x + h, y) - f(x, y)}{h}, $$
+        </div>
+        <p class="lead">
+          and \( \partial f / \partial y \) likewise. The symbol \( \nabla \),
+          called <b>del</b> or <b>nabla</b>, packs the two partial derivatives
+          into a vector that acts on whatever follows it:
+          \( \nabla = \left( \frac{\partial}{\partial x}, \frac{\partial}{\partial y} \right) \).
+          Applied to a scalar field it gives the gradient; dotted with a vector
+          field, the divergence; crossed with one, the curl. Those three, and
+          their combination the Laplacian, are the whole chapter.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="gradient" class="section has-note">
+        <h1>The Gradient</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>∇f = (∂f/∂x, ∂f/∂y)</li>
+            <li>Points uphill, the steepest way</li>
+            <li>Its length is the steepest slope</li>
+            <li>Always perpendicular to the contour lines</li>
+          </ul>
+        </aside>
+        <p class="lead">The <b>gradient</b> of a scalar field is the vector of its partial derivatives:</p>
+        <div class="math-center">
+          $$ \nabla f = \left( \frac{\partial f}{\partial x}, \frac{\partial f}{\partial y} \right) . $$
+        </div>
+        <p class="lead">
+          Its meaning comes from the <b>directional derivative</b>: the rate of
+          change of \( f \) when you move from a point in the direction of a unit
+          vector \( \mathbf{u} = (u_x, u_y) \). A small step of length \( h \)
+          moves \( h u_x \) in \( x \) and \( h u_y \) in \( y \); to first
+          order, the change in \( f \) is the sum of the changes along each axis,
+          \( h u_x \, \partial f/\partial x + h u_y \, \partial f/\partial y \).
+          Dividing by \( h \):
+        </p>
+        <div class="math-center">
+          $$ D_{\mathbf{u}} f = u_x \frac{\partial f}{\partial x} + u_y \frac{\partial f}{\partial y} = \nabla f \cdot \mathbf{u} = \lVert \nabla f \rVert \cos\theta , $$
+        </div>
+        <p class="lead">
+          where \( \theta \) is the angle between \( \mathbf{u} \) and
+          \( \nabla f \). This is largest when \( \theta = 0 \): the gradient
+          points in the direction of steepest increase, and its length
+          \( \lVert \nabla f \rVert \) is that steepest rate. Along a
+          <b>contour line</b> (a curve where \( f \) is constant) the rate of
+          change is zero, so \( \cos\theta = 0 \): the gradient is always
+          perpendicular to the contours. In ML this is exactly the vector that
+          gradient descent steps against; in physics, heat flows down the
+          temperature gradient and air is pushed down the pressure gradient.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A scalar field shown as color with contour lines. Click anywhere to
+            see the gradient there (yellow) and the direction you choose with the
+            slider (blue). The readout checks the formula D<sub>u</sub>f = ∇f · u
+            against a direct finite-difference measurement.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">field f</span>
+              <button class="pill-btn active" data-sf="hills">two hills</button>
+              <button class="pill-btn" data-sf="saddle">saddle</button>
+              <button class="pill-btn" data-sf="bowl">bowl</button>
+              <button class="pill-btn" data-sf="ripple">ripples</button></span>
+            <span class="pill-group"><span class="lbl">show</span>
+              <button class="pill-btn active" data-so="grad">gradient arrows</button>
+              <button class="pill-btn" data-so="lap">Laplacian</button>
+              <button class="pill-btn" data-so="none">field only</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label style="min-width: 240px">direction u <span class="readout" id="sfAngVal"></span><input type="range" id="sfAng" min="0" max="359" step="1" value="30" /></label>
+          </div>
+          <div class="field-wrap"><canvas class="field" id="sfCanvas" width="480" height="480"></canvas></div>
+          <div class="legend-bar" id="sfLegend"></div>
+          <p class="viz-caption below"><span class="readout" id="sfOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="divergence" class="section has-note">
+        <h1>Divergence: Is Stuff Flowing Out?</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>∇·v = ∂v<sub>x</sub>/∂x + ∂v<sub>y</sub>/∂y</li>
+            <li>Net outflow per unit area around a point</li>
+            <li>Positive: a source; negative: a sink</li>
+            <li>∇·v = 0: incompressible flow</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Think of \( \mathbf{v} \) as the velocity of a fluid and draw a tiny
+          box of width \( \Delta x \) and height \( \Delta y \) around a point.
+          The <b>flux</b> through a side is how much fluid crosses it per unit
+          time: the velocity component perpendicular to the side, times the
+          side's length. Through the right side, \( v_x(x + \Delta x, y)\, \Delta y \)
+          flows out; through the left side, \( v_x(x, y)\, \Delta y \) flows in.
+          The net outflow in \( x \) is their difference, and by the definition
+          of the partial derivative it is approximately
+          \( \frac{\partial v_x}{\partial x} \Delta x \, \Delta y \). The top and
+          bottom sides contribute \( \frac{\partial v_y}{\partial y} \Delta x \, \Delta y \)
+          in the same way. Dividing the total by the box's area
+          \( \Delta x \Delta y \) gives the <b>divergence</b>:
+        </p>
+        <div class="math-center">
+          $$ \nabla \cdot \mathbf{v} = \frac{\partial v_x}{\partial x} + \frac{\partial v_y}{\partial y} = \lim_{\text{area} \to 0} \frac{\text{net outflow through the boundary}}{\text{area}} . $$
+        </div>
+        <p class="lead">
+          Positive divergence means more leaves than arrives, so the point acts
+          as a <b>source</b> (or the fluid there is expanding); negative means a
+          <b>sink</b> (or compression). For a liquid, or for air well below the
+          speed of sound, the density cannot change, so what flows in must flow
+          out: \( \nabla \cdot \mathbf{v} = 0 \) everywhere. This
+          <b>incompressibility</b> condition is one of the two equations of
+          incompressible Navier–Stokes. In electrostatics the divergence of the
+          electric field is the charge density divided by the permittivity,
+          \( \nabla \cdot \mathbf{E} = \rho / \varepsilon_0 \): charges are where
+          field lines begin and end.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="curl" class="section has-note">
+        <h1>Curl: Is Stuff Spinning?</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>2D curl: ∂v<sub>y</sub>/∂x − ∂v<sub>x</sub>/∂y</li>
+            <li>Circulation per unit area around a point</li>
+            <li>A tiny paddlewheel spins at half the curl</li>
+            <li>Curved streamlines ≠ curl; straight ones can have it</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <b>circulation</b> around a closed loop is the total of the
+          velocity component <i>along</i> the loop, taken all the way round
+          counterclockwise: how strongly the flow pushes you around the loop.
+          Around the same tiny box, the right side (going up) contributes
+          \( v_y(x + \Delta x, y)\, \Delta y \) and the left side (going down)
+          \( -v_y(x, y)\, \Delta y \), together about
+          \( \frac{\partial v_y}{\partial x} \Delta x \Delta y \); the top (going
+          left) and bottom (going right) give
+          \( -\frac{\partial v_x}{\partial y} \Delta x \Delta y \). Per unit
+          area, this is the <b>curl</b>, which in two dimensions is a single
+          number:
+        </p>
+        <div class="math-center">
+          $$ (\nabla \times \mathbf{v})_z = \frac{\partial v_y}{\partial x} - \frac{\partial v_x}{\partial y} = \lim_{\text{area} \to 0} \frac{\text{circulation around the boundary}}{\text{area}} . $$
+        </div>
+        <p class="lead">
+          (In three dimensions the curl is a vector: each component is the
+          circulation per area in the plane perpendicular to it. Our 2D flow
+          spins only about the \( z \) axis, hence the subscript.) For a fluid,
+          the curl of the velocity is the <b>vorticity</b> \( \omega \), and a
+          tiny paddlewheel placed in the flow spins at angular speed
+          \( \omega / 2 \). Two results surprise almost everyone, and the figure
+          shows both. A <b>shear flow</b>, where layers slide past each other in
+          straight lines, has curl: the paddlewheel turns because one side is
+          pushed harder than the other. And the swirl around a whirlpool or a
+          wingtip vortex, a <b>free vortex</b> whose speed falls off as
+          \( 1/r \), has <i>zero</i> curl everywhere except at its center: the
+          paddlewheel travels around the center without turning.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A vector field drawn as arrows, with divergence or curl as color
+            (red positive, blue negative). Click or drag to move the probe: its
+            paddlewheel spins at half the local curl, and the readout gives the
+            divergence and curl there, measured by finite differences.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">field v</span>
+              <button class="pill-btn" data-vf="uniform">uniform</button>
+              <button class="pill-btn" data-vf="expand">expansion</button>
+              <button class="pill-btn" data-vf="source">point source</button>
+              <button class="pill-btn" data-vf="rigid">rigid rotation</button>
+              <button class="pill-btn active" data-vf="vortex">free vortex</button>
+              <button class="pill-btn" data-vf="shear">shear</button>
+              <button class="pill-btn" data-vf="spiral">spiral (source + vortex)</button>
+              <button class="pill-btn" data-vf="cylinder">flow past a cylinder</button></span>
+          </div>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">color</span>
+              <button class="pill-btn" data-vc="div">divergence</button>
+              <button class="pill-btn active" data-vc="curl">curl</button>
+              <button class="pill-btn" data-vc="none">none</button></span>
+          </div>
+          <div class="field-wrap"><canvas class="field" id="vfCanvas" width="480" height="480"></canvas></div>
+          <p class="viz-caption below"><span class="readout" id="vfOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="laplacian" class="section has-note">
+        <h1>The Laplacian: How Do You Compare with Your Neighbors?</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>∇²f = ∇·∇f = ∂²f/∂x² + ∂²f/∂y²</li>
+            <li>∝ (average of the surroundings) − (value here)</li>
+            <li>Positive in valleys, negative on peaks</li>
+            <li>At the heart of the heat, wave and Laplace equations</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Take the divergence of the gradient and you get the <b>Laplacian</b>,
+          written \( \nabla^2 f \) (or \( \Delta f \)):
+        </p>
+        <div class="math-center">
+          $$ \nabla^2 f = \nabla \cdot \nabla f = \frac{\partial^2 f}{\partial x^2} + \frac{\partial^2 f}{\partial y^2} . $$
+        </div>
+        <p class="lead">
+          Its meaning becomes clear on a grid with spacing \( h \). Expand
+          \( f \) around a point with a Taylor series, one step to the right and
+          one to the left:
+          \( f(x \pm h) = f(x) \pm h f'(x) + \tfrac{h^2}{2} f''(x) \pm \tfrac{h^3}{6} f'''(x) + \dots \)
+          Adding the two, the odd terms cancel:
+          \( f(x + h) + f(x - h) - 2 f(x) = h^2 f''(x) + O(h^4) \). Doing the
+          same in \( y \) and adding:
+        </p>
+        <div class="math-center">
+          $$ \nabla^2 f \approx \frac{f_{\text{right}} + f_{\text{left}} + f_{\text{up}} + f_{\text{down}} - 4 f}{h^2} = \frac{4}{h^2} \Big( \underbrace{\tfrac{1}{4}\,(\text{sum of the 4 neighbors})}_{\text{their average}} - f \Big) . $$
+        </div>
+        <p class="lead">
+          So the Laplacian measures how much a point's value falls short of the
+          average around it. At the bottom of a valley it is positive; on top of
+          a hill, negative; where \( \nabla^2 f = 0 \), every point is exactly the
+          average of its surroundings, which is why solutions of Laplace's
+          equation have no bumps. This one operator drives the heat equation
+          (a hot spot cools toward its surroundings at a rate set by
+          \( \nabla^2 T \)), the wave equation, and the viscous term of
+          Navier–Stokes. Switch the gradient figure above to "Laplacian" to see
+          it: red in the valleys, blue on the hills.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="theorems" class="section has-note">
+        <h1>Gauss's and Green's Theorems</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Outflow through a boundary = total divergence inside</li>
+            <li>Circulation around a loop = total curl inside</li>
+            <li>Proof: interior walls of tiny boxes cancel</li>
+            <li>The source of every conservation law</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The two limits above say what divergence and curl are for a tiny box.
+          Now cover a region \( A \) of any size with such boxes and add up their
+          outflows. Every interior wall is shared by two neighboring boxes, and
+          what leaves one enters the other, so those contributions cancel in
+          pairs. Only the walls on the outer boundary \( \partial A \) survive.
+          This is the <b>divergence theorem</b> (Gauss's theorem), where
+          \( \mathbf{n} \) is the outward unit normal and \( ds \) a small length
+          of boundary:
+        </p>
+        <div class="math-center">
+          $$ \oint_{\partial A} \mathbf{v} \cdot \mathbf{n} \; ds = \iint_A \nabla \cdot \mathbf{v} \; dA . $$
+        </div>
+        <p class="lead">
+          Adding circulations instead, each interior wall is traversed once in
+          each direction, and again only the boundary survives. This is
+          <b>Green's theorem</b>, the flat case of <b>Stokes' theorem</b>, with
+          \( d\mathbf{l} \) a small step along the boundary, counterclockwise:
+        </p>
+        <div class="math-center">
+          $$ \oint_{\partial A} \mathbf{v} \cdot d\mathbf{l} = \iint_A (\nabla \times \mathbf{v})_z \; dA . $$
+        </div>
+        <p class="lead">
+          These are not just identities. The divergence theorem is how every
+          conservation law becomes a differential equation: "the heat in a region
+          changes only by what flows through its boundary" turns, region by
+          region, into the heat equation. Stokes' theorem gives aerodynamics its
+          link between circulation and lift (the Kutta–Joukowski theorem: lift
+          per unit span = air density × speed × circulation).
+        </p>
+        <p class="lead">
+          The point source and the free vortex need care. Their divergence or
+          curl is zero everywhere except at the center, where it is infinitely
+          concentrated: a <b>delta function</b>, a spike of zero width whose
+          total is finite. A circle around the center therefore has outflow (or
+          circulation) equal to that total, no matter its size, while a circle
+          that misses the center has none. The figure separates the smooth part
+          of the integral from the concentrated part, so the books balance.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Move and resize the circle. Left side of each theorem: a line
+            integral around the circle with 2,000 points. Right side: the
+            divergence or curl summed over a fine grid inside it, plus any point
+            source or vortex enclosed.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">field v</span>
+              <button class="pill-btn" data-tf="expand">expansion</button>
+              <button class="pill-btn" data-tf="rigid">rigid rotation</button>
+              <button class="pill-btn" data-tf="shear">shear</button>
+              <button class="pill-btn active" data-tf="spiral">spiral (source + vortex)</button>
+              <button class="pill-btn" data-tf="blob">a smooth swirl</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label>center x <span class="readout" id="tcxv"></span><input type="range" id="tcx" min="-1.6" max="1.6" step="0.05" value="0.3" /></label>
+            <label>center y <span class="readout" id="tcyv"></span><input type="range" id="tcy" min="-1.6" max="1.6" step="0.05" value="0.2" /></label>
+            <label>radius <span class="readout" id="trv"></span><input type="range" id="tr" min="0.15" max="1.5" step="0.05" value="0.8" /></label>
+          </div>
+          <div class="field-wrap"><canvas class="field" id="tfCanvas" width="480" height="480"></canvas></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Theorem</th><th>Around the boundary</th><th>Inside: smooth part</th><th>Inside: point part</th><th>Difference</th></tr></thead>
+              <tbody id="tfTable"></tbody>
+            </table>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="tfOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="identities" class="section has-note">
+        <h1>Two Identities, and Potential Flow</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>curl (grad φ) = 0 always</li>
+            <li>div (curl A) = 0 always</li>
+            <li>No curl + no divergence ⇒ ∇²φ = 0</li>
+            <li>Potential flow: Laplace's equation for air</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Two identities hold for any smooth fields, and both come from the fact
+          that the order of partial derivatives does not matter:
+          \( \partial^2 f / \partial x \partial y = \partial^2 f / \partial y \partial x \).
+          First, a gradient field has no curl:
+        </p>
+        <div class="math-center">
+          $$ \nabla \times \nabla \varphi = \frac{\partial}{\partial x}\frac{\partial \varphi}{\partial y} - \frac{\partial}{\partial y}\frac{\partial \varphi}{\partial x} = 0 . $$
+        </div>
+        <p class="lead">
+          Second, in three dimensions, the divergence of a curl is zero,
+          \( \nabla \cdot (\nabla \times \mathbf{A}) = 0 \), by the same
+          cancellation of mixed derivatives in pairs. The first identity has a
+          converse that aerodynamics relies on: in a region without holes, a
+          field with no curl is the gradient of some scalar field
+          \( \varphi \), called the <b>velocity potential</b>. So an
+          irrotational flow can be written \( \mathbf{v} = \nabla \varphi \). If
+          it is also incompressible, \( \nabla \cdot \mathbf{v} = 0 \) becomes
+        </p>
+        <div class="math-center">
+          $$ \nabla \cdot \nabla \varphi = \nabla^2 \varphi = 0 , $$
+        </div>
+        <p class="lead">
+          which is <b>Laplace's equation</b>, the same equation as electrostatics
+          in a charge-free region. This is <b>potential flow</b>, the first
+          model of the air around a wing: the "flow past a cylinder" field in
+          the figures is one of its solutions, with zero divergence and zero
+          curl everywhere outside the cylinder. Potential flow alone predicts no
+          lift; adding a free vortex at the center (circulation) produces it,
+          which is exactly what the Kutta–Joukowski theorem measures. The next
+          chapter, PDEs in Pictures, solves Laplace's equation and its
+          relatives numerically.
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Operator</th><th>Acts on → gives</th><th>2D formula</th><th>Meaning</th><th>Where you meet it</th></tr></thead>
+            <tbody>
+              <tr><td>Gradient ∇f</td><td>scalar → vector</td><td>(∂f/∂x, ∂f/∂y)</td><td>Steepest uphill direction</td><td>Gradient descent, heat and pressure forces</td></tr>
+              <tr><td>Divergence ∇·v</td><td>vector → scalar</td><td>∂v<sub>x</sub>/∂x + ∂v<sub>y</sub>/∂y</td><td>Outflow per area</td><td>Incompressibility, Gauss's law</td></tr>
+              <tr><td>Curl ∇×v</td><td>vector → scalar (2D)</td><td>∂v<sub>y</sub>/∂x − ∂v<sub>x</sub>/∂y</td><td>Circulation per area, spin</td><td>Vorticity, lift, magnetism</td></tr>
+              <tr><td>Laplacian ∇²f</td><td>scalar → scalar</td><td>∂²f/∂x² + ∂²f/∂y²</td><td>Neighbors' average − value</td><td>Heat, waves, Laplace, viscosity</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="takeaway">
+          The del operator ∇ collects partial derivatives. On a scalar field it
+          gives the gradient, the direction and rate of steepest increase,
+          perpendicular to contours. Dotted with a vector field it gives the
+          divergence, outflow per unit area; crossed with it, the curl,
+          circulation per unit area, which spins a paddlewheel at half its value.
+          The divergence of the gradient is the Laplacian, the gap between a
+          point and the average of its neighbors. Adding up tiny boxes gives
+          Gauss's and Green's theorems, which turn conservation laws into
+          differential equations, and because mixed partial derivatives commute,
+          a gradient has no curl: an irrotational, incompressible flow obeys
+          Laplace's equation.
+        </p>
+        <p class="refs">
+          <b>References:</b> Schey, <i>Div, Grad, Curl, and All That: An
+          Informal Text on Vector Calculus</i>, 4th edition (2005); Griffiths,
+          <i>Introduction to Electrodynamics</i>, 5th edition (2023), chapter 1;
+          Anderson, <i>Fundamentals of Aerodynamics</i>, 6th edition (2017),
+          chapters 2–3 (circulation, vorticity, potential flow and the
+          Kutta–Joukowski theorem); Marsden &amp; Tromba, <i>Vector Calculus</i>,
+          6th edition (2011).
+        </p>
+        <nav class="page-nav">
+          <a href="../index.html#background">← Scientific ML</a>
+          <a href="../pdes/pdes.html">Next: PDEs in Pictures →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="grad-div-curl.js?v=20270101f"></script>
+  </body>
+</html>

@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Topic Models | AI Notes</title>
+    <meta name="description" content="Topic models from first principles: latent semantic analysis with the singular value decomposition, documents and words in one concept space, retrieval without shared words, the Dirichlet distribution on the simplex, latent Dirichlet allocation as a generative story, collapsed Gibbs sampling derived step by step, topic coherence, and modern alternatives, with topics learned live in the browser." />
+    <meta property="og:title" content="Topic Models: LSA, LDA and Documents as Mixtures | AI Beyond the Surface" />
+    <meta property="og:description" content="Watch a Gibbs sampler color every word of a collection by topic, and find documents that share no words with your query." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .tp-input { width: 100%; box-sizing: border-box; font: 0.95rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.55); color: inherit; }
+      [data-theme="light"] .tp-input { background: #fff; border-color: rgba(15, 23, 42, 0.2); }
+      .viz-row.mid > div { min-height: 400px; }
+      @media (max-width: 700px) { .viz-row.mid > div { min-height: 330px; } }
+      .topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 14px; }
+      .topic { padding: 8px 10px; border-radius: 10px; font-size: 0.86rem; line-height: 1.5; background: rgba(148, 163, 184, 0.08); border-top: 4px solid; }
+      .topic b { display: block; margin-bottom: 4px; }
+      .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 14px; }
+      .card-doc { padding: 10px 12px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); font-size: 0.86rem; line-height: 1.55; }
+      .card-doc .ttl { font-weight: 700; margin-bottom: 4px; }
+      .card-doc .mix { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+      .tw { border-radius: 3px; padding: 0 2px; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .data-table tr.noshare td:first-child::after { content: " · no shared word"; color: #22c55e; font-weight: 600; font-size: 0.8rem; }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Topic Models</h2>
+      <a href="#why" class="nav">Hidden Themes</a>
+      <a href="#lsa" class="nav">LSA: Topics by SVD</a>
+      <a href="#dirichlet" class="nav">The Dirichlet</a>
+      <a href="#lda" class="nav">LDA's Story</a>
+      <a href="#gibbs" class="nav">Gibbs Sampling</a>
+      <a href="#judge" class="nav">Judging Topics</a>
+      <a href="../index.html#representing" class="nav back-link">← All Classical NLP</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Classical NLP</a>
+        <span>›</span>
+        <a href="../index.html#representing">Representing Text</a>
+        <span>›</span>
+        <span>Topic Models</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>Topic Models: LSA, LDA and Documents as Mixtures</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A topic: a group of words that tend to appear together</li>
+            <li>A document: a mixture of a few topics</li>
+            <li>Found without labels, from co-occurrence alone</li>
+            <li>LSA uses linear algebra; LDA uses probability</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The bag of words compares documents word by word, so a document about
+          <i>aircraft</i> and one about <i>planes</i> look unrelated unless they
+          share the exact words. But words come in families. <i>Runway</i>,
+          <i>pilot</i> and <i>landing</i> travel together; so do <i>dough</i>,
+          <i>oven</i> and <i>yeast</i>. A <b>topic model</b> discovers these
+          families from a collection without being told what they are, and
+          describes each document by how much of each family it contains.
+        </p>
+        <p class="lead">
+          That gives two things at once: a summary of what a large collection is
+          about (useful for exploring archives of news, papers or support
+          tickets), and a short vector per document, its topic proportions,
+          that lets documents match through shared themes instead of shared
+          words. This chapter builds the two classic methods. <b>Latent semantic
+          analysis</b> (LSA, 1990) finds topics as directions, with the singular
+          value decomposition; <b>latent Dirichlet allocation</b> (LDA, 2003)
+          finds them as probability distributions, with a generative story and
+          Gibbs sampling. The collection is the 24 documents of the search
+          chapter plus 24 more, eight of them deliberately mixing two subjects
+          (astronauts baking, a football team's charter flight).
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="lsa" class="section has-note">
+        <h1>LSA: Topics by SVD</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Truncated SVD of the term-document matrix</li>
+            <li>Words and documents land in the same k-dim space</li>
+            <li>A query is mapped into that space too</li>
+            <li>Documents can match with no word in common</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Start from the tf-idf term-document matrix \( X \) of the Bag of Words
+          chapter, with a row per term and a column per document. Here each
+          column is scaled to length 1, so long and short documents count
+          equally, and only words found in at least two documents are kept, since
+          a word seen once cannot link anything. The singular
+          value decomposition (the Linear Algebra chapter) writes it as
+          \( X = U \Sigma V^{\top} \): the columns of \( U \) are orthonormal
+          directions in term space, the columns of \( V \) orthonormal
+          directions in document space, and the diagonal matrix \( \Sigma \)
+          holds the <b>singular values</b>
+          \( \sigma_1 \ge \sigma_2 \ge \dots \ge 0 \), which say how much of
+          the matrix each pair of directions explains. Keeping only the first
+          \( k \) gives the best rank-\( k \) approximation of \( X \) in squared
+          error (the Eckart–Young theorem):
+        </p>
+        <div class="math-center">
+          $$ X \approx X_k = U_k \, \Sigma_k \, V_k^{\top} . $$
+        </div>
+        <p class="lead">
+          Each of the \( k \) directions is a "latent concept": a weighted
+          combination of terms that tend to occur together. Term \( i \) gets
+          coordinates given by row \( i \) of \( U_k \Sigma_k \), and document
+          \( j \) by row \( j \) of \( V_k \Sigma_k \), so words and documents
+          live in the same small space. Why does this help with synonyms? Two
+          words that never co-occur but appear with the same neighbors have
+          similar rows of \( X X^{\top} \), the matrix whose eigenvectors are
+          the columns of \( U \); compressing to \( k \) dimensions forces them
+          onto the same directions.
+        </p>
+        <p class="lead">
+          A query \( \mathbf{q} \) (a tf-idf vector over terms) is mapped into
+          the same space the way a document would be:
+          \( \hat{\mathbf{q}} = \Sigma_k^{-1} U_k^{\top} \mathbf{q} \) gives its
+          coordinates in \( V \)'s units, and documents are ranked by the cosine
+          between \( \Sigma_k \hat{\mathbf{q}} \) and their rows of
+          \( V_k \Sigma_k \). That is <b>latent semantic indexing</b>, the
+          retrieval use of LSA. Its weaknesses: the directions can have negative
+          weights and are hard to name, and the choice of \( k \) is delicate.
+          Too small merges topics; too large brings back the noise.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: documents (dots, colored by their subject; mixed ones gray)
+            and a few words (labels) in the first two LSA dimensions. Right:
+            search results for a query, by keyword matching and by LSA with k
+            dimensions. Green tags mark documents found without sharing a word
+            with the query.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">query</span>
+              <button class="pill-btn active" data-lq="runway">runway</button>
+              <button class="pill-btn" data-lq="yeast">yeast</button>
+              <button class="pill-btn" data-lq="goalkeeper">goalkeeper</button>
+              <button class="pill-btn" data-lq="telescope">telescope</button></span>
+            <span class="pill-group"><span class="lbl">k</span>
+              <button class="pill-btn" data-lk="2">2</button>
+              <button class="pill-btn active" data-lk="4">4</button>
+              <button class="pill-btn" data-lk="10">10</button>
+              <button class="pill-btn" data-lk="40">40</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label style="flex: 1 1 100%">or type your own <input class="tp-input" id="lqIn" type="text" value="runway" spellcheck="false" maxlength="60" /></label>
+          </div>
+          <div class="viz-row mid"><div id="lMap"></div></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>LSA rank</th><th>Document</th><th>LSA cosine</th><th>Keyword score</th></tr></thead>
+              <tbody id="lTable"></tbody>
+            </table>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="lOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="dirichlet" class="section has-note">
+        <h1>The Dirichlet: A Distribution over Mixtures</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>It generates probability vectors: proportions that sum to 1</li>
+            <li>They live on a simplex (a triangle for 3 topics)</li>
+            <li>α &lt; 1: sparse mixtures, near the corners</li>
+            <li>α &gt; 1: even mixtures, near the center</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          LDA needs a way to generate a document's topic proportions
+          \( \boldsymbol{\theta} = (\theta_1, \dots, \theta_K) \), which must be
+          non-negative and sum to 1. Such vectors live on the
+          <b>probability simplex</b>: for \( K = 3 \), a triangle whose corners
+          are "all topic 1", "all topic 2" and "all topic 3". The
+          <b>Dirichlet distribution</b> with parameter \( \alpha &gt; 0 \) puts
+          probability density
+        </p>
+        <div class="math-center">
+          $$ p(\boldsymbol{\theta} \mid \alpha) = \frac{\Gamma(K\alpha)}{\Gamma(\alpha)^K} \prod_{k=1}^{K} \theta_k^{\,\alpha - 1} $$
+        </div>
+        <p class="lead">
+          on it, where \( \Gamma \) is the gamma function (\( \Gamma(n) = (n-1)! \)
+          for whole numbers), which only makes the total come to 1. The shape is
+          all in \( \theta_k^{\alpha - 1} \). With \( \alpha = 1 \) the exponent is
+          0 and every mixture is equally likely. With \( \alpha &lt; 1 \) the
+          exponent is negative, so the density shoots up wherever some
+          \( \theta_k \) is near 0: draws pile up near the edges and corners,
+          mixtures dominated by one or two topics. With \( \alpha &gt; 1 \) they
+          crowd toward the center, even mixtures. Real documents are about a
+          few things, so LDA usually takes \( \alpha &lt; 1 \). The Dirichlet is
+          also convenient: it is the <b>conjugate prior</b> of the categorical
+          distribution, meaning that after observing counts, the posterior is
+          again a Dirichlet, with the counts added to \( \alpha \). That fact
+          makes the sampler below possible.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            600 draws of θ from a three-topic Dirichlet, each drawn as a point in
+            the triangle (a corner = 100% of one topic). Each draw is made by
+            sampling three gamma variables and dividing by their sum.
+          </p>
+          <div class="ctrl-row">
+            <label style="min-width: 260px">α <span class="readout" id="dAVal"></span><input type="range" id="dA" min="-2" max="1.3" step="0.05" value="-1" /></label>
+          </div>
+          <div class="viz-row mid"><div id="dPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="dOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="lda" class="section has-note">
+        <h1>LDA's Generative Story</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Topic k: a distribution φ<sub>k</sub> over the vocabulary</li>
+            <li>Document d: topic proportions θ<sub>d</sub></li>
+            <li>Each word: pick a topic, then a word from it</li>
+            <li>Inference runs the story backwards</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Latent Dirichlet allocation</b> (Blei, Ng and Jordan, 2003)
+          imagines that the collection was written by a simple random process,
+          and then asks which settings of that process best explain the text we
+          see. The story, for \( K \) topics and a vocabulary of \( V \) words:
+        </p>
+        <ol class="lead">
+          <li>For each topic \( k \), draw a word distribution
+            \( \boldsymbol{\varphi}_k \sim \mathrm{Dirichlet}(\beta) \): the
+            probability of each vocabulary word under that topic.</li>
+          <li>For each document \( d \), draw its topic proportions
+            \( \boldsymbol{\theta}_d \sim \mathrm{Dirichlet}(\alpha) \).</li>
+          <li>For each word position \( i \) in document \( d \): pick a topic
+            \( z_{di} \) with probabilities \( \boldsymbol{\theta}_d \), then
+            pick the word \( w_{di} \) with probabilities
+            \( \boldsymbol{\varphi}_{z_{di}} \).</li>
+        </ol>
+        <p class="lead">
+          Order is ignored, as in the bag of words. Of all these quantities, we
+          observe only the words. The topics \( \boldsymbol{\varphi} \), the
+          proportions \( \boldsymbol{\theta} \) and the assignments \( z \) are
+          <b>latent</b> (hidden). Inference means finding the values that make
+          the observed words likely: the <b>posterior</b>
+          \( p(\boldsymbol{\varphi}, \boldsymbol{\theta}, z \mid w) \) of Bayes'
+          rule. It has no closed form, because it requires summing over every
+          possible assignment of topics to words: \( K^{n} \) of them for
+          \( n \) words.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="gibbs" class="section has-note">
+        <h1>Collapsed Gibbs Sampling</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Integrate out θ and φ: only z remains</li>
+            <li>Resample one word's topic at a time</li>
+            <li>Rule: (doc likes the topic) × (topic likes the word)</li>
+            <li>After burn-in, counts give θ and φ</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Gibbs sampling</b> explores a posterior by resampling one unknown at
+          a time from its distribution given all the others; after many rounds,
+          the states it visits are draws from the posterior. For LDA there is a
+          shortcut (Griffiths and Steyvers, 2004): thanks to Dirichlet
+          conjugacy, \( \boldsymbol{\theta} \) and \( \boldsymbol{\varphi} \)
+          can be integrated out exactly, leaving only the assignments \( z \).
+          This is the <b>collapsed</b> Gibbs sampler. Define the counts, all
+          computed with the current word \( i \) left out (the superscript
+          \( -i \)): \( n_{dk} \), the words of document \( d \) assigned to
+          topic \( k \); \( n_{kw} \), the times word \( w \) is assigned to topic
+          \( k \) across the collection; and \( n_k = \sum_w n_{kw} \). Then
+        </p>
+        <div class="math-center">
+          $$ P(z_{di} = k \mid z^{-i}, w) \;\propto\; \underbrace{\left( n^{-i}_{dk} + \alpha \right)}_{\text{document } d \text{ likes topic } k} \times \underbrace{\frac{n^{-i}_{k w_{di}} + \beta}{n^{-i}_{k} + V\beta}}_{\text{topic } k \text{ likes word } w_{di}} . $$
+        </div>
+        <p class="lead">
+          Where does it come from? By the generative story,
+          \( P(z_{di} = k, w_{di} \mid \text{everything else}) = P(z_{di} = k \mid \boldsymbol{\theta}_d)\, P(w_{di} \mid \boldsymbol{\varphi}_k) \).
+          Averaging \( \theta_{dk} \) over its posterior, a Dirichlet with the
+          document's other counts added to \( \alpha \), gives
+          \( (n^{-i}_{dk} + \alpha) / (n^{-i}_{d} + K\alpha) \); the denominator
+          is the same for every \( k \) and drops out. Averaging
+          \( \varphi_{kw} \) the same way gives the second factor. Each word
+          moves toward topics that are already common in its document and that
+          already use that word often; the "rich get richer" dynamics pull
+          co-occurring words into the same topics.
+        </p>
+        <p class="lead">
+          One sweep resamples every word once. After the early <b>burn-in</b>
+          sweeps, estimates come straight from the counts:
+          \( \hat{\theta}_{dk} = (n_{dk} + \alpha)/(n_d + K\alpha) \) and
+          \( \hat{\varphi}_{kw} = (n_{kw} + \beta)/(n_k + V\beta) \). The
+          figure tracks the log-probability of the words given the current
+          assignments, \( \log p(w \mid z) \), which rises as the topics sharpen.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Nothing runs until you press Run. Every word starts with a random
+            topic (random colors), and each sweep resamples all of them. Watch
+            the colors settle into themes, the top words of each topic come into
+            focus, and the mixed documents split between two topics.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">topics K</span>
+              <button class="pill-btn" data-gk="2">2</button>
+              <button class="pill-btn" data-gk="3">3</button>
+              <button class="pill-btn active" data-gk="4">4</button>
+              <button class="pill-btn" data-gk="6">6</button></span>
+            <span class="pill-group"><span class="lbl">α</span>
+              <button class="pill-btn" data-ga="0.05">0.05</button>
+              <button class="pill-btn active" data-ga="0.1">0.1</button>
+              <button class="pill-btn" data-ga="1">1</button></span>
+            <span class="pill-group"><span class="lbl">β</span>
+              <button class="pill-btn active" data-gb="0.01">0.01</button>
+              <button class="pill-btn" data-gb="0.1">0.1</button></span>
+            <button class="pill-btn" id="gRun">▶ Run 300 sweeps</button>
+          </div>
+          <div class="topics" id="gTopics"></div>
+          <div class="cards" id="gCards"></div>
+          <div class="viz-row mid" style="margin-top: 10px"><div id="gLL"></div></div>
+          <p class="viz-caption below"><span class="readout" id="gOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="judge" class="section has-note">
+        <h1>Judging Topics, and What Came Next</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>No right answer: topics are judged by people</li>
+            <li>Coherence: do a topic's top words co-occur?</li>
+            <li>Too few topics merge themes; too many split them</li>
+            <li>Modern: NMF, and clustering of embeddings</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          There is no ground truth for "the topics" of a collection, so models
+          are judged by how useful and interpretable they are. A common automatic
+          proxy is <b>coherence</b>: if a topic's top words really belong
+          together, they should appear in the same documents more often than
+          chance. One version averages the normalized PMI of every pair of top
+          words, using document co-occurrence:
+          \( \mathrm{NPMI}(w_i, w_j) = \log\frac{P(w_i, w_j)}{P(w_i)P(w_j)} \big/ \big(-\log P(w_i, w_j)\big) \),
+          which runs from −1 (never together) through 0 (independent) to 1
+          (always together). The readout of the sampler reports it; try
+          \( K = 2 \), 4 and 6 on this collection, which was written about four
+          subjects.
+        </p>
+        <p class="lead">
+          Two relatives are worth knowing. <b>Non-negative matrix
+          factorization</b> (NMF) factors the term-document matrix like LSA but
+          requires every entry to be non-negative, which makes its topics
+          additive and easy to name. And much recent practice replaces topic
+          models by embedding each document with a neural encoder, clustering
+          the embeddings and describing each cluster by its most distinctive
+          words (the approach of BERTopic). LDA's lasting idea, documents as
+          mixtures of latent themes learned by probabilistic inference,
+          reappears across the site, from variational autoencoders to the
+          Bayesian chapters.
+        </p>
+        <p class="takeaway">
+          A topic model describes documents as mixtures of a few word families
+          discovered from co-occurrence alone. LSA takes the truncated SVD of the
+          term-document matrix, placing words and documents in one k-dimensional
+          concept space where documents can match without shared words. LDA
+          tells a generative story: topics are word distributions drawn from a
+          Dirichlet, each document draws its topic proportions from another
+          Dirichlet, and each word is produced by picking a topic and then a word.
+          Collapsed Gibbs sampling inverts the story by repeatedly resampling
+          each word's topic in proportion to (n<sub>dk</sub> + α)(n<sub>kw</sub> + β)
+          / (n<sub>k</sub> + Vβ). Topics are judged by coherence and by people;
+          NMF and clustered embeddings are today's common alternatives.
+        </p>
+        <p class="refs">
+          <b>References:</b> Deerwester, Dumais, Furnas, Landauer &amp; Harshman,
+          "Indexing by latent semantic analysis", <i>Journal of the American
+          Society for Information Science</i> 41(6), 391–407 (1990); Hofmann,
+          "Probabilistic latent semantic indexing", SIGIR (1999); Blei, Ng &amp;
+          Jordan, "Latent Dirichlet allocation", <i>Journal of Machine Learning
+          Research</i> 3, 993–1022 (2003); Griffiths &amp; Steyvers, "Finding
+          scientific topics", <i>PNAS</i> 101 (suppl. 1), 5228–5235 (2004); Lee
+          &amp; Seung, "Learning the parts of objects by non-negative matrix
+          factorization", <i>Nature</i> 401, 788–791 (1999); Bouma, "Normalized
+          (pointwise) mutual information in collocation extraction" (2009);
+          Röder, Both &amp; Hinneburg, "Exploring the space of topic coherence
+          measures", WSDM (2015); Grootendorst, "BERTopic: Neural topic modeling
+          with a class-based TF-IDF procedure", arXiv:2203.05794 (2022); Blei,
+          "Probabilistic topic models", <i>Communications of the ACM</i> 55(4),
+          77–84 (2012); Manning, Raghavan &amp; Schütze, <i>Introduction to
+          Information Retrieval</i> (2008), chapter 18.
+        </p>
+        <nav class="page-nav">
+          <a href="../retrieval/retrieval.html">← Information Retrieval &amp; BM25</a>
+          <a href="../word-embeddings/word-embeddings.html">Next: Word Embeddings →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="topic-models.js?v=20270101f"></script>
+  </body>
+</html>

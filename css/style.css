@@ -831,12 +831,15 @@ body.home .car-track .card .card-body {
 body.home .car-track .card h2 { margin: 0 0 10px; font-size: 1.9rem; }
 body.home .car-track .card p { margin: 0; font-size: 1.05rem; line-height: 1.6; }
 body.home .car-track .card .badge { left: 14px; right: auto; }
+/* who a section is written for, under its description */
+body.home .car-track .card p.audience { margin-top: 12px; font-size: 0.9rem; font-style: italic; opacity: 0.75; }
 @media (max-width: 760px) {
   body.home .carousel { height: 440px; }
   body.home .car-track .card { flex-direction: column; text-align: center; }
   body.home .car-track .card .thumb { width: 100%; aspect-ratio: 16 / 9; }
   body.home .car-track .card .card-body { padding: 18px 20px 22px; }
   body.home .car-track .card h2 { font-size: 1.4rem; }
+  body.home .car-track .card p.audience { margin-top: 8px; font-size: 0.8rem; }
 }
 
 /* topics fade up on load, after the title, like the rest of the page */
@@ -923,9 +926,9 @@ body.home .car-track .card { background: rgba(11, 18, 32, 0.88); }
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  max-width: 1240px;
+  max-width: 1400px;
   box-sizing: border-box;
   min-width: 0;
   margin: 6px auto 4px;
@@ -933,10 +936,10 @@ body.home .car-track .card { background: rgba(11, 18, 32, 0.88); }
 }
 .topic-tabs button {
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   color: #94a3b8;
   background: transparent;
-  padding: 6px 14px;
+  padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   cursor: pointer;

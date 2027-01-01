@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Distance &amp; Spelling Correction | AI Notes</title>
+    <meta name="description" content="Edit distance and spelling correction from first principles: insertions, deletions and substitutions, the minimum edit distance recurrence and its dynamic programming table, backtraces and alignments, Damerau transpositions, generating candidates, and the noisy channel model that ranks corrections by Bayes' rule, with interactive visualizations." />
+    <meta property="og:title" content="Edit Distance &amp; Spelling Correction: Dynamic Programming and the Noisy Channel | AI Beyond the Surface" />
+    <meta property="og:description" content="Watch the edit distance table fill cell by cell, trace the optimal alignment, and see Bayes' rule pick the right correction for acress." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .tp-input { width: 100%; box-sizing: border-box; font: 0.95rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.55); color: inherit; }
+      [data-theme="light"] .tp-input { background: #fff; border-color: rgba(15, 23, 42, 0.2); }
+      /* the dynamic programming table */
+      .dp-wrap { overflow-x: auto; margin: 10px 0; }
+      table.dp { border-collapse: separate; border-spacing: 3px; margin: 0 auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.dp td, table.dp th { width: 2.1em; height: 2.1em; text-align: center; border-radius: 6px; padding: 0; }
+      table.dp th { opacity: 0.8; font-weight: 600; }
+      table.dp td { background: rgba(148, 163, 184, 0.1); transition: background 0.15s; }
+      table.dp td.empty { color: transparent; }
+      table.dp td.cur { background: rgba(250, 204, 21, 0.55); color: #0f172a; font-weight: 700; }
+      table.dp td.nb { background: rgba(56, 189, 248, 0.35); }
+      table.dp td.win { outline: 2px solid #facc15; }
+      table.dp td.path { background: rgba(74, 222, 128, 0.45); color: #0f172a; font-weight: 700; }
+      [data-theme="light"] table.dp td { background: rgba(15, 23, 42, 0.06); }
+      [data-theme="light"] table.dp td.cur { background: rgba(250, 204, 21, 0.7); }
+      [data-theme="light"] table.dp td.nb { background: rgba(2, 132, 199, 0.25); }
+      [data-theme="light"] table.dp td.path { background: rgba(22, 163, 74, 0.35); }
+      .align { font: 1rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; overflow-x: auto; text-align: center; margin: 8px 0; }
+      .step-line { font: 0.92rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 1.6em; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .data-table tr.best td { background: rgba(74, 222, 128, 0.14); }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Edit Distance</h2>
+      <a href="#errors" class="nav">Spelling Errors</a>
+      <a href="#distance" class="nav">Minimum Edit Distance</a>
+      <a href="#dp" class="nav">The DP Table</a>
+      <a href="#damerau" class="nav">Transpositions</a>
+      <a href="#candidates" class="nav">Generating Candidates</a>
+      <a href="#noisy" class="nav">The Noisy Channel</a>
+      <a href="#context" class="nav">Real-Word Errors</a>
+      <a href="../index.html#text" class="nav back-link">← All Classical NLP</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Classical NLP</a>
+        <span>›</span>
+        <a href="../index.html#text">Text Basics</a>
+        <span>›</span>
+        <span>Edit Distance &amp; Spelling Correction</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="errors" class="section has-note">
+        <h1>Edit Distance &amp; Spelling Correction: Dynamic Programming and the Noisy Channel</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Non-word errors: not in any dictionary</li>
+            <li>Real-word errors: a real word, but the wrong one</li>
+            <li>Most typos are one small edit away</li>
+            <li>Two ingredients: a distance, and probabilities</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Spelling correction has two parts: <b>detecting</b> that a word is
+          wrong and <b>correcting</b> it. Errors come in two kinds. A
+          <b>non-word error</b> produces a string that is not a word at all
+          (<i>graffe</i> for <i>giraffe</i>), so detecting it only takes a
+          dictionary lookup. A <b>real-word error</b> produces a different real
+          word (<i>there</i> for <i>three</i>, <i>piece</i> for <i>peace</i>), so
+          no dictionary can catch it; only context can.
+        </p>
+        <p class="lead">
+          Correcting needs two ideas, and this chapter builds both. First, a way
+          to measure how <i>close</i> two strings are, so that we only consider
+          corrections a typist could plausibly have meant: the <b>minimum edit
+          distance</b>. Second, a way to choose among several close candidates,
+          because <i>acress</i> is one edit from <i>actress</i>, <i>across</i>,
+          <i>access</i>, <i>acres</i>, <i>caress</i> and <i>cress</i>: the
+          <b>noisy channel model</b>, which is Bayes' rule applied to typing.
+        </p>
+        <p class="lead">
+          Edit distance is useful far beyond spelling: the same algorithm aligns
+          DNA and protein sequences in biology, shows differences between files
+          in <code>diff</code>, scores speech recognizers (word error rate is an
+          edit distance over words), and powers fuzzy search.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="distance" class="section has-note">
+        <h1>Minimum Edit Distance</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Edits: insert, delete, substitute one character</li>
+            <li>Distance = cheapest sequence of edits</li>
+            <li>Levenshtein: every edit costs 1</li>
+            <li>The recurrence looks only at the last column</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Let \( X = x_1 x_2 \dots x_n \) be a source string and
+          \( Y = y_1 y_2 \dots y_m \) a target. Three <b>edit operations</b>
+          each change one character: <b>insertion</b> adds a character,
+          <b>deletion</b> removes one, and <b>substitution</b> replaces one with
+          another. Give each a cost; the <b>minimum edit distance</b> is the
+          smallest total cost of a sequence of edits that turns \( X \) into
+          \( Y \). With every edit costing 1 it is the <b>Levenshtein
+          distance</b>. (A common variant charges 2 for a substitution, since a
+          substitution is a deletion plus an insertion.)
+        </p>
+        <p class="lead">
+          Any edit sequence can be drawn as an <b>alignment</b>: the two strings
+          written one above the other, with gaps. For <i>intention</i> →
+          <i>execution</i>:
+        </p>
+        <div class="align">I N T E * N T I O N
+| | | | | | | | | |
+* E X E C U T I O N
+d s s   i s        </div>
+        <p class="lead">
+          Each column is one of four things: a <b>match</b> (same letter, free),
+          a <b>substitution</b> (s), a <b>deletion</b> (d, a letter of \( X \)
+          above a gap *), or an <b>insertion</b> (i, a gap above a letter of
+          \( Y \)). This alignment uses 1 deletion, 3 substitutions and 1
+          insertion: Levenshtein cost 5, or 8 if substitutions cost 2.
+        </p>
+        <p class="lead">
+          There are astronomically many alignments, but we never need to list
+          them. Define \( D(i, j) \) as the distance between the first \( i \)
+          characters of \( X \) and the first \( j \) characters of \( Y \).
+          Look at the <i>last column</i> of the best alignment of those two
+          prefixes. It can only be one of three things:
+        </p>
+        <ul class="lead">
+          <li>\( x_i \) above a gap: a deletion. The rest is the best
+            alignment of \( x_1 \dots x_{i-1} \) with \( y_1 \dots y_j \), so
+            the cost is \( D(i-1, j) + 1 \).</li>
+          <li>A gap above \( y_j \): an insertion, cost
+            \( D(i, j-1) + 1 \).</li>
+          <li>\( x_i \) above \( y_j \): a match (cost 0) if they are equal, a
+            substitution otherwise, giving \( D(i-1, j-1) + 0 \) or
+            \( + \, c_{\text{sub}} \).</li>
+        </ul>
+        <p class="lead">
+          Whatever the last column is, the part before it must itself be an
+          optimal alignment of the shorter prefixes (if it were not, swapping in
+          a cheaper one would lower the total). So the best total is the
+          cheapest of the three:
+        </p>
+        <div class="math-center">
+          $$ D(i, j) = \min \begin{cases} D(i-1,\, j) + 1 &amp; \text{delete } x_i \\ D(i,\, j-1) + 1 &amp; \text{insert } y_j \\ D(i-1,\, j-1) + \begin{cases} 0 &amp; x_i = y_j \\ c_{\text{sub}} &amp; x_i \neq y_j \end{cases} &amp; \text{match or substitute} \end{cases} $$
+        </div>
+        <p class="lead">
+          with the starting values \( D(i, 0) = i \) (delete all \( i \)
+          characters) and \( D(0, j) = j \) (insert all \( j \)). The answer is
+          \( D(n, m) \). This "solve every smaller prefix once, and build up"
+          strategy is <b>dynamic programming</b>.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="dp" class="section has-note">
+        <h1>Filling the Table, and Tracing Back</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Fill an (n + 1) × (m + 1) table, row by row</li>
+            <li>Each cell needs its left, upper and diagonal neighbors</li>
+            <li>O(nm) time; keep back-pointers for the alignment</li>
+            <li>Follow the pointers from the corner to the start</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The values \( D(i, j) \) form a table with a row for each prefix of
+          \( X \) (including the empty one) and a column for each prefix of
+          \( Y \). Each cell needs only the cell above it, the cell to its left
+          and the cell diagonally above-left, so filling the table row by row
+          always has the needed values ready. That is
+          \( (n+1)(m+1) \) cells with constant work each: \( O(nm) \) time.
+        </p>
+        <p class="lead">
+          To recover the alignment, remember in each cell which of the three
+          options won (a <b>back-pointer</b>). Starting from the bottom-right
+          corner, follow the pointers back to the top-left: each diagonal step
+          is a match or a substitution, each step up is a deletion, each step
+          left an insertion. This <b>backtrace</b> spells out the alignment in
+          reverse.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Watch the table fill. The yellow cell is being computed from its
+            three blue neighbors; the one that wins is outlined. When it is
+            done, the green path is the backtrace, and the alignment appears
+            below. Several alignments can tie for the minimum; with substitutions
+            costing 2 you get the alignment drawn in the text above.
+          </p>
+          <div class="ctrl-row">
+            <label style="flex: 1 1 160px">from <input class="tp-input" id="dpA" type="text" value="intention" spellcheck="false" maxlength="14" /></label>
+            <label style="flex: 1 1 160px">to <input class="tp-input" id="dpB" type="text" value="execution" spellcheck="false" maxlength="14" /></label>
+          </div>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">substitution costs</span>
+              <button class="pill-btn active" data-sc="1">1 (Levenshtein)</button>
+              <button class="pill-btn" data-sc="2">2</button></span>
+            <span class="pill-group"><span class="lbl">transpositions</span>
+              <button class="pill-btn active" data-tr="0">off</button>
+              <button class="pill-btn" data-tr="1">on (Damerau)</button></span>
+          </div>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="dpBack">◀ Step back</button>
+            <button class="pill-btn" id="dpNext">Step ▶</button>
+            <button class="pill-btn" id="dpPlay">▶ Play</button>
+            <button class="pill-btn" id="dpAll">Fill all</button>
+            <button class="pill-btn" id="dpReset">↺ Reset</button>
+          </div>
+          <div class="dp-wrap"><table class="dp" id="dpTable"></table></div>
+          <p class="step-line" id="dpStep"></p>
+          <div class="align" id="dpAlign"></div>
+          <p class="viz-caption below"><span class="readout" id="dpOut"></span></p>
+        </div>
+        <p class="lead">
+          Only the distance, without the alignment, needs just two rows of the
+          table at a time, so memory drops from \( O(nm) \) to \( O(m) \). And
+          when we only care whether the distance is at most a small \( k \)
+          (which is all a spelling corrector needs), only a band of width
+          \( 2k + 1 \) around the diagonal can matter, because a cell far off
+          the diagonal already needs more than \( k \) insertions or deletions.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="damerau" class="section has-note">
+        <h1>Transpositions: Damerau–Levenshtein</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Swapped neighbors (teh) are a very common typo</li>
+            <li>Levenshtein charges 2 for them; Damerau charges 1</li>
+            <li>Over 80% of errors: one of these four single edits</li>
+            <li>One extra case in the recurrence</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Fast typists often swap two neighboring letters: <i>teh</i> for
+          <i>the</i>, <i>recieve</i> for <i>receive</i>. Levenshtein distance sees
+          a swap as two substitutions and charges 2. In a study of spelling
+          errors, Damerau found that more than 80% were a single error of one of
+          four kinds: an insertion, a deletion, a substitution, or a
+          <b>transposition</b> of two adjacent letters. So it makes sense to
+          count a transposition as one edit. The recurrence gains one more case:
+          if \( x_i = y_{j-1} \) and \( x_{i-1} = y_j \), also consider
+        </p>
+        <div class="math-center">
+          $$ D(i-2,\, j-2) + 1 \qquad \text{(swap } x_{i-1} x_i \text{ into } y_{j-1} y_j\text{)} $$
+        </div>
+        <p class="lead">
+          (This common version, sometimes called the <i>optimal string
+          alignment</i> distance, assumes no substring is edited twice, which is
+          exactly the single-typo case we care about.) Switch transpositions on
+          in the figure above and try <i>teh</i> → <i>the</i>: the distance drops
+          from 2 to 1.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="candidates" class="section has-note">
+        <h1>Generating Candidates</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Generate every string one edit away: 54n + 25</li>
+            <li>Keep the ones in the dictionary</li>
+            <li>None found? Try two edits away</li>
+            <li>Or search the dictionary with tries and BK-trees</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          To correct a word of length \( n \), we need the dictionary words close
+          to it. One direct way: generate every string one edit away and keep
+          those that are real words. Count them, for a 26-letter alphabet: \( n \)
+          deletions (remove any one letter), \( n - 1 \) transpositions (swap any
+          neighboring pair), \( 26n \) substitutions (any letter, at any
+          position) and \( 26(n+1) \) insertions (any letter, in any of the
+          \( n + 1 \) gaps), for a total of
+        </p>
+        <div class="math-center">
+          $$ n + (n - 1) + 26n + 26(n + 1) = 54n + 25 $$
+        </div>
+        <p class="lead">
+          strings, a few of them duplicates. For a 7-letter word that is 403
+          strings, trivial for a computer. Two edits away is roughly
+          \( (54n + 25)^2 \), about 160,000, still manageable. Since most typos
+          are one edit away and almost all are within two, that is usually
+          enough. Large systems instead store the dictionary in a structure that
+          can be searched by distance, such as a <b>trie</b> (a tree of shared
+          prefixes) or a <b>BK-tree</b> (a tree organized by edit distance that
+          uses the triangle inequality to skip whole branches).
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="noisy" class="section has-note">
+        <h1>The Noisy Channel Model</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>The typist meant c; the "channel" garbled it into w</li>
+            <li>ĉ = argmax P(w | c) · P(c)</li>
+            <li>P(c): how common the word is (language model)</li>
+            <li>P(w | c): how likely this typo is (error model)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Several candidates are usually equally close. Which one did the
+          typist mean? The <b>noisy channel model</b> imagines that the typist
+          intended a correct word \( c \), and that a noisy channel (fingers, a
+          keyboard, imperfect spelling knowledge) turned it into the observed
+          word \( w \). We want the \( c \) that most probably produced \( w \).
+          By Bayes' rule,
+        </p>
+        <div class="math-center">
+          $$ \hat{c} = \arg\max_{c} P(c \mid w) = \arg\max_{c} \frac{P(w \mid c)\, P(c)}{P(w)} = \arg\max_{c}\, \underbrace{P(w \mid c)}_{\text{error model}}\; \underbrace{P(c)}_{\text{prior}} $$
+        </div>
+        <p class="lead">
+          (\( P(w) \) is the same for every candidate, so it can be dropped
+          without changing which one wins). The two factors have different
+          jobs:
+        </p>
+        <ul class="lead">
+          <li>The <b>prior</b> \( P(c) \) says how common the intended word is,
+            estimated from counts in a large corpus: a <b>language model</b>.
+            Here it prefers <i>across</i> over <i>cress</i>.</li>
+          <li>The <b>error model</b> (or channel model) \( P(w \mid c) \) says how
+            likely this particular mistake is. The original noisy-channel
+            corrector estimated it from <b>confusion matrices</b> counted from
+            real typos: how often each letter was substituted for each other
+            letter, inserted after each letter, deleted, or transposed. Letters
+            that are neighbors on the keyboard get confused far more often.</li>
+        </ul>
+        <p class="lead">
+          A simple error model that captures the key idea: each edit has a
+          probability \( p \) of happening, with substitutions between
+          neighboring keys more likely than between distant ones, so
+          \( P(w \mid c) \) is the product of the probabilities of the edits in
+          the best alignment. Fewer and more natural edits give a higher
+          \( P(w \mid c) \); the prior then breaks the ties.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A small noisy-channel corrector. It generates every dictionary word
+            within two edits, scores each by error model × prior, and ranks
+            them. The priors come from a small built-in word list, with
+            frequencies assigned by rank using Zipf's law (from the Text
+            Processing chapter), so they are illustrative, not measured.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">typo</span>
+              <button class="pill-btn active" data-nc="acress">acress</button>
+              <button class="pill-btn" data-nc="teh">teh</button>
+              <button class="pill-btn" data-nc="speling">speling</button>
+              <button class="pill-btn" data-nc="recieve">recieve</button>
+              <button class="pill-btn" data-nc="thier">thier</button>
+              <button class="pill-btn" data-nc="tehre">tehre</button>
+              <button class="pill-btn" data-nc="wrod">wrod</button>
+              <button class="pill-btn" data-nc="becuase">becuase</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label style="flex: 1 1 200px">or type <input class="tp-input" id="ncIn" type="text" spellcheck="false" maxlength="20" /></label>
+            <span class="pill-group"><span class="lbl">error model</span>
+              <button class="pill-btn active" data-ne="kb">keyboard-aware</button>
+              <button class="pill-btn" data-ne="flat">every edit equal</button></span>
+            <label>edit probability p <span class="readout" id="ncPVal"></span><input type="range" id="ncP" min="-4" max="-0.5" step="0.1" value="-2" /></label>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Candidate c</th><th>Edits</th><th class="mono">Error model P(w | c)</th><th class="mono">Prior P(c)</th><th class="mono">Posterior share</th></tr></thead>
+              <tbody id="ncTable"></tbody>
+            </table>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="ncOut"></span></p>
+        </div>
+        <p class="lead">
+          Slide \( p \) and watch the balance shift; <i>thier</i> and
+          <i>tehre</i> show it best. When edits are very rare
+          (small \( p \)), each extra edit is a heavy penalty, so the closest
+          candidates win even if they are uncommon words. When edits are common,
+          the penalty for an extra edit is small and the prior dominates, so
+          frequent words win even if they are farther away: at
+          \( p \approx 0.3 \), <i>thier</i> is "corrected" to the two-edits-away
+          <i>the</i>, simply because <i>the</i> is so common. For <i>acress</i>
+          the slider changes little, because its main candidates are all exactly
+          one edit away, so \( p \) affects them equally. Real correctors
+          estimate \( p \) and the confusion probabilities from data instead of
+          choosing them.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="context" class="section has-note">
+        <h1>Real-Word Errors and Context</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Every word is a suspect, including real words</li>
+            <li>Replace the prior P(c) with a context model</li>
+            <li>Bigram: P(c | previous word) · P(next word | c)</li>
+            <li>Modern: masked language models score the whole sentence</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A real-word error like <i>"two of thew"</i> (for <i>the</i>) or
+          <i>"I have a peace of cake"</i> passes any dictionary check. The noisy
+          channel still works, with two changes. First, every word is a suspect:
+          its candidates include the word itself (which is usually right) plus
+          the real words within one edit. Second, the prior \( P(c) \) is
+          replaced by a model of the context. With a <b>bigram</b> language model
+          (the N-gram chapter), the candidate for position \( k \) is scored by
+        </p>
+        <div class="math-center">
+          $$ P(w_k \mid c)\; P(c \mid w_{k-1})\; P(w_{k+1} \mid c) $$
+        </div>
+        <p class="lead">
+          so <i>piece</i> wins after <i>a</i> and before <i>of cake</i>, because
+          <i>a piece of</i> is far more common than <i>a peace of</i>. The
+          probability that a word is left unchanged, \( P(w \mid w) \), is set
+          high (say 0.95), since most words are typed correctly. Modern
+          correctors push the same idea further with neural language models: a
+          masked language model scores how well each candidate fits the whole
+          sentence, which is the context model doing the work that the bigram
+          did here.
+        </p>
+        <p class="takeaway">
+          Minimum edit distance measures how many insertions, deletions and
+          substitutions (and, with Damerau's extension, adjacent transpositions)
+          turn one string into another. Because the last column of an optimal
+          alignment must be a deletion, an insertion or a match/substitution,
+          the distance obeys a three-way recurrence that dynamic programming
+          fills in O(nm) time, and back-pointers recover the alignment.
+          Spelling correction generates the dictionary words within one or two
+          edits and ranks them with the noisy channel model,
+          ĉ = argmax P(w | c) P(c): an error model of how typos happen, times a
+          language model of what people write. For real-word errors, the prior
+          becomes a model of the surrounding context.
+        </p>
+        <p class="refs">
+          <b>References:</b> Jurafsky &amp; Martin, <i>Speech and Language
+          Processing</i>, 3rd edition draft (2026), chapter 2 (minimum edit
+          distance) and the spelling-correction and noisy-channel material;
+          Manning, Raghavan &amp; Schütze, <i>Introduction to Information
+          Retrieval</i> (2008), section 3.3 (spelling correction); Levenshtein,
+          "Binary codes capable of correcting deletions, insertions, and
+          reversals", <i>Soviet Physics Doklady</i> 10(8), 707–710 (1966);
+          Damerau, "A technique for computer detection and correction of spelling
+          errors", <i>Communications of the ACM</i> 7(3), 171–176 (1964); Wagner
+          &amp; Fischer, "The string-to-string correction problem", <i>Journal of
+          the ACM</i> 21(1), 168–173 (1974); Kernighan, Church &amp; Gale, "A
+          spelling correction program based on a noisy channel model", COLING
+          (1990); Norvig, "How to write a spelling corrector" (essay, 2007).
+        </p>
+        <nav class="page-nav">
+          <a href="../text-processing/text-processing.html">← Text Processing</a>
+          <a href="../bow-tfidf/bow-tfidf.html">Next: Bag of Words &amp; TF-IDF →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="edit-distance.js?v=20270101f"></script>
+  </body>
+</html>

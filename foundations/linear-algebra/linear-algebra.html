@@ -12,9 +12,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../../css/article.css?v=20270101b" />
-    <link rel="stylesheet" href="../../css/theme.css?v=20270101b" />
-    <script src="../../js/theme.js?v=20270101b"></script>
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
@@ -92,8 +92,7 @@
           dataset is a matrix \( X \) with one row per example, a linear model is
           a matrix–vector product \( X\boldsymbol{\beta} \), and a neural network
           layer is a matrix followed by a nonlinearity. This page covers the
-          parts ML actually uses, following Gilbert Strang's <i>Linear Algebra
-          and Its Applications</i>, and skips the rest.
+          parts ML actually uses and skips the rest.
         </p>
         <h2>Vectors and the dot product</h2>
         <p class="lead">
@@ -183,8 +182,8 @@
         <p class="lead">
           There are two ways to read the product \( A\mathbf{x} \). The
           <b>row picture</b> takes a dot product of each row with \(
-          \mathbf{x} \). The <b>column picture</b>, which Strang emphasises
-          throughout, says \( A\mathbf{x} \) is a combination of the columns:
+          \mathbf{x} \). The <b>column picture</b>, the more useful of the
+          two, says \( A\mathbf{x} \) is a combination of the columns:
         </p>
         <div class="math-center">
           $$ \begin{bmatrix} a &amp; b \\ c &amp; d \end{bmatrix}\begin{bmatrix} x_1 \\
@@ -272,7 +271,7 @@
           combinations is the <b>column space</b> \( C(A) \), so the system is
           solvable exactly when \( \mathbf{b} \) lies in it. The number of
           independent columns is the <b>rank</b> \( r \). For an \( m \times n \)
-          matrix, Strang organises everything around four subspaces:
+          matrix, everything can be organized around four subspaces:
         </p>
         <div class="table-wrap">
           <table class="data-table">
@@ -403,7 +402,7 @@
           Q^\top\mathbf{b} \), and the projection is \( QQ^\top\mathbf{b} \): no
           inverse needed. <b>Gram–Schmidt</b> makes any independent columns
           orthonormal: take each column, subtract its projections onto the
-          ones already done, and normalise. Recording the steps gives \( A = QR
+          ones already done, and normalize. Recording the steps gives \( A = QR
           \) with \( R \) upper triangular, and least squares becomes \(
           R\hat{\mathbf{x}} = Q^\top\mathbf{b} \), solved by back-substitution. This
           is how good software fits linear regression, because it avoids
@@ -469,7 +468,7 @@
             <span id="egNow"></span>
           </div>
         </div>
-        <h2>Diagonalisation and powers</h2>
+        <h2>Diagonalization and powers</h2>
         <p class="lead">
           With \( n \) independent eigenvectors as the columns of \( S \) and the
           eigenvalues on the diagonal of \( \Lambda \), \( AS = S\Lambda \), so
@@ -809,7 +808,7 @@
     </footer>
     </main>
 
-    <script src="../../js/article.js?v=20270101b"></script>
-    <script src="linalg.js?v=20270101b"></script>
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="linalg.js?v=20270101f"></script>
   </body>
 </html>

@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Schrödinger Equation | AI Notes</title>
+    <meta name="description" content="The Schrödinger equation from first principles: wavefunctions and the Born rule, plane waves and wave packets, group velocity and spreading, tunneling through a barrier with the exact transmission formula, stationary states and quantized energies in a box, a harmonic oscillator, a finite well and a double well, superpositions, and the variational principle that neural-network wavefunctions rely on, with every simulation checked against exact results." />
+    <meta property="og:title" content="The Schrödinger Equation: Waves, Tunneling and Quantized Energies | AI Beyond the Surface" />
+    <meta property="og:description" content="Watch an electron's wave packet spread, tunnel through a wall a ball could never cross, and settle into quantized energy levels, with every simulation checked against the exact answer." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .viz-row.one > div { min-height: 360px; }
+      .viz-row.tall > div { min-height: 460px; }
+      @media (max-width: 700px) { .viz-row.one > div { min-height: 300px; } .viz-row.tall > div { min-height: 400px; } }
+      canvas.scene { width: 100%; height: 110px; display: block; margin-top: 18px; }
+      @media (max-width: 700px) { canvas.scene { height: 96px; } }
+      .pill-group.wrap { flex-wrap: wrap; }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Schrödinger</h2>
+      <a href="#equation" class="nav">The Equation</a>
+      <a href="#packet" class="nav">Wave Packets</a>
+      <a href="#tunnel" class="nav">Tunneling</a>
+      <a href="#stationary" class="nav">Quantized Energies</a>
+      <a href="#variational" class="nav">The Variational Principle</a>
+      <a href="#three" class="nav">In Three Dimensions</a>
+      <a href="../index.html#background" class="nav back-link">← All Scientific ML</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Scientific ML</a>
+        <span>›</span>
+        <a href="../index.html#background">Physics Background</a>
+        <span>›</span>
+        <span>The Schrödinger Equation</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="equation" class="section has-note">
+        <h1>The Schrödinger Equation: Waves, Tunneling and Quantized Energies</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A particle is described by a complex wavefunction ψ(x, t)</li>
+            <li>|ψ|² is the probability density of finding it</li>
+            <li>The equation says how ψ changes in time</li>
+            <li>Units here: ħ = m = 1</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Optional background, no ML here until the last sections: this chapter
+          prepares the Neural Wavefunctions chapter, where a network is trained
+          to solve this equation for atoms and molecules. It uses the
+          Laplacian from Grad, Div &amp; Curl and the finite differences from
+          PDEs in Pictures.
+        </p>
+        <p class="lead">
+          Classical mechanics gives a particle a position and a velocity.
+          Quantum mechanics gives it a <b>wavefunction</b> \( \psi(x, t) \): a
+          complex number at every point, with \( \mathrm{i} = \sqrt{-1} \). The
+          <b>Born rule</b> says what it means: \( |\psi(x, t)|^2 \) is the
+          probability per unit length of finding the particle at \( x \) if you
+          look at time \( t \), so \( \int |\psi|^2 dx = 1 \). The wavefunction
+          changes in time according to the <b>time-dependent Schrödinger
+          equation</b> (1926):
+        </p>
+        <div class="math-center">
+          $$ \mathrm{i}\hbar \, \frac{\partial \psi}{\partial t} = -\frac{\hbar^2}{2m} \frac{\partial^2 \psi}{\partial x^2} + V(x)\, \psi , $$
+        </div>
+        <p class="lead">
+          where \( m \) is the particle's mass, \( V(x) \) its potential energy
+          (the "hills" it moves through), and \( \hbar \approx 1.055 \times 10^{-34} \)
+          J·s the reduced Planck constant. The two terms on the right are the
+          kinetic and potential energy, acting on \( \psi \); their sum is
+          called the <b>Hamiltonian</b> \( H \), so the equation is
+          \( \mathrm{i}\hbar\, \partial\psi/\partial t = H\psi \). To keep the
+          numbers simple we use units where \( \hbar = m = 1 \).
+        </p>
+        <p class="lead">
+          It looks like the heat equation with an \( \mathrm{i} \) in front, and
+          that \( \mathrm{i} \) changes everything. The heat equation smooths
+          and forgets; the Schrödinger equation keeps every detail and
+          preserves total probability exactly, so \( \psi \) behaves like a wave.
+          The simulations below use the <b>Crank–Nicolson</b> scheme, which
+          averages the present and the next time step and, for this equation,
+          keeps \( \int |\psi|^2 dx \) equal to 1 to rounding error, as the
+          readouts show.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="packet" class="section has-note">
+        <h1>Wave Packets: Moving and Spreading</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Plane wave e<sup>i(kx − ωt)</sup>: momentum ħk, energy ħω</li>
+            <li>A packet moves at the group velocity ħk/m</li>
+            <li>It spreads, because each momentum moves at its own speed</li>
+            <li>Narrow in x ⇔ wide in k: the uncertainty principle</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          With no potential, the simplest solutions are <b>plane waves</b>
+          \( e^{\mathrm{i}(kx - \omega t)} \) with <b>wavenumber</b> \( k \)
+          (waves per \( 2\pi \) of length) and angular frequency \( \omega \).
+          Substituting into the equation, \( \frac{\partial}{\partial t} \)
+          brings down \( -\mathrm{i}\omega \) and
+          \( \frac{\partial^2}{\partial x^2} \) brings down \( -k^2 \), so
+          \( \hbar\omega = \hbar^2 k^2 / 2m \). With de Broglie's momentum
+          \( p = \hbar k \), this is the familiar \( E = p^2 / 2m \). A plane wave
+          is spread over all space, though. A localized particle is a <b>wave
+          packet</b>: a bump of plane waves with momenta near \( \hbar k_0 \),
+          such as a Gaussian of width \( \sigma_0 \),
+          \( \psi(x, 0) \propto e^{-(x - x_0)^2 / 4\sigma_0^2} \, e^{\mathrm{i}k_0 x} \).
+        </p>
+        <p class="lead">
+          The packet's center moves at the <b>group velocity</b>
+          \( d\omega/dk = \hbar k_0 / m \), the classical velocity \( p/m \).
+          But each momentum in the packet moves at its own speed, so the packet
+          spreads. The exact solution keeps a Gaussian shape with width
+        </p>
+        <div class="math-center">
+          $$ \sigma(t) = \sigma_0 \sqrt{1 + \left( \frac{\hbar\, t}{2 m \sigma_0^2} \right)^{2}} . $$
+        </div>
+        <p class="lead">
+          A narrower packet contains a wider range of momenta (its momentum
+          spread is \( \hbar / 2\sigma_0 \)), so it spreads faster: the product
+          of the position and momentum spreads can never drop below
+          \( \hbar / 2 \), the <b>Heisenberg uncertainty principle</b>, and a
+          Gaussian is the shape that reaches it exactly.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Top: where the electron might be, drawn as a glowing cloud. Below:
+            the real part of ψ (the wiggles), and |ψ|² with the exact solution
+            dashed. Make the packet narrower and watch it spread faster.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">starting width σ₀</span>
+              <button class="pill-btn" data-fw="2">2</button>
+              <button class="pill-btn active" data-fw="4">4</button>
+              <button class="pill-btn" data-fw="8">8</button></span>
+            <span class="pill-group"><span class="lbl">momentum k₀</span>
+              <button class="pill-btn" data-fk="1">1</button>
+              <button class="pill-btn active" data-fk="2">2</button>
+              <button class="pill-btn" data-fk="0">0 (at rest)</button></span>
+            <button class="pill-btn" id="fPlay">▶ Play</button>
+            <button class="pill-btn" id="fReset">↺ Reset</button>
+          </div>
+          <canvas class="scene" id="fScene"></canvas>
+          <div class="viz-row one" style="margin-top: 4px"><div id="fPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="fOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="tunnel" class="section has-note">
+        <h1>Tunneling: Through a Wall</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A ball with too little energy always bounces back</li>
+            <li>A wave partly gets through</li>
+            <li>Inside the wall, ψ decays as e<sup>−κx</sup></li>
+            <li>Transmission falls exponentially with thickness</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Send the packet at a wall: a region of width \( a \) where the
+          potential is \( V_0 \), higher than the particle's energy
+          \( E \). A classical ball would always bounce back. The wave does
+          something else: inside the wall the equation becomes
+          \( \frac{\partial^2 \psi}{\partial x^2} = \kappa^2 \psi \) with
+          \( \kappa = \sqrt{2m(V_0 - E)}/\hbar \), whose solutions are not waves
+          but exponentials \( e^{\pm \kappa x} \). The wave leaks in, decays,
+          and whatever is left at the far side continues as a wave. Matching
+          \( \psi \) and its slope at both edges gives the exact probability of
+          getting through, the <b>transmission coefficient</b>:
+        </p>
+        <div class="math-center">
+          $$ T = \left[ 1 + \frac{V_0^2 \sinh^2(\kappa a)}{4E\,(V_0 - E)} \right]^{-1} \approx 16\, \frac{E}{V_0}\Big(1 - \frac{E}{V_0}\Big)\, e^{-2\kappa a} \;\text{ for a thick wall} , $$
+        </div>
+        <p class="lead">
+          where \( \sinh z = (e^z - e^{-z})/2 \). Each extra \( 1/\kappa \) of
+          thickness cuts the chance by a factor of \( e^2 \approx 7.4 \). This is
+          how alpha particles escape nuclei, how the scanning tunneling
+          microscope images single atoms, and why transistors leak when their
+          insulating layers get too thin. For \( E &gt; V_0 \), the same formula
+          with \( \sinh \) replaced by \( \sin \) (and \( V_0 - E \) by
+          \( E - V_0 \)) shows the opposite surprise: a wave can bounce off a
+          wall it has enough energy to pass. A wave packet contains a range of
+          energies, so the figure compares the simulation with \( T \) averaged
+          over the packet's momenta.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Top: a classical ball and the electron's cloud, with the same energy
+            (E = 2), run at the wall. The ball bounces whenever E &lt; V₀; the
+            cloud splits. Below: |ψ|² and the wall. The readout compares the
+            probability that ends up beyond the wall with the exact formula.
+          </p>
+          <div class="ctrl-row">
+            <label>wall height V₀ <span class="readout" id="tVVal"></span><input type="range" id="tV" min="0" max="4" step="0.1" value="2.5" /></label>
+            <label>wall thickness a <span class="readout" id="tAVal"></span><input type="range" id="tA" min="0.2" max="3" step="0.1" value="1" /></label>
+            <button class="pill-btn" id="tPlay">▶ Play</button>
+            <button class="pill-btn" id="tReset">↺ Reset</button>
+          </div>
+          <canvas class="scene" id="tScene"></canvas>
+          <div class="viz-row one" style="margin-top: 4px"><div id="tPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="tOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="stationary" class="section has-note">
+        <h1>Stationary States and Quantized Energies</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>States of definite energy: Hφ = Eφ</li>
+            <li>Confinement allows only certain energies</li>
+            <li>Box: E ∝ n²; oscillator: evenly spaced, ħω(n + ½)</li>
+            <li>Mixing two states makes |ψ|² slosh</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Look for solutions that only rotate their phase in time,
+          \( \psi(x, t) = \varphi(x)\, e^{-\mathrm{i}Et/\hbar} \). Then
+          \( |\psi|^2 = |\varphi|^2 \) never changes: a <b>stationary
+          state</b>. Substituting, the time derivative gives
+          \( E\varphi \), and we get the <b>time-independent Schrödinger
+          equation</b>, an eigenvalue problem:
+        </p>
+        <div class="math-center">
+          $$ -\frac{\hbar^2}{2m} \frac{d^2 \varphi}{dx^2} + V(x)\, \varphi = E\, \varphi \qquad \text{i.e.} \qquad H \varphi = E \varphi . $$
+        </div>
+        <p class="lead">
+          When the particle is trapped, \( \varphi \) must fall to zero far away,
+          and only special energies allow that: energy is <b>quantized</b>. In a
+          box of width \( L \) with impenetrable walls, \( \varphi \) must vanish
+          at both walls, so a whole number \( n \) of half-waves must fit:
+          \( \varphi_n = \sqrt{2/L}\, \sin(n\pi x/L) \) with
+          \( k = n\pi/L \) and \( E_n = \hbar^2 k^2/2m = n^2 \pi^2 \hbar^2 / 2mL^2 \).
+          In a harmonic oscillator, \( V = \tfrac{1}{2} m \omega^2 x^2 \) (a
+          mass on a spring, or an atom in a molecule), the levels are evenly
+          spaced: \( E_n = \hbar\omega(n + \tfrac{1}{2}) \). The lowest energy is
+          never zero: confining a particle costs kinetic energy, the
+          uncertainty principle again.
+        </p>
+        <p class="lead">
+          On a grid, \( H \) becomes a matrix: \( V(x_i) \) on the diagonal
+          plus the finite-difference second derivative. Its eigenvectors are the
+          stationary states and its eigenvalues their energies. The figure finds
+          them numerically (by bisection on a Sturm sequence, then inverse
+          iteration) and checks them against the exact values where those are
+          known. A <b>superposition</b> of two stationary states is not
+          stationary: the two phases rotate at different rates, so \( |\psi|^2 \)
+          sloshes back and forth with period \( 2\pi\hbar / (E_2 - E_1) \). In a
+          double well, the lowest two states are nearly equal in energy, and
+          their superposition is a particle that tunnels from one well to the
+          other and back.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The potential (gray), its energy levels (dashed) and stationary
+            states, each drawn at the height of its energy. Press the button to
+            put the particle in an equal mix of the two lowest states and watch
+            |ψ|² slosh.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">potential</span>
+              <button class="pill-btn active" data-sp="box">box</button>
+              <button class="pill-btn" data-sp="ho">harmonic oscillator</button>
+              <button class="pill-btn" data-sp="finite">finite well</button>
+              <button class="pill-btn" data-sp="double">double well</button></span>
+            <button class="pill-btn" id="sPlay">▶ Mix the lowest two</button>
+          </div>
+          <div class="viz-row tall"><div id="sPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="sOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="variational" class="section has-note">
+        <h1>The Variational Principle: Where ML Comes In</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Any trial ψ has energy ≥ the true ground state's</li>
+            <li>So: guess a flexible ψ, minimize its energy</li>
+            <li>A neural network is a very flexible guess</li>
+            <li>This is how FermiNet solves molecules</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For atoms and molecules with many electrons, the grid method of the
+          previous section is hopeless: with \( N \) electrons in 3D, \( \psi \)
+          lives in \( 3N \) dimensions, and a grid of just 10 points per
+          dimension needs \( 10^{3N} \) numbers. The way out is the
+          <b>variational principle</b>. For any trial wavefunction
+          \( \psi_{\text{trial}} \), its average energy is at least the true
+          ground-state energy \( E_0 \):
+        </p>
+        <div class="math-center">
+          $$ E[\psi_{\text{trial}}] = \frac{\int \psi_{\text{trial}}^{*}\, H \psi_{\text{trial}} \, dx}{\int |\psi_{\text{trial}}|^2 \, dx} \;\ge\; E_0 , $$
+        </div>
+        <p class="lead">
+          where \( \psi^{*} \) is the complex conjugate. The reason: expand the
+          trial function in the stationary states,
+          \( \psi_{\text{trial}} = \sum_n c_n \varphi_n \); then
+          \( E[\psi_{\text{trial}}] = \sum_n |c_n|^2 E_n / \sum_n |c_n|^2 \), a
+          weighted average of energies that are all at least \( E_0 \). So give
+          the trial function adjustable parameters and minimize its energy: the
+          lower you get, the closer you are to the truth, and you can never
+          overshoot. The figure does this with a one-parameter Gaussian
+          \( e^{-\alpha x^2} \). Make the trial function a neural network with
+          millions of parameters, estimate the integrals by sampling, and
+          minimize by gradient descent, and you have <b>neural-network
+          wavefunctions</b> such as FermiNet, which reach chemical accuracy for
+          small molecules. That is the subject of the Neural Wavefunctions
+          chapter.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A Gaussian guess e<sup>−αx²</sup> for the ground state. Move α and
+            watch its energy (computed on a grid); it never goes below the true
+            ground-state energy (dashed), found by the eigenvalue solver.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">potential</span>
+              <button class="pill-btn active" data-vp="ho">harmonic, x²/2</button>
+              <button class="pill-btn" data-vp="quartic">quartic, x⁴</button>
+              <button class="pill-btn" data-vp="double">double well</button></span>
+            <label style="min-width: 220px">width parameter α <span class="readout" id="vAVal"></span><input type="range" id="vA" min="0.05" max="3" step="0.01" value="1.2" /></label>
+          </div>
+          <div class="viz-row"><div id="vPlotE"></div><div id="vPlotPsi"></div></div>
+          <p class="viz-caption below"><span class="readout" id="vOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="three" class="section has-note">
+        <h1>In Three Dimensions</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>∂²/∂x² becomes the Laplacian ∇²</li>
+            <li>Round potentials: spherical harmonics × radial part</li>
+            <li>Hydrogen: E = −13.6 eV / n²</li>
+            <li>Many electrons: ψ lives in 3N dimensions</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In three dimensions the second derivative becomes the Laplacian:
+          \( \mathrm{i}\hbar\, \frac{\partial \psi}{\partial t} = -\frac{\hbar^2}{2m} \nabla^2 \psi + V \psi \).
+          When the potential depends only on the distance from a center, as the
+          attraction of a nucleus does, the stationary states separate into a
+          radial part times a spherical harmonic, and hydrogen's orbitals follow.
+          The Spherical Harmonics &amp; Orbitals chapter builds them in 3D. With
+          several electrons, \( \psi \) depends on all their positions at once,
+          and it must change sign when any two electrons are swapped (the Pauli
+          principle); that antisymmetry is the hardest part to build into a
+          neural network, and FermiNet's main idea.
+        </p>
+        <p class="takeaway">
+          A quantum particle is a complex wavefunction whose square is a
+          probability density, evolving by iħ ∂ψ/∂t = Hψ. Plane waves carry
+          momentum ħk and energy ħ²k²/2m; a wave packet moves at the classical
+          velocity and spreads, faster the narrower it starts, as the
+          uncertainty principle requires. At a wall higher than its energy, the
+          wave decays inside and partly gets through, with a transmission that
+          falls exponentially with thickness. Stationary states solve the
+          eigenvalue problem Hφ = Eφ, and confinement quantizes their energies;
+          superpositions slosh. The variational principle turns finding the
+          ground state into minimizing an energy over a flexible trial
+          function, which is where neural networks come in.
+        </p>
+        <p class="refs">
+          <b>References:</b> Griffiths &amp; Schroeter, <i>Introduction to
+          Quantum Mechanics</i>, 3rd edition (2018), chapters 1–2 (wavefunctions,
+          the free particle, the box, the oscillator, the finite well, barriers)
+          and 8 (the variational principle); Schrödinger, "Quantisierung als
+          Eigenwertproblem", <i>Annalen der Physik</i> 79, 361–376 (1926);
+          Crank &amp; Nicolson, "A practical method for numerical evaluation of
+          solutions of partial differential equations of the heat-conduction
+          type", <i>Proceedings of the Cambridge Philosophical Society</i> 43,
+          50–67 (1947); Goldberg, Schey &amp; Schwartz, "Computer-generated
+          motion pictures of one-dimensional quantum-mechanical transmission and
+          reflection phenomena", <i>American Journal of Physics</i> 35, 177–186
+          (1967); Carleo &amp; Troyer, "Solving the quantum many-body problem with
+          artificial neural networks", <i>Science</i> 355, 602–606 (2017); Pfau
+          et al., "Ab initio solution of the many-electron Schrödinger equation
+          with deep neural networks" (FermiNet), <i>Physical Review Research</i>
+          2, 033429 (2020).
+        </p>
+        <nav class="page-nav">
+          <a href="../spherical-harmonics/spherical-harmonics.html">← Spherical Harmonics &amp; Orbitals</a>
+          <a href="../index.html#pinn">Next: the ML chapters of Scientific ML →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="schrodinger.js?v=20270101f"></script>
+  </body>
+</html>

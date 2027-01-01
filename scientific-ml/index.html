@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Scientific ML | AI Notes</title>
+    <meta name="description" content="Scientific machine learning from first principles: the Laplace, Poisson, heat, wave, Burgers, Navier–Stokes and Schrödinger equations, Kepler orbits, the three-body problem and chaos, spherical harmonics and hydrogen orbitals, physics-informed neural networks, Hamiltonian networks, neural ODEs, neural operators, learned simulators, equivariant networks and neural wavefunctions, with interactive visualizations." />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../foundations/style.css?v=20270101f" />
+    <link rel="stylesheet" href="../css/theme.css?v=20270101f" />
+    <script src="../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+  </head>
+
+  <body class="section scene-sea-birds">
+    <canvas id="bgScene" aria-hidden="true"></canvas>
+    <div class="hero">
+      <div class="breadcrumb">
+        <a href="../index.html">Home</a>
+        <span>›</span>
+        <span>Scientific ML</span>
+      </div>
+
+      <h1>Scientific Machine Learning</h1>
+
+      <p>
+        Physics is written in differential equations: heat spreading through a plate, air flowing over a wing, planets on their orbits, electrons around a nucleus. This section shows how neural networks learn them: by training on the physics itself, by conserving energy, by learning whole solvers at once, and by respecting the symmetries of space. It is written for two kinds of readers. If you know the physics but not the networks, each chapter links back to the Deep Learning chapters it builds on; if you know the networks but not the physics, the optional Physics Background group comes first and has you covered, and it is open to anyone curious.
+      </p>
+    </div>
+
+    <div class="gslider" id="groupSlider" tabindex="0" aria-roledescription="carousel" aria-label="Topic groups">
+      <div class="gs-bar">
+        <button class="gs-btn prev" type="button" aria-label="Previous group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <nav class="group-nav">
+      <a href="#background">Physics Background</a>
+      <a href="#pinn">Physics-Informed Learning</a>
+      <a href="#solvers">Learning Solvers</a>
+    </nav>
+        <button class="gs-btn next" type="button" aria-label="Next group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <p class="gs-hint" id="gsHint" aria-hidden="true"><span>⟷ Swipe for more groups</span></p>
+      <div class="gs-viewport">
+        <div class="gs-track">
+    <section class="group" id="background" data-scene="wave">
+      <h2 class="group-title">Physics Background</h2>
+      <p class="group-desc">Optional, no ML here: the physics behind the models in the next groups. For anyone missing the physics half, and open to anyone curious.</p>
+      <div class="grid">
+        <a href="grad-div-curl/grad-div-curl.html" class="card">
+          <img class="thumb" src="../images/thumbs/scientific-ml/grad-div-curl.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <h3>Grad, Div &amp; Curl</h3>
+          <p>Gradient, divergence, curl &amp; the Laplacian, seen on vector fields</p>
+        </a>
+        <a href="pdes/pdes.html" class="card">
+          <img class="thumb" src="../images/thumbs/scientific-ml/pdes.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <h3>PDEs in Pictures</h3>
+          <p>Laplace &amp; Poisson, heat, wave &amp; Burgers’ equations, solved live</p>
+        </a>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/scientific-ml/navier-stokes.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Fluids &amp; Navier–Stokes</h3>
+          <p>Vorticity, viscosity, the lid-driven cavity &amp; a live 2D fluid</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/scientific-ml/orbits.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Hamiltonian &amp; Lagrangian Mechanics</h3>
+          <p>Energy, phase space, Kepler orbits &amp; the three-body problem</p>
+        </div>
+        <a href="spherical-harmonics/spherical-harmonics.html" class="card">
+          <img class="thumb" src="../images/thumbs/scientific-ml/orbitals.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <h3>Spherical Harmonics &amp; Orbitals</h3>
+          <p>Y<sub>lm</sub> on the sphere, how they rotate, &amp; hydrogen’s s, p and d orbitals</p>
+        </a>
+        <a href="schrodinger/schrodinger.html" class="card">
+          <img class="thumb" src="../images/thumbs/scientific-ml/schrodinger.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <h3>The Schrödinger Equation</h3>
+          <p>Wave packets, tunneling, the particle in a box &amp; the quantum oscillator</p>
+        </a>
+      </div>
+    </section>
+    <section class="group" id="pinn" data-scene="flow">
+      <h2 class="group-title">Physics-Informed Learning</h2>
+      <p class="group-desc">Neural networks trained to obey the physics, not just to fit data.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/scientific-ml/pinn.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>PINN Basics</h3>
+          <p>Physics residuals as a loss, boundary conditions &amp; why PINNs fail</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/scientific-ml/pinn-fluids.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>PINNs for Fluids</h3>
+          <p>Navier–Stokes PINNs &amp; recovering pressure from velocity</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/scientific-ml/hamiltonian.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Hamiltonian &amp; Lagrangian NNs</h3>
+          <p>Learning energy functions that keep orbits closed &amp; energy conserved</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/scientific-ml/neural-odes.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Neural ODEs</h3>
+          <p>Networks as vector fields, the adjoint method, chaos &amp; the limits of forecasting</p>
+        </div>
+      </div>
+    </section>
+    <section class="group" id="solvers" data-scene="network">
+      <h2 class="group-title">Learning Solvers</h2>
+      <p class="group-desc">Models that learn whole simulators, and respect the symmetries of space.</p>
+      <div class="grid">
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/scientific-ml/neural-operators.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Neural Operators</h3>
+          <p>DeepONet &amp; Fourier neural operators: learning whole solvers</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/scientific-ml/learned-simulators.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Learned Simulators</h3>
+          <p>Graph networks that step particles &amp; fluids forward</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/scientific-ml/equivariant.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Equivariant Networks</h3>
+          <p>Rotation-aware graph networks for molecules, built on spherical harmonics</p>
+        </div>
+        <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/scientific-ml/neural-wavefunctions.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Neural Wavefunctions</h3>
+          <p>Solving the Schrödinger equation for atoms with FermiNet-style networks</p>
+        </div>
+      </div>
+    </section>
+        </div>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <p>
+        Created by <b>Anik Bhowmick</b> ·
+        <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+      </p>
+      <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+    </footer>
+
+    <script src="../foundations/animations.js?v=20270101f"></script>
+    <script src="../js/group-bg.js?v=20270101f"></script>
+    <script src="../js/group-slider.js?v=20270101f"></script>
+  </body>
+</html>

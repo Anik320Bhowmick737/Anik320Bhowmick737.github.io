@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spherical Harmonics &amp; Orbitals | AI Notes</title>
+    <meta name="description" content="Spherical harmonics from first principles: spherical coordinates, Fourier series on a circle, separating Laplace's equation on the sphere, associated Legendre functions, real spherical harmonics and their nodes, orthonormality and spherical Fourier series with power spectra, how harmonics mix under rotation, and hydrogen's s, p, d and f orbitals as 3D probability clouds with radial functions, nodes and energies checked against exact results, with interactive visualizations." />
+    <meta property="og:title" content="Spherical Harmonics &amp; Orbitals: The Shapes of the Sphere | AI Beyond the Surface" />
+    <meta property="og:description" content="Spin the shapes of the spherical harmonics in 3D, build any pattern on a sphere from them, and explore hydrogen's orbitals as probability clouds." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .viz-row.tall > div { min-height: 440px; }
+      .viz-row.mid > div { min-height: 340px; }
+      @media (max-width: 700px) { .viz-row.tall > div { min-height: 360px; } .viz-row.mid > div { min-height: 300px; } }
+      .pill-group.wrap { flex-wrap: wrap; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Spherical Harmonics</h2>
+      <a href="#sphere" class="nav">Functions on a Sphere</a>
+      <a href="#derive" class="nav">Where They Come From</a>
+      <a href="#shapes" class="nav">The Shapes</a>
+      <a href="#expand" class="nav">Building Any Pattern</a>
+      <a href="#rotate" class="nav">How They Rotate</a>
+      <a href="#hydrogen" class="nav">Hydrogen's Orbitals</a>
+      <a href="#ml" class="nav">Why ML Cares</a>
+      <a href="../index.html#background" class="nav back-link">← All Scientific ML</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Scientific ML</a>
+        <span>›</span>
+        <a href="../index.html#background">Physics Background</a>
+        <span>›</span>
+        <span>Spherical Harmonics &amp; Orbitals</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="sphere" class="section has-note">
+        <h1>Spherical Harmonics &amp; Orbitals: The Shapes of the Sphere</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Sines and cosines are the building blocks on a circle</li>
+            <li>Spherical harmonics are the building blocks on a sphere</li>
+            <li>They are the s, p, d, f shapes of atomic orbitals</li>
+            <li>They appear wherever something is round</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Optional background, no ML here: this chapter prepares the
+          Equivariant Networks chapter, where spherical harmonics are how a
+          neural network describes directions in 3D. They are worth knowing for
+          their own sake too. The Earth's gravity field, the map of the cosmic
+          microwave background, the lighting in video games, and the shapes of
+          the electron orbitals in every atom are all written in them.
+        </p>
+        <p class="lead">
+          A point in space can be given by its <b>spherical coordinates</b>:
+          the distance \( r \) from the origin, the <b>polar angle</b>
+          \( \theta \) down from the north pole (0 at the north pole, \( \pi \)
+          at the south), and the <b>azimuthal angle</b> \( \varphi \) around the
+          vertical axis (like longitude, from 0 to \( 2\pi \)). In terms of
+          Cartesian coordinates,
+        </p>
+        <div class="math-center">
+          $$ x = r \sin\theta \cos\varphi, \qquad y = r \sin\theta \sin\varphi, \qquad z = r \cos\theta . $$
+        </div>
+        <p class="lead">
+          A function on the surface of a sphere depends only on the direction,
+          \( (\theta, \varphi) \): the temperature across the Earth's surface,
+          the brightness of the sky in each direction. On a circle, any such
+          function can be written as a <b>Fourier series</b>, a sum of
+          \( \cos(m\varphi) \) and \( \sin(m\varphi) \) with \( m = 0, 1, 2, \dots \):
+          slow waves for the broad shape, fast ones for fine detail.
+          <b>Spherical harmonics</b> are the sphere's version of those waves. We
+          will derive them from Laplace's equation, look at their shapes,
+          build patterns from them, see how they rotate, and then find them
+          again as the orbitals of hydrogen.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="derive" class="section has-note">
+        <h1>Where They Come From</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Split the Laplacian into a radial and an angular part</li>
+            <li>Y is an eigenfunction of the angular part: −l(l+1) Y</li>
+            <li>One full turn must give the same value: m is an integer</li>
+            <li>Finite at both poles: l is an integer, l ≥ |m|</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Recall the Laplacian \( \nabla^2 \) from the Grad, Div &amp; Curl
+          chapter. Rewritten in spherical coordinates, it separates into a part
+          that changes \( r \) and a part that acts only on the direction:
+        </p>
+        <div class="math-center">
+          $$ \nabla^2 = \frac{1}{r^2} \frac{\partial}{\partial r}\!\left( r^2 \frac{\partial}{\partial r} \right) + \frac{1}{r^2} \, \nabla^2_{S}, \qquad \nabla^2_{S} = \frac{1}{\sin\theta} \frac{\partial}{\partial \theta}\!\left( \sin\theta \frac{\partial}{\partial \theta} \right) + \frac{1}{\sin^2\theta} \frac{\partial^2}{\partial \varphi^2} . $$
+        </div>
+        <p class="lead">
+          \( \nabla^2_S \), the <b>angular Laplacian</b>, is the Laplacian on
+          the surface of the unit sphere. Look for solutions of Laplace's
+          equation \( \nabla^2 \psi = 0 \) that factor into a radial part and
+          an angular part, \( \psi = R(r)\, Y(\theta, \varphi) \) (this is
+          <b>separation of variables</b>). Substituting and multiplying by
+          \( r^2 / (R Y) \) gives
+          \( \frac{1}{R} \frac{d}{dr}\!\left( r^2 \frac{dR}{dr} \right) = -\frac{1}{Y} \nabla^2_S Y \).
+          The left side depends only on \( r \) and the right only on the
+          direction, so both must equal the same constant, which we call
+          \( l(l+1) \) for reasons that appear in a moment:
+        </p>
+        <div class="math-center">
+          $$ \nabla^2_S \, Y = -\,l(l+1)\, Y . $$
+        </div>
+        <p class="lead">
+          \( Y \) is an <b>eigenfunction</b> of the angular Laplacian: applying
+          the operator just multiplies it by a number. Separate once more,
+          \( Y = \Theta(\theta)\, \Phi(\varphi) \). The \( \varphi \) part obeys
+          \( \Phi'' = -m^2 \Phi \), solved by \( \cos(m\varphi) \) and
+          \( \sin(m\varphi) \); going once around the vertical axis must bring
+          back the same value, so \( m \) is an integer. The \( \theta \) part,
+          with \( x = \cos\theta \), becomes the <b>associated Legendre
+          equation</b>, whose solutions are written \( P_l^{m}(x) \). Its power
+          series solutions blow up at the poles (\( x = \pm 1 \)) unless the
+          series stops after finitely many terms, and that happens only when
+          \( l \) is a whole number with \( l \ge |m| \). That is why the
+          constant was written \( l(l+1) \): finiteness at the poles makes
+          \( l \) an integer. The result, scaled so that each function has total
+          square 1 over the sphere, is the <b>spherical harmonic</b>:
+        </p>
+        <div class="math-center">
+          $$ Y_l^m(\theta, \varphi) = N_l^m \, P_l^{m}(\cos\theta)\, e^{\mathrm{i} m \varphi}, \qquad N_l^m = \sqrt{\frac{2l + 1}{4\pi} \, \frac{(l - m)!}{(l + m)!}} , $$
+        </div>
+        <p class="lead">
+          with \( l = 0, 1, 2, \dots \) the <b>degree</b> and
+          \( m = -l, \dots, l \) the <b>order</b>, so \( 2l + 1 \) functions for
+          each \( l \). Here \( e^{\mathrm{i} m\varphi} = \cos m\varphi + \mathrm{i} \sin m\varphi \)
+          (Euler's formula, with \( \mathrm{i} = \sqrt{-1} \)) packs cosine and
+          sine into one complex number. Chemists and most of this chapter use
+          the <b>real spherical harmonics</b> instead, made by taking the cosine
+          and sine parts separately: \( \sqrt{2}\, N_l^{|m|} P_l^{|m|}(\cos\theta) \cos(m\varphi) \)
+          for \( m &gt; 0 \), the same with \( \sin(|m|\varphi) \) for
+          \( m &lt; 0 \), and \( N_l^0 P_l(\cos\theta) \) for \( m = 0 \). (A
+          convention note for the careful reader: physics texts include a sign
+          \( (-1)^m \), the Condon–Shortley phase, in the complex
+          \( Y_l^m \); we leave it out of the real forms, as chemistry tables do,
+          so that \( p_x \) points along \( +x \).)
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="shapes" class="section has-note">
+        <h1>The Shapes</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>l = 0, 1, 2, 3: s, p, d, f</li>
+            <li>Each has exactly l nodal lines on the sphere</li>
+            <li>|m| of them pass through the poles</li>
+            <li>In Cartesian form: polynomials in x, y, z of degree l</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The real harmonics have a beautifully simple form in Cartesian
+          coordinates: on the unit sphere, each is a polynomial in
+          \( x, y, z \) of degree \( l \). \( Y_0^0 = 1/\sqrt{4\pi} \) is a
+          constant. The three \( l = 1 \) harmonics are proportional to
+          \( x \), \( y \) and \( z \): one lobe up, one lobe down, pointing
+          along an axis. The five \( l = 2 \) ones are proportional to
+          \( xy \), \( yz \), \( 3z^2 - 1 \), \( xz \) and \( x^2 - y^2 \). The
+          letters come from old spectroscopy (sharp, principal, diffuse,
+          fundamental): \( l = 0, 1, 2, 3 \) are called s, p, d and f.
+        </p>
+        <p class="lead">
+          Where a harmonic is zero it changes sign; these <b>nodal lines</b>
+          divide the sphere into patches of alternating sign. Every
+          \( Y_l^m \) has exactly \( l \) of them: \( |m| \) great circles
+          through the poles, from the \( \cos(m\varphi) \) or
+          \( \sin(m\varphi) \) factor, and \( l - |m| \) circles of latitude,
+          from the zeros of the Legendre part. So \( l \) plays the role of the
+          frequency: higher \( l \), finer pattern. The figure draws each
+          harmonic in the usual way: the distance from the center in each
+          direction is \( |Y| \), and the color is its sign.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Pick l and m, and drag to rotate. Red lobes are positive, blue
+            negative. The readout gives the name, the Cartesian form, the nodes,
+            and a numerical check that the function's square integrates to 1
+            over the sphere.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">l</span>
+              <button class="pill-btn" data-yl="0">0 (s)</button>
+              <button class="pill-btn" data-yl="1">1 (p)</button>
+              <button class="pill-btn active" data-yl="2">2 (d)</button>
+              <button class="pill-btn" data-yl="3">3 (f)</button>
+              <button class="pill-btn" data-yl="4">4 (g)</button>
+              <button class="pill-btn" data-yl="5">5</button>
+              <button class="pill-btn" data-yl="6">6</button></span>
+          </div>
+          <div class="ctrl-row"><span class="pill-group wrap" id="ymPills"><span class="lbl">m</span></span></div>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">draw as</span>
+              <button class="pill-btn active" data-yd="lobes">lobes (radius = |Y|)</button>
+              <button class="pill-btn" data-yd="sphere">color on a sphere</button></span>
+          </div>
+          <div class="viz-row tall"><div id="yPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="yOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="expand" class="section has-note">
+        <h1>Building Any Pattern on a Sphere</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Orthonormal: each has square-integral 1, and any two integrate to 0</li>
+            <li>Coefficient = integral of f times Y</li>
+            <li>Keeping l ≤ L gives the best smooth approximation</li>
+            <li>Power per l: the pattern's spectrum</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Write \( d\Omega = \sin\theta \, d\theta \, d\varphi \) for a small
+          patch of the unit sphere's surface (the \( \sin\theta \) accounts for
+          patches shrinking toward the poles). The real harmonics are
+          <b>orthonormal</b>:
+        </p>
+        <div class="math-center">
+          $$ \int Y_{l}^{m}\, Y_{l'}^{m'} \, d\Omega = \begin{cases} 1 &amp; l = l' \text{ and } m = m' \\ 0 &amp; \text{otherwise} \end{cases} $$
+        </div>
+        <p class="lead">
+          (The angular Laplacian is symmetric, so eigenfunctions with different
+          eigenvalues, different \( l \), are orthogonal, just as eigenvectors of
+          a symmetric matrix are; within one \( l \), the \( \cos \) and
+          \( \sin \) factors of different \( m \) integrate to zero around the
+          axis.) They are also <b>complete</b>: any reasonable function on the
+          sphere is a sum of them,
+          \( f = \sum_{l} \sum_{m} a_{lm} Y_l^m \). To find a coefficient,
+          multiply both sides by \( Y_l^m \) and integrate: orthonormality kills
+          every term except one, leaving
+        </p>
+        <div class="math-center">
+          $$ a_{lm} = \int f \, Y_l^m \, d\Omega . $$
+        </div>
+        <p class="lead">
+          Stopping the sum at \( l \le L \) gives the best approximation with
+          that resolution, in the sense of smallest squared error. The
+          <b>power spectrum</b> \( C_l = \sum_m a_{lm}^2 \) says how much of
+          the pattern lives at each scale; it is exactly how cosmologists
+          summarize the cosmic microwave background. And because the power at
+          each \( l \) does not change when the pattern is rotated (the next
+          section shows why), it describes the pattern's shape regardless of how
+          it is oriented.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: a pattern on the sphere. Right: its spherical-harmonic
+            approximation up to degree L. Below: the power C<sub>l</sub> at each
+            degree. The integrals are computed with 40 × 80 quadrature points,
+            exact for these degrees.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">pattern</span>
+              <button class="pill-btn active" data-ep="blobs">three blobs</button>
+              <button class="pill-btn" data-ep="cap">a polar cap (sharp edge)</button>
+              <button class="pill-btn" data-ep="cube">a rounded cube</button>
+              <button class="pill-btn" data-ep="band">a tilted band</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label style="min-width: 240px">keep degrees up to L <span class="readout" id="eLVal"></span><input type="range" id="eL" min="0" max="16" step="1" value="4" /></label>
+          </div>
+          <div class="viz-row mid"><div id="ePlotA"></div><div id="ePlotB"></div></div>
+          <div class="viz-row mid"><div id="eSpec"></div></div>
+          <p class="viz-caption below"><span class="readout" id="eOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="rotate" class="section has-note">
+        <h1>How They Rotate</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Rotate a degree-l harmonic: you get a mix of degree-l harmonics</li>
+            <li>Never any other degree</li>
+            <li>The mixing matrix is orthogonal: total power per l is kept</li>
+            <li>This is what equivariant networks are built on</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Rotate a harmonic of degree \( l \). Is the result still a spherical
+          harmonic? Not usually the same one, but always a combination of the
+          \( 2l + 1 \) harmonics of the <i>same</i> degree:
+        </p>
+        <div class="math-center">
+          $$ Y_l^{m}\big(\mathcal{R}^{-1} \hat{\mathbf{r}}\big) = \sum_{m'=-l}^{l} D^{(l)}_{m' m}(\mathcal{R}) \; Y_l^{m'}(\hat{\mathbf{r}}) , $$
+        </div>
+        <p class="lead">
+          where \( \hat{\mathbf{r}} \) is a direction, \( \mathcal{R} \) the
+          rotation, and \( D^{(l)} \) a \( (2l+1) \times (2l+1) \) matrix called
+          the <b>Wigner D-matrix</b> (for real harmonics, an orthogonal matrix).
+          The reason is short. Rotating a function does not change its
+          Laplacian, because the Laplacian treats all directions alike; so a
+          rotated eigenfunction of \( \nabla^2_S \) with eigenvalue
+          \( -l(l+1) \) is still an eigenfunction with the same eigenvalue, and
+          the degree-\( l \) harmonics are all of them. For \( l = 1 \) this is
+          familiar: the three p harmonics are \( x, y, z \), and rotating them
+          just mixes them with the ordinary 3 × 3 rotation matrix.
+        </p>
+        <p class="lead">
+          Because \( D^{(l)} \) is orthogonal, the sum of squared coefficients
+          within each degree stays fixed: that is why the power spectrum of the
+          previous section ignores orientation. In the language of group
+          theory, each degree is an <b>irreducible representation</b> of the
+          rotation group: a set of functions that rotations shuffle among
+          themselves and never split apart.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Rotate a harmonic about the y axis. The bars show its coefficients
+            after rotation, found by projecting onto every harmonic up to degree
+            l + 2: all the weight stays in the original degree, spread over its
+            2l + 1 orders, with the sum of squares fixed at 1.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">start from</span>
+              <button class="pill-btn" data-rh="1,0">p<sub>z</sub></button>
+              <button class="pill-btn active" data-rh="2,0">d<sub>z²</sub></button>
+              <button class="pill-btn" data-rh="2,2">d<sub>x²−y²</sub></button>
+              <button class="pill-btn" data-rh="3,0">f<sub>z³</sub></button></span>
+          </div>
+          <div class="ctrl-row">
+            <label style="min-width: 240px">rotation about y <span class="readout" id="rAVal"></span><input type="range" id="rA" min="0" max="180" step="1" value="40" /></label>
+          </div>
+          <div class="viz-row mid"><div id="rPlot"></div><div id="rBars"></div></div>
+          <p class="viz-caption below"><span class="readout" id="rOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="hydrogen" class="section has-note">
+        <h1>Hydrogen's Orbitals</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>ψ<sub>nlm</sub> = R<sub>nl</sub>(r) × Y<sub>l</sub><sup>m</sup>(θ, φ)</li>
+            <li>|ψ|²: where the electron is likely to be found</li>
+            <li>Energy −13.6 eV / n², for every l and m</li>
+            <li>n − l − 1 radial nodes, l angular nodes</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In quantum mechanics, the electron of a hydrogen atom is described by
+          a <b>wavefunction</b> \( \psi(r, \theta, \varphi) \), whose square
+          \( |\psi|^2 \) is the probability per unit volume of finding the
+          electron at that point. The states of definite energy solve the
+          time-independent <b>Schrödinger equation</b>. In <b>atomic
+          units</b>, where lengths are measured in Bohr radii
+          (\( a_0 \approx 0.529 \) Å) and energies in hartrees
+          (\( \approx 27.2 \) eV), it reads
+        </p>
+        <div class="math-center">
+          $$ -\frac{1}{2} \nabla^2 \psi - \frac{1}{r} \psi = E \, \psi , $$
+        </div>
+        <p class="lead">
+          where \( -\tfrac{1}{2}\nabla^2 \) gives the kinetic energy and
+          \( -1/r \) is the electric attraction of the nucleus. The attraction
+          depends only on \( r \), so the same separation as before works:
+          \( \psi = R(r)\, Y_l^m(\theta, \varphi) \), with the angular part
+          exactly the spherical harmonics. The radial part obeys an equation of
+          its own, and demanding that \( \psi \) vanish far from the nucleus
+          forces a third whole number, the <b>principal quantum number</b>
+          \( n = l + 1, l + 2, \dots \) The solutions are
+        </p>
+        <div class="math-center">
+          $$ R_{nl}(r) = \sqrt{\left( \frac{2}{n} \right)^{\!3} \frac{(n - l - 1)!}{2n\,(n + l)!}} \; e^{-\rho/2} \, \rho^{\,l} \, L^{2l+1}_{n-l-1}(\rho), \qquad \rho = \frac{2r}{n}, \qquad E_n = -\frac{1}{2n^2} \text{ hartree} = -\frac{13.6 \text{ eV}}{n^2}, $$
+        </div>
+        <p class="lead">
+          where \( L^{\alpha}_k \) is a <b>generalized Laguerre polynomial</b>
+          of degree \( k \), which contributes \( n - l - 1 \) zeros: the
+          <b>radial nodes</b>, spherical shells where the electron is never
+          found. Together with the \( l \) angular nodes of \( Y_l^m \), an
+          orbital has \( n - 1 \) nodes in all. The energy depends only on
+          \( n \), so the \( n^2 \) states of each shell share it (a special
+          feature of the exact \( 1/r \) attraction). The orbital's name is
+          \( n \) followed by the letter for \( l \) and a label for \( m \):
+          2p<sub>z</sub> is \( n = 2, l = 1 \) and the \( z \) harmonic.
+        </p>
+        <p class="lead">
+          How far out is the electron? The chance of finding it in a thin shell
+          between \( r \) and \( r + dr \) is \( P(r)\,dr = r^2 R_{nl}^2\, dr \):
+          the shell's area grows as \( r^2 \). Its average distance has an exact
+          formula, \( \langle r \rangle = \tfrac{1}{2}\big(3n^2 - l(l+1)\big) \)
+          Bohr radii, which the figure checks: 1.5 for 1s, 6 for 2s, 5 for 2p.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Each dot is a possible position of the electron, drawn at random
+            with probability |ψ|², red where ψ is positive and blue where it is
+            negative. Drag to rotate. Below: the radial probability P(r), with
+            the nodes marked.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">n</span>
+              <button class="pill-btn" data-hn="1">1</button>
+              <button class="pill-btn active" data-hn="2">2</button>
+              <button class="pill-btn" data-hn="3">3</button>
+              <button class="pill-btn" data-hn="4">4</button></span>
+          </div>
+          <div class="ctrl-row"><span class="pill-group wrap" id="hOrb"><span class="lbl">orbital</span></span></div>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">dots</span>
+              <button class="pill-btn" data-hd="3000">3,000</button>
+              <button class="pill-btn active" data-hd="8000">8,000</button>
+              <button class="pill-btn" data-hd="16000">16,000</button></span>
+            <span class="pill-group"><span class="lbl">view</span>
+              <button class="pill-btn active" data-hv="full">whole cloud</button>
+              <button class="pill-btn" data-hv="slice">thin slice (see the nodes)</button></span>
+          </div>
+          <div class="viz-row tall"><div id="hCloud"></div></div>
+          <div class="viz-row mid"><div id="hRad"></div></div>
+          <p class="viz-caption below"><span class="readout" id="hOut"></span></p>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Orbital</th><th>n, l</th><th>Energy (eV)</th><th>Radial nodes</th><th>Angular nodes</th><th>⟨r⟩ (Bohr radii)</th></tr></thead>
+            <tbody>
+              <tr><td>1s</td><td>1, 0</td><td>−13.6</td><td>0</td><td>0</td><td>1.5</td></tr>
+              <tr><td>2s</td><td>2, 0</td><td>−3.40</td><td>1</td><td>0</td><td>6</td></tr>
+              <tr><td>2p</td><td>2, 1</td><td>−3.40</td><td>0</td><td>1</td><td>5</td></tr>
+              <tr><td>3s</td><td>3, 0</td><td>−1.51</td><td>2</td><td>0</td><td>13.5</td></tr>
+              <tr><td>3p</td><td>3, 1</td><td>−1.51</td><td>1</td><td>1</td><td>12.5</td></tr>
+              <tr><td>3d</td><td>3, 2</td><td>−1.51</td><td>0</td><td>2</td><td>10.5</td></tr>
+              <tr><td>4f</td><td>4, 3</td><td>−0.85</td><td>0</td><td>3</td><td>18</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="ml" class="section has-note">
+        <h1>Why Machine Learning Cares</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A direction → its harmonics up to some degree</li>
+            <li>Rotate the molecule: features mix by known matrices</li>
+            <li>Build networks whose outputs rotate correctly</li>
+            <li>Full story: the Equivariant Networks chapter</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A molecule has no preferred orientation: rotate it, and its energy
+          should not change while the forces on its atoms should rotate along.
+          Networks such as NequIP and MACE build this in. For each pair of
+          neighboring atoms, they describe the direction between them by the
+          values of the spherical harmonics in that direction, grouped by
+          degree: one number for \( l = 0 \), three for \( l = 1 \), five for
+          \( l = 2 \), and so on. When the molecule rotates, each group mixes
+          by its Wigner matrix, exactly as in the rotation figure, so every
+          layer can be designed to commute with rotations. The network then
+          never has to learn rotational symmetry from data; it has it by
+          construction. The Equivariant Networks chapter builds this up step by
+          step.
+        </p>
+        <p class="takeaway">
+          Separating Laplace's equation in spherical coordinates gives the
+          spherical harmonics Y<sub>l</sub><sup>m</sup>, eigenfunctions of the
+          angular Laplacian with eigenvalue −l(l+1); single-valuedness around the
+          axis makes m an integer, and finiteness at the poles makes l an
+          integer with l ≥ |m|. In real form they are polynomials of degree l in
+          x, y, z with exactly l nodal lines, the s, p, d and f shapes. They are
+          orthonormal and complete, so any pattern on a sphere expands in them,
+          with coefficients given by integrals and a power spectrum per degree.
+          Rotation mixes harmonics only within a degree, by orthogonal Wigner
+          matrices, which makes them the natural language for rotation-aware
+          networks. For hydrogen, the same harmonics times radial functions
+          built from Laguerre polynomials give the orbitals, with energies
+          −13.6 eV / n², n − l − 1 radial nodes and l angular nodes.
+        </p>
+        <p class="refs">
+          <b>References:</b> Griffiths &amp; Schroeter, <i>Introduction to
+          Quantum Mechanics</i>, 3rd edition (2018), chapter 4 (spherical
+          coordinates, angular momentum and the hydrogen atom); Arfken, Weber
+          &amp; Harris, <i>Mathematical Methods for Physicists</i>, 7th edition
+          (2013), chapters 15–16 (Legendre functions, spherical harmonics and
+          rotations); Jackson, <i>Classical Electrodynamics</i>, 3rd edition
+          (1999), chapter 3; Condon &amp; Shortley, <i>The Theory of Atomic
+          Spectra</i> (1935); Atkins, de Paula &amp; Keeler, <i>Atkins' Physical
+          Chemistry</i>, 12th edition (2023), the chapter on atomic structure
+          (real orbitals and their names); Thomas et al., "Tensor field
+          networks", arXiv:1802.08219 (2018); Batzner et al., "E(3)-equivariant
+          graph neural networks for data-efficient and accurate interatomic
+          potentials" (NequIP), <i>Nature Communications</i> 13, 2453 (2022).
+        </p>
+        <nav class="page-nav">
+          <a href="../index.html#background">← Scientific ML</a>
+          <a href="../schrodinger/schrodinger.html">Next: The Schrödinger Equation →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="spherical-harmonics.js?v=20270101f"></script>
+  </body>
+</html>

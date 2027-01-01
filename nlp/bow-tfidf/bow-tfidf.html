@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bag of Words &amp; TF-IDF | AI Notes</title>
+    <meta name="description" content="Bag of words and TF-IDF from first principles: vocabularies, the term-document matrix, counts, binary features and n-grams, sparsity, dot products and cosine similarity, term frequency and inverse document frequency, document similarity and search, and the limits of counting words, with interactive visualizations." />
+    <meta property="og:title" content="Bag of Words &amp; TF-IDF: Counting Words and Cosine Similarity | AI Beyond the Surface" />
+    <meta property="og:description" content="Turn documents into vectors, weight rare words up and common words down, and watch cosine similarity find the right document." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .tp-input { width: 100%; box-sizing: border-box; font: 0.95rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.55); color: inherit; }
+      [data-theme="light"] .tp-input { background: #fff; border-color: rgba(15, 23, 42, 0.2); }
+      .corpus { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 16px; margin: 14px 0 6px; font-size: 0.9rem; line-height: 1.45; }
+      .corpus div { padding: 6px 10px; border-radius: 8px; background: rgba(148, 163, 184, 0.08); }
+      .corpus b { margin-right: 4px; }
+      .topic-fly { color: #38bdf8; } .topic-cook { color: #fbbf24; } .topic-ball { color: #4ade80; } .topic-space { color: #c084fc; } .topic-you { color: #f472b6; }
+      [data-theme="light"] .topic-fly { color: #0284c7; } [data-theme="light"] .topic-cook { color: #b45309; } [data-theme="light"] .topic-ball { color: #15803d; } [data-theme="light"] .topic-space { color: #7c3aed; } [data-theme="light"] .topic-you { color: #be185d; }
+      /* the term-document matrix */
+      .tdm-wrap { max-height: 430px; overflow: auto; margin: 12px 0; border-radius: 10px; }
+      table.tdm { border-collapse: separate; border-spacing: 2px; margin: 0 auto; font: 0.8rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.tdm th { position: sticky; top: 0; background: var(--tdm-head, #0f172a); padding: 4px 6px; font-weight: 600; z-index: 1; }
+      [data-theme="light"] table.tdm th { --tdm-head: #f1f5f9; }
+      table.tdm th.term, table.tdm td.term { text-align: right; padding-right: 10px; position: sticky; left: 0; background: var(--tdm-head, #0f172a); z-index: 2; }
+      [data-theme="light"] table.tdm td.term { --tdm-head: #f1f5f9; }
+      table.tdm td { min-width: 2.2em; height: 1.9em; text-align: center; border-radius: 4px; }
+      table.tdm td.z { opacity: 0.25; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .hit { background: rgba(250, 204, 21, 0.35); border-radius: 3px; padding: 0 2px; }
+      .viz-row.short > div { min-height: 360px; }
+      @media (max-width: 700px) { .viz-row.short > div { min-height: 300px; } }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Bag of Words</h2>
+      <a href="#vectors" class="nav">Documents as Vectors</a>
+      <a href="#bow" class="nav">The Bag of Words</a>
+      <a href="#cosine" class="nav">Cosine Similarity</a>
+      <a href="#tfidf" class="nav">TF-IDF</a>
+      <a href="#similar" class="nav">Similar Documents</a>
+      <a href="#search" class="nav">Searching</a>
+      <a href="#limits" class="nav">Limits</a>
+      <a href="../index.html#representing" class="nav back-link">← All Classical NLP</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Classical NLP</a>
+        <span>›</span>
+        <a href="../index.html#representing">Representing Text</a>
+        <span>›</span>
+        <span>Bag of Words &amp; TF-IDF</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="vectors" class="section has-note">
+        <h1>Bag of Words &amp; TF-IDF: Counting Words and Cosine Similarity</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Algorithms need numbers, not text</li>
+            <li>Vocabulary: every distinct term in the collection</li>
+            <li>A document becomes one number per term</li>
+            <li>Similar documents should get similar vectors</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Classifiers, clustering and search all work with vectors: lists of
+          numbers where "close" can be measured. So the first step for almost
+          any classical NLP system is to turn each piece of text into a vector.
+          This chapter builds the simplest and most durable way to do it, the
+          one behind spam filters, early search engines and many baselines that
+          are still hard to beat.
+        </p>
+        <p class="lead">
+          Some vocabulary first. A <b>document</b> is any unit of text we want
+          to treat as one item: an email, a review, a web page, a sentence. A
+          <b>collection</b> (or <b>corpus</b>) is a set of \( N \) documents. A
+          <b>term</b> is a token after the normalization from the Text Processing
+          chapter: here, a lowercased word. The <b>vocabulary</b>
+          \( V = \{ t_1, \dots, t_{|V|} \} \) is the set of all distinct terms
+          in the collection, and \( |V| \) is its size.
+        </p>
+        <p class="lead">
+          A document \( d \) then becomes a vector
+          \( \mathbf{x}_d \in \mathbb{R}^{|V|} \) with one entry per vocabulary
+          term. Stack these vectors side by side and you get the
+          <b>term-document matrix</b> \( X \), with a row for each term and a
+          column for each document. Everything in this chapter is a choice of
+          what number to put in each cell, and of how to compare two columns.
+        </p>
+        <p class="lead">The collection used throughout: twelve short documents on four topics. You can add a thirteenth of your own in the first figure.</p>
+        <div class="corpus" id="corpusList"></div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="bow" class="section has-note">
+        <h1>The Bag of Words</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Cell = how often the term occurs in the document</li>
+            <li>Word order is thrown away</li>
+            <li>Bigrams bring a little order back</li>
+            <li>The matrix is almost all zeros</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <b>bag of words</b> puts the simplest possible number in each
+          cell: the <b>term frequency</b> \( \mathrm{tf}_{t,d} \), the number of
+          times term \( t \) occurs in document \( d \). "Bag" is the
+          mathematical word for a set that allows repeats (a multiset): the
+          document is reduced to which words it contains and how often, with
+          their order thrown away. <i>The dog bit the man</i> and <i>the man
+          bit the dog</i> get exactly the same vector.
+        </p>
+        <p class="lead">Three common variations:</p>
+        <ul class="lead">
+          <li><b>Binary</b>: record only whether the term occurs (1) or not (0).
+            For short texts, presence often matters more than repetition.</li>
+          <li><b>Stop-word removal</b>: drop a fixed list of very frequent
+            function words (<i>the, and, of, to</i>), which appear in nearly
+            every document and say little about its topic.</li>
+          <li><b>n-grams</b>: an \( n \)-gram is a run of \( n \) consecutive
+            words. Adding <b>bigrams</b> (\( n = 2 \)) as extra terms keeps a
+            little word order: <i>not good</i> and <i>good food</i> become terms
+            of their own. The price is a much larger vocabulary.</li>
+        </ul>
+        <p class="lead">
+          Whatever the choice, the matrix is <b>sparse</b>: a document uses a
+          tiny fraction of the vocabulary, so nearly every cell is zero. A real
+          collection can have a vocabulary of hundreds of thousands of terms
+          while each document uses a few hundred. Programs therefore store only
+          the nonzero cells, as lists of (term, count) pairs per document.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The term-document matrix of the collection, with terms sorted by how
+            many documents contain them. Faded zeros are cells the document does
+            not use. Type a document of your own to add it as column 13; it is
+            also used in every figure below.
+          </p>
+          <div class="ctrl-row">
+            <label style="flex: 1 1 100%">your document (column 13) <input class="tp-input" id="youDoc" type="text" value="The pilot cooked rice in the galley during the long flight." spellcheck="false" maxlength="240" /></label>
+          </div>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">cells</span>
+              <button class="pill-btn active" data-bv="count">counts</button>
+              <button class="pill-btn" data-bv="binary">binary</button></span>
+            <span class="pill-group"><span class="lbl">stop words</span>
+              <button class="pill-btn active" data-bs="keep">kept</button>
+              <button class="pill-btn" data-bs="drop">removed</button></span>
+            <span class="pill-group"><span class="lbl">terms</span>
+              <button class="pill-btn active" data-bn="1">words</button>
+              <button class="pill-btn" data-bn="2">words + bigrams</button></span>
+          </div>
+          <div class="tdm-wrap"><table class="tdm" id="tdm"></table></div>
+          <p class="viz-caption below"><span class="readout" id="bowOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="cosine" class="section has-note">
+        <h1>Comparing Documents: Cosine Similarity</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Dot product: large when both use the same terms</li>
+            <li>But it also grows with document length</li>
+            <li>Cosine divides the length out: only direction counts</li>
+            <li>Counts are never negative, so cosine is in [0, 1]</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Two documents about the same topic use many of the same terms, so
+          their vectors have large entries in the same places. The <b>dot
+          product</b> \( \mathbf{u} \cdot \mathbf{v} = \sum_{i=1}^{|V|} u_i v_i \)
+          captures exactly that: each shared term adds the product of its two
+          counts, and a term used by only one document adds nothing.
+        </p>
+        <p class="lead">
+          The dot product has a flaw: it grows with length. Paste a document
+          next to itself and every count doubles, so its dot product with
+          anything doubles too, although it says nothing new. The fix is to
+          compare only <i>directions</i>. Write
+          \( \lVert \mathbf{u} \rVert = \sqrt{\mathbf{u} \cdot \mathbf{u}} \)
+          for the length (Euclidean <b>norm</b>) of a vector and \( \theta \)
+          for the angle between \( \mathbf{u} \) and \( \mathbf{v} \). The law
+          of cosines for the triangle with sides \( \mathbf{u} \),
+          \( \mathbf{v} \) and \( \mathbf{u} - \mathbf{v} \) says
+        </p>
+        <div class="math-center">
+          $$ \lVert \mathbf{u} - \mathbf{v} \rVert^2 = \lVert \mathbf{u} \rVert^2 + \lVert \mathbf{v} \rVert^2 - 2 \lVert \mathbf{u} \rVert \lVert \mathbf{v} \rVert \cos\theta , $$
+        </div>
+        <p class="lead">
+          while expanding the left side with the dot product gives
+          \( (\mathbf{u} - \mathbf{v}) \cdot (\mathbf{u} - \mathbf{v}) = \lVert \mathbf{u} \rVert^2 - 2\, \mathbf{u} \cdot \mathbf{v} + \lVert \mathbf{v} \rVert^2 \).
+          The two right sides must agree, so
+          \( \mathbf{u} \cdot \mathbf{v} = \lVert \mathbf{u} \rVert \lVert \mathbf{v} \rVert \cos\theta \),
+          and the <b>cosine similarity</b> is
+        </p>
+        <div class="math-center">
+          $$ \cos(\mathbf{u}, \mathbf{v}) = \frac{\mathbf{u} \cdot \mathbf{v}}{\lVert \mathbf{u} \rVert \, \lVert \mathbf{v} \rVert} = \frac{\sum_i u_i v_i}{\sqrt{\sum_i u_i^2}\, \sqrt{\sum_i v_i^2}} . $$
+        </div>
+        <p class="lead">
+          Multiplying \( \mathbf{u} \) by any positive number \( c \) multiplies
+          the top and the bottom by \( c \), so the cosine does not change: a
+          document pasted twice is exactly as similar as the original. Because
+          counts are never negative, the angle is at most 90°, so the cosine
+          runs from 0 (no terms in common) to 1 (same proportions of every
+          term). In practice each vector is divided by its length once, giving
+          a unit vector \( \hat{\mathbf{u}} = \mathbf{u} / \lVert \mathbf{u} \rVert \);
+          then the cosine is just a dot product, and since
+          \( \lVert \hat{\mathbf{u}} - \hat{\mathbf{v}} \rVert^2 = 2 - 2\cos \),
+          ranking by cosine and by distance between unit vectors give the same
+          order.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Two documents in a vocabulary of just two terms, so each is an arrow
+            in the plane. Change the counts. The dot product and the distance
+            react to length; the cosine reacts only to the angle.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">try</span>
+              <button class="pill-btn" data-cp="twice">B = A pasted twice</button>
+              <button class="pill-btn active" data-cp="share">partly shared</button>
+              <button class="pill-btn" data-cp="apart">nothing shared</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label>A: “flight” <span class="readout" id="ca1v"></span><input type="range" id="ca1" min="0" max="8" step="1" value="4" /></label>
+            <label>A: “recipe” <span class="readout" id="ca2v"></span><input type="range" id="ca2" min="0" max="8" step="1" value="1" /></label>
+            <label>B: “flight” <span class="readout" id="cb1v"></span><input type="range" id="cb1" min="0" max="8" step="1" value="2" /></label>
+            <label>B: “recipe” <span class="readout" id="cb2v"></span><input type="range" id="cb2" min="0" max="8" step="1" value="3" /></label>
+          </div>
+          <div class="viz-row short"><div id="cosPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="cosOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="tfidf" class="section has-note">
+        <h1>TF-IDF: Weighting Rare Terms Up</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Common terms are weak evidence; rare ones are strong</li>
+            <li>df: how many documents contain the term</li>
+            <li>idf = log(N / df): the surprise of seeing it</li>
+            <li>Weight = (dampened) tf × idf</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Raw counts treat every term alike, so the cosine between two
+          documents is dominated by <i>the</i>, <i>and</i> and <i>of</i>, which
+          every document shares. Stop lists remove the worst offenders, but the
+          problem is a matter of degree: <i>match</i> tells you more about a
+          document than <i>long</i>, and <i>goalkeeper</i> more than both.
+          <b>TF-IDF</b> fixes this by weighting each term by how informative it
+          is, with two factors.
+        </p>
+        <p class="lead">
+          <b>Term frequency, dampened.</b> A term used ten times is more
+          central to a document than one used once, but not ten times more. The
+          usual dampening is logarithmic:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{tf}'_{t,d} = \begin{cases} 1 + \log_{10} \mathrm{tf}_{t,d} &amp; \mathrm{tf}_{t,d} &gt; 0 \\ 0 &amp; \text{otherwise,} \end{cases} $$
+        </div>
+        <p class="lead">
+          so 1 occurrence gives 1, 10 give 2, and 100 give 3: each factor of ten
+          adds the same amount of evidence.
+        </p>
+        <p class="lead">
+          <b>Inverse document frequency.</b> The <b>document frequency</b>
+          \( \mathrm{df}_t \) is the number of documents that contain term
+          \( t \) at least once. A term in every document cannot tell documents
+          apart; a term in one document singles it out. Define
+        </p>
+        <div class="math-center">
+          $$ \mathrm{idf}_t = \log_{10} \frac{N}{\mathrm{df}_t} . $$
+        </div>
+        <p class="lead">
+          One way to see why this is the right shape: pick a document at random,
+          and the probability that it contains \( t \) is
+          \( p_t = \mathrm{df}_t / N \). Then
+          \( \mathrm{idf}_t = -\log p_t \), which is the <b>surprisal</b> of
+          that event in information theory: the less likely it is to see the
+          term, the more a sighting tells you. A term in all \( N \) documents
+          gets \( \log 1 = 0 \) and is ignored entirely; a term in a single
+          document gets the largest weight, \( \log N \). The logarithm keeps
+          the range modest: in a collection of a million documents, the rarest
+          term outweighs one found in every tenth document by a factor of 6, not
+          100,000.
+        </p>
+        <p class="lead">The weight of term \( t \) in document \( d \) is the product:</p>
+        <div class="math-center">
+          $$ w_{t,d} = \mathrm{tf}'_{t,d} \times \mathrm{idf}_t , $$
+        </div>
+        <p class="lead">
+          and documents are compared by the cosine of their weight vectors. Many
+          variants exist. A common one, used by the popular scikit-learn
+          library, smooths the idf as
+          \( \ln\frac{1 + N}{1 + \mathrm{df}_t} + 1 \): it acts as if one extra
+          document contained every term (so no division by zero for a query
+          term that occurs nowhere), and the +1 keeps terms found in every
+          document from vanishing completely.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The weights of one document's terms. Hover a bar for its tf, df and
+            idf. Switch idf off and the stop words rise to the top; switch it
+            on and they sink to zero while the topic words rise.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group" id="tfDocs"><span class="lbl">document</span></span>
+          </div>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">tf</span>
+              <button class="pill-btn" data-tf="raw">raw count</button>
+              <button class="pill-btn active" data-tf="log">1 + log tf</button>
+              <button class="pill-btn" data-tf="bin">binary</button></span>
+            <span class="pill-group"><span class="lbl">idf</span>
+              <button class="pill-btn" data-idf="none">none</button>
+              <button class="pill-btn active" data-idf="log">log N/df</button>
+              <button class="pill-btn" data-idf="smooth">smoothed</button></span>
+          </div>
+          <div class="viz-row short"><div id="tfPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="tfOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="similar" class="section has-note">
+        <h1>Which Documents Are Alike?</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Cosine between every pair of documents</li>
+            <li>With raw counts, shared stop words blur the topics</li>
+            <li>Stop lists and idf both help; together best</li>
+            <li>The basis of clustering and "more like this"</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          With one vector per document, we can compute the cosine between every
+          pair and lay the results out as a grid. If the representation is
+          good, documents on the same topic should be more similar to each other
+          than to documents on other topics, so the grid should show four
+          bright blocks along its diagonal (documents 1–3 on flying, 4–6 on
+          cooking, 7–9 on football, 10–12 on space). This grid is what
+          document clustering and "more like this" features are built on.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Cosine similarity between every pair of documents. Compare the three
+            weightings: the blocks along the diagonal are the four topics.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">vectors</span>
+              <button class="pill-btn" data-hm="count">raw counts</button>
+              <button class="pill-btn" data-hm="nostop">counts, stop words removed</button>
+              <button class="pill-btn" data-hm="tfidf">tf-idf</button>
+              <button class="pill-btn active" data-hm="both">tf-idf, stop words removed</button></span>
+          </div>
+          <div class="viz-row"><div id="hmPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="hmOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="search" class="section has-note">
+        <h1>Searching with TF-IDF</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A query is just a very short document</li>
+            <li>Rank documents by cosine with the query</li>
+            <li>Rare query words decide the ranking</li>
+            <li>No shared term, no score</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The same machinery gives a search engine. Treat the query as a tiny
+          document, remove its stop words, turn it into a tf-idf vector with the
+          collection's idf values, and rank every document by its cosine with the query. Only
+          terms the query and a document share contribute to the dot product,
+          each in proportion to its weight in both, so a rare query word that
+          matches counts for much more than a common one. This is the
+          <b>vector space model</b> of retrieval. The Information Retrieval
+          chapter shows how real engines make it fast with an inverted index,
+          and improve the weighting with BM25.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Type a query. Documents are ranked by cosine with it; matched terms
+            are highlighted. Compare raw counts with tf-idf on a query that
+            contains common words, such as the first preset.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">try</span>
+              <button class="pill-btn active" data-sq="the final of the season">the final of the season</button>
+              <button class="pill-btn" data-sq="golden crust">golden crust</button>
+              <button class="pill-btn" data-sq="delayed flight in fog">delayed flight in fog</button>
+              <button class="pill-btn" data-sq="food on a long mission">food on a long mission</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label style="flex: 1 1 100%">query <input class="tp-input" id="sqIn" type="text" value="the final of the season" spellcheck="false" maxlength="120" /></label>
+          </div>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">vectors</span>
+              <button class="pill-btn" data-sw="count">raw counts</button>
+              <button class="pill-btn active" data-sw="tfidf">tf-idf, stop words removed</button></span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>#</th><th>Document</th><th>Cosine</th></tr></thead>
+              <tbody id="sqTable"></tbody>
+            </table>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="sqOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="limits" class="section has-note">
+        <h1>What Counting Cannot See</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Order: "dog bites man" = "man bites dog"</li>
+            <li>Synonyms: car and automobile never match</li>
+            <li>Ambiguity: one "bank" for river and money</li>
+            <li>Still a strong, fast, explainable baseline</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Every term is its own dimension, unrelated to every other. That is the
+          source of the method's three blind spots. <b>Word order</b> is lost
+          beyond what n-grams keep, so negation and who-did-what-to-whom are
+          invisible. <b>Synonyms</b> share nothing: a document about a
+          <i>car</i> has cosine 0 with a query for <i>automobile</i>.
+          <b>Ambiguous words</b> (polysemy) are merged: <i>bank</i> counts the
+          same in a river story and a money story. Try two queries in the search
+          figure: <i>meal</i> finds nothing, although three documents are
+          recipes, because none of them uses that exact word; and
+          <i>astronaut</i> misses document 11, which says <i>astronauts</i>,
+          unless the terms are stemmed first (the Text Processing chapter).
+        </p>
+        <p class="lead">
+          The rest of this section of the site fixes these one at a time: BM25
+          refines the weighting; topic models and LSA (with the SVD) let
+          documents match through shared <i>themes</i> instead of shared words;
+          and word embeddings give each word a dense vector in which synonyms
+          lie close together. Yet tf-idf with a linear classifier or a cosine
+          search remains a serious baseline: it needs no training, scales to
+          millions of documents, and every score can be explained term by term.
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Cell value</th><th>Formula</th><th>Good for</th></tr></thead>
+            <tbody>
+              <tr><td>Count</td><td>tf<sub>t,d</sub></td><td>Language models, Naive Bayes</td></tr>
+              <tr><td>Binary</td><td>1 if tf<sub>t,d</sub> &gt; 0</td><td>Short texts, presence features</td></tr>
+              <tr><td>Log tf</td><td>1 + log tf<sub>t,d</sub></td><td>Dampening repeated terms</td></tr>
+              <tr><td>TF-IDF</td><td>(1 + log tf) × log(N / df)</td><td>Search, similarity, linear classifiers</td></tr>
+              <tr><td>Unit length</td><td>w / ‖w‖</td><td>Making cosine a plain dot product</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="takeaway">
+          The bag of words turns a document into a vector with one entry per
+          vocabulary term, holding how often that term occurs, and discards word
+          order. Documents are compared by the cosine of the angle between their
+          vectors, which follows from the law of cosines and ignores length.
+          TF-IDF reweights each entry by a dampened term frequency times the
+          inverse document frequency log(N / df), the surprisal of seeing the
+          term, so that rare, topical terms dominate and terms found everywhere
+          count for nothing. The same vectors support document similarity,
+          clustering and ranked search; their blind spots (order, synonyms,
+          ambiguity) motivate BM25, topic models and word embeddings.
+        </p>
+        <p class="refs">
+          <b>References:</b> Jurafsky &amp; Martin, <i>Speech and Language
+          Processing</i>, 3rd edition draft (2026), the chapter on vector
+          semantics (term-document matrices, cosine, tf-idf); Manning, Raghavan
+          &amp; Schütze, <i>Introduction to Information Retrieval</i> (2008),
+          chapter 6 (term weighting and the vector space model); Luhn, "A
+          statistical approach to mechanized encoding and searching of literary
+          information", <i>IBM Journal of Research and Development</i> 1(4)
+          (1957); Spärck Jones, "A statistical interpretation of term
+          specificity and its application in retrieval", <i>Journal of
+          Documentation</i> 28(1), 11–21 (1972); Salton, Wong &amp; Yang, "A
+          vector space model for automatic indexing", <i>Communications of the
+          ACM</i> 18(11), 613–620 (1975); Salton &amp; Buckley, "Term-weighting
+          approaches in automatic text retrieval", <i>Information Processing
+          &amp; Management</i> 24(5), 513–523 (1988); scikit-learn
+          documentation, <code>TfidfVectorizer</code>.
+        </p>
+        <nav class="page-nav">
+          <a href="../edit-distance/edit-distance.html">← Edit Distance &amp; Spelling Correction</a>
+          <a href="../retrieval/retrieval.html">Next: Information Retrieval &amp; BM25 →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="bow-tfidf.js?v=20270101f"></script>
+  </body>
+</html>

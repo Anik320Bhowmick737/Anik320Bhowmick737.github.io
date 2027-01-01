@@ -172,6 +172,31 @@
     },
   };
 
+  /* Scientific ML: planets on Kepler orbits around a star (each moves by Kepler's equation) */
+  const sciml = {
+    rgb: "125,211,252", rgbL: "30,64,175", rgb2: "252,211,77", rgb2L: "180,83,9",
+    init() {},
+    draw(t, a) {
+      const c = light() ? this.rgbL : this.rgb, c2 = light() ? this.rgb2L : this.rgb2;
+      const cx = W * 0.5, cy = H * 0.5, R = Math.min(W, H);
+      const orbits = [[0.42, 0.55, 0.35, 0.9], [0.26, 0.2, -0.6, 1.6], [0.6, 0.72, 0.9, 0.45]];
+      orbits.forEach(([aa, e, rot, w], k) => {
+        const A = aa * R, B = A * Math.sqrt(1 - e * e), cr = Math.cos(rot), sr = Math.sin(rot);
+        const at = (E) => { const x = A * (Math.cos(E) - e), y = B * Math.sin(E); return [cx + x * cr - y * sr, cy + x * sr + y * cr]; };
+        ctx.strokeStyle = col(c, 0.18 * a); ctx.lineWidth = 1.5; ctx.beginPath();
+        for (let i = 0; i <= 120; i++) { const [x, y] = at((2 * Math.PI * i) / 120); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        ctx.stroke();
+        // mean anomaly grows steadily; solve M = E - e sin E for the eccentric anomaly E
+        const M = (t * w * 0.35 + k * 2) % (2 * Math.PI);
+        let E = M;
+        for (let i = 0; i < 8; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+        const [px, py] = at(E);
+        ctx.fillStyle = col(c, 0.55 * a); ctx.beginPath(); ctx.arc(px, py, 5 + 2 * k % 3, 0, 2 * Math.PI); ctx.fill();
+      });
+      ctx.fillStyle = col(c2, 0.5 * a); ctx.beginPath(); ctx.arc(cx, cy, 12, 0, 2 * Math.PI); ctx.fill();
+    },
+  };
+
   /* 6. Reinforcement learning: an agent explores a grid world and finds the reward */
   const rl = {
     rgb: "167,139,250", rgbL: "109,40,217",
@@ -309,7 +334,7 @@
     },
   };
 
-  const scenes = [foundations, vision, nlp, deep, speech, rl, causal, practice, classicai];
+  const scenes = [foundations, vision, nlp, deep, speech, sciml, rl, causal, practice, classicai];
   const n = scenes.length, wrap = (d) => ((d % n) + n + n / 2) % n - n / 2;
   let last = performance.now();
   function frame(now) {

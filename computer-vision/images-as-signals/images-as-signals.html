@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Images as Signals | AI Notes</title>
+    <meta name="description" content="Digital images from first principles: an image as a function, sampling and quantization, aliasing, RGB, HSV and CIELAB color spaces, luma, sRGB gamma and linear light, histograms and the cumulative distribution, point operations and lookup tables, contrast stretching, histogram equalization and CLAHE, with interactive visualizations." />
+    <meta property="og:title" content="Images as Signals: Pixels, Color, Histograms and Contrast | AI Beyond the Surface" />
+    <meta property="og:description" content="See what a computer actually stores for a picture, why 128 is not half as bright as 255, and how histogram equalization and CLAHE stretch contrast." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .img-row { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin-top: 20px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; flex: 0 1 300px; min-width: 0; }
+      .img-row figcaption { font-size: 0.88rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 300px; aspect-ratio: 1 / 1; image-rendering: pixelated; border-radius: 10px; display: block; cursor: crosshair; background: #000; }
+      canvas.strip { width: 100%; height: 44px; image-rendering: pixelated; border-radius: 8px; display: block; }
+      .strip-lbl { font-size: 0.88rem; opacity: 0.85; margin: 10px 0 4px; }
+      /* the pixel-value grid */
+      table.pix { border-collapse: separate; border-spacing: 2px; margin: 0 auto; font: 0.72rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.pix td { width: 2.6em; height: 2.2em; text-align: center; border-radius: 4px; padding: 0; }
+      .pix-wrap { overflow-x: auto; }
+      .swatches { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 18px; }
+      .swatch { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.85rem; opacity: 0.95; }
+      .swatch > div, .swatch > canvas { width: 140px; height: 140px; border-radius: 10px; }
+      .swatches { flex-wrap: nowrap; }
+      .viz-row.short > div { min-height: 320px; }
+      @media (max-width: 700px) { .viz-row.short > div { min-height: 280px; } .swatch > div, .swatch > canvas { width: 96px; height: 96px; } }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Images as Signals</h2>
+      <a href="#image" class="nav">An Image Is a Function</a>
+      <a href="#sampling" class="nav">Sampling &amp; Quantization</a>
+      <a href="#color" class="nav">Color Spaces</a>
+      <a href="#gamma" class="nav">Gamma &amp; Linear Light</a>
+      <a href="#histogram" class="nav">Histograms</a>
+      <a href="#point" class="nav">Point Operations</a>
+      <a href="#equalize" class="nav">Histogram Equalization</a>
+      <a href="#clahe" class="nav">CLAHE</a>
+      <a href="../index.html#images" class="nav back-link">← All Classical CV</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Classical CV</a>
+        <span>›</span>
+        <a href="../index.html#images">Images &amp; Filtering</a>
+        <span>›</span>
+        <span>Images as Signals</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="image" class="section has-note">
+        <h1>Images as Signals: Pixels, Color, Histograms and Contrast</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>An image is a function from position to brightness</li>
+            <li>A digital image samples it on a grid</li>
+            <li>Each sample is stored as a small integer</li>
+            <li>Color images store three numbers per pixel</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          To a computer, a photograph is not a scene: it is a table of numbers.
+          This chapter is about what those numbers mean, because every
+          algorithm later in Classical CV (and every convolutional network)
+          starts from them.
+        </p>
+        <p class="lead">
+          Mathematically, a grayscale image is a <b>function</b>
+          \( f(x, y) \) that gives a brightness, called the <b>intensity</b>,
+          for every point \( (x, y) \) of the image plane. The light arriving at
+          a camera sensor is such a function, defined at every point and taking
+          any real value. A camera turns it into something finite in two steps,
+          the subject of the next section: it measures \( f \) only at the
+          points of a grid (<b>sampling</b>), and it rounds each measurement to
+          one of a fixed set of levels (<b>quantization</b>). The result is a
+          <b>digital image</b> \( f[m, n] \), an array with \( M \) rows and
+          \( N \) columns; square brackets mark a function of integer indices.
+          Each entry is a <b>pixel</b> (picture element).
+        </p>
+        <p class="lead">
+          Calling an image a <b>signal</b> means treating it the way engineers
+          treat sound: a quantity that varies, here over space rather than over
+          time. That view is what lets later chapters talk about
+          <i>frequencies</i> in an image, <i>filtering</i> it, and
+          <i>sampling</i> it without artifacts. A color image is three such
+          functions at once, one for each of red, green and blue.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="sampling" class="section has-note">
+        <h1>Sampling and Quantization</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Sampling: how many pixels; quantization: how many levels</li>
+            <li>b bits give 2<sup>b</sup> levels; 8 bits give 256</li>
+            <li>Too few levels: false contours (banding)</li>
+            <li>Detail finer than the grid aliases</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Sampling</b> picks the grid. With a spacing \( \Delta \) between
+          neighboring samples, the pixel in row \( m \), column \( n \) records
+          the scene near \( (n\Delta, m\Delta) \). A real sensor does not read
+          one exact point: each sensor cell collects the light falling on its
+          small square, so a pixel is close to the <i>average</i> of
+          \( f \) over that square. The number of samples (for example
+          \( 4000 \times 3000 \), twelve megapixels) is the image's
+          <b>spatial resolution</b>.
+        </p>
+        <p class="lead">
+          <b>Quantization</b> picks the levels. With \( b \) bits per value
+          there are \( L = 2^b \) levels, numbered \( 0, 1, \dots, L-1 \).
+          A measured intensity \( v \) scaled to \( [0, 1] \) is stored as the
+          nearest level:
+        </p>
+        <div class="math-center">
+          $$ f[m, n] = \operatorname{round}\big( (L - 1)\, v \big), \qquad L = 2^b . $$
+        </div>
+        <p class="lead">
+          Almost all ordinary images use \( b = 8 \): 256 levels from 0 (black)
+          to 255 (white), one byte per value, three bytes per color pixel. With
+          too few levels, a smooth gradient such as a sky breaks into visible
+          steps called <b>false contours</b> or <b>banding</b>, because
+          neighboring pixels that should differ slightly are rounded to the
+          same level, then jump together to the next.
+        </p>
+        <p class="lead">
+          Sampling too coarsely causes a subtler problem. A pattern that repeats
+          faster than once every two pixels cannot be represented on the grid,
+          and instead of vanishing it shows up as a false, coarser pattern: this
+          is <b>aliasing</b>. Averaging over each cell before sampling (what a
+          sensor cell does naturally) blurs such detail into a flat gray, which
+          is the honest answer when the grid is too coarse to show it. Reading
+          only one point per cell does not, and the fence in the figure turns
+          into stripes that are not there. The Fourier chapter makes "faster
+          than once every two pixels" exact.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A scene drawn in code at 256 × 256, sampled and quantized. Lower the
+            resolution and watch the fence alias when each cell is read at one
+            point. Lower the bits and watch the sky band. Click the picture to
+            read the actual numbers around that spot: the grid shows each
+            pixel's stored gray level.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">pixels per side</span>
+              <button class="pill-btn active" data-sr="256">256</button>
+              <button class="pill-btn" data-sr="64">64</button>
+              <button class="pill-btn" data-sr="32">32</button>
+              <button class="pill-btn" data-sr="16">16</button>
+              <button class="pill-btn" data-sr="8">8</button></span>
+            <span class="pill-group"><span class="lbl">bits per value</span>
+              <button class="pill-btn active" data-qb="8">8</button>
+              <button class="pill-btn" data-qb="4">4</button>
+              <button class="pill-btn" data-qb="3">3</button>
+              <button class="pill-btn" data-qb="2">2</button>
+              <button class="pill-btn" data-qb="1">1</button></span>
+            <span class="pill-group"><span class="lbl">each cell is</span>
+              <button class="pill-btn active" data-sm="avg">averaged</button>
+              <button class="pill-btn" data-sm="pt">read at one point</button></span>
+          </div>
+          <div class="img-row">
+            <figure><canvas class="img" id="sqImg" width="256" height="256"></canvas><figcaption>the stored image (click it)</figcaption></figure>
+            <figure><div class="pix-wrap"><table class="pix" id="sqPix"></table></div><figcaption id="sqPixCap">gray values around the clicked spot</figcaption></figure>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="sqOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="color" class="section has-note">
+        <h1>Color Spaces</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>RGB: how much red, green and blue light</li>
+            <li>HSV: hue, saturation, value; easy to reason about</li>
+            <li>CIELAB: distances roughly match perceived differences</li>
+            <li>Gray = a weighted sum, green counts most</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The human eye has three kinds of color-sensitive cells, most sensitive
+          to long, medium and short wavelengths. So three numbers are enough to
+          describe any color we can see, and a <b>color space</b> is a choice of
+          which three numbers. Different spaces make different questions easy.
+        </p>
+        <p class="lead">
+          <b>RGB</b> is what cameras and screens use: the amounts \( R, G, B \)
+          of red, green and blue light to mix, each in \( [0, 255] \) (or
+          \( [0, 1] \) after dividing by 255). It is convenient for hardware and
+          awkward for people: "a slightly darker, less vivid orange" does not
+          correspond to any simple change of \( R, G, B \).
+        </p>
+        <p class="lead">
+          <b>HSV</b> rearranges RGB into three quantities people do reason
+          with. With \( R, G, B \in [0, 1] \), let
+          \( \max \) and \( \min \) be the largest and smallest of the three:
+        </p>
+        <div class="math-center">
+          $$ V = \max, \qquad S = \frac{\max - \min}{\max} \;\; (S = 0 \text{ if } \max = 0), $$
+        </div>
+        <p class="lead">
+          <b>Value</b> \( V \) is the strongest channel (how bright);
+          <b>saturation</b> \( S \) is how far the color is from gray (0 for any
+          gray, 1 when one channel is zero); and <b>hue</b> \( H \) is an angle
+          around a color wheel (0° red, 120° green, 240° blue), found from which
+          channel is largest: if it is \( R \),
+          \( H = 60° \cdot \frac{G - B}{\max - \min} \) (plus 360° if negative),
+          and similarly for \( G \) and \( B \) with offsets of 120° and 240°.
+          Hue is undefined for grays. Segmenting "the red things" is often just
+          a threshold on \( H \) and \( S \).
+        </p>
+        <p class="lead">
+          <b>CIELAB</b> (written \( L^*a^*b^* \)) was designed so that equal
+          distances mean roughly equal <i>perceived</i> differences. \( L^* \)
+          is <b>lightness</b> from 0 to 100; \( a^* \) runs from green
+          (negative) to magenta-red (positive); \( b^* \) from blue (negative) to
+          yellow (positive). It is computed in three steps: undo the gamma
+          encoding of RGB (next section) to get linear values; multiply by a
+          fixed 3 × 3 matrix to get the standard CIE \( XYZ \) coordinates, of
+          which \( Y \) is the luminance; then apply a cube root, which mimics
+          the eye's compressive response:
+        </p>
+        <div class="math-center">
+          $$ L^* = 116\, g\!\left(\tfrac{Y}{Y_n}\right) - 16, \quad a^* = 500\left[ g\!\left(\tfrac{X}{X_n}\right) - g\!\left(\tfrac{Y}{Y_n}\right) \right], \quad b^* = 200\left[ g\!\left(\tfrac{Y}{Y_n}\right) - g\!\left(\tfrac{Z}{Z_n}\right) \right], $$
+        </div>
+        <p class="lead">
+          where \( (X_n, Y_n, Z_n) \) is the reference white and
+          \( g(t) = t^{1/3} \), replaced by a straight line for very small
+          \( t \) so the slope stays finite at black. The Euclidean distance
+          \( \Delta E \) between two Lab colors is a first measure of how
+          different they look; a \( \Delta E \) near 2 is about the smallest
+          difference most people notice.
+        </p>
+        <p class="lead">
+          Finally, <b>converting to gray</b>. The eye is far more sensitive to
+          green than to blue, so a plain average of \( R, G, B \) makes blues
+          too bright and greens too dark. Video standards define a weighted sum
+          called <b>luma</b>, \( Y' \) (the prime marks that it is computed
+          from gamma-encoded values):
+        </p>
+        <div class="math-center">
+          $$ Y'_{601} = 0.299\,R' + 0.587\,G' + 0.114\,B', \qquad Y'_{709} = 0.2126\,R' + 0.7152\,G' + 0.0722\,B' . $$
+        </div>
+        <p class="lead">
+          The first weights come from the standard for older television (BT.601)
+          and are what most libraries use for "convert to grayscale"; the second
+          from HDTV (BT.709), whose primaries match today's sRGB screens.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Pick a channel to see it alone. Lightness-like channels are shown as
+            gray; hue is shown at full saturation and value so you can read the
+            angle as a color; a* and b* are shown as the color they push toward. Click the picture to read one pixel in every space.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">RGB</span>
+              <button class="pill-btn" data-ch="r">R</button>
+              <button class="pill-btn" data-ch="g">G</button>
+              <button class="pill-btn" data-ch="b">B</button></span>
+            <span class="pill-group"><span class="lbl">HSV</span>
+              <button class="pill-btn active" data-ch="h">H</button>
+              <button class="pill-btn" data-ch="s">S</button>
+              <button class="pill-btn" data-ch="v">V</button></span>
+            <span class="pill-group"><span class="lbl">CIELAB</span>
+              <button class="pill-btn" data-ch="L">L*</button>
+              <button class="pill-btn" data-ch="a">a*</button>
+              <button class="pill-btn" data-ch="bb">b*</button></span>
+            <span class="pill-group"><span class="lbl">gray</span>
+              <button class="pill-btn" data-ch="y601">luma (BT.601)</button>
+              <button class="pill-btn" data-ch="avg">plain average</button></span>
+          </div>
+          <div class="img-row">
+            <figure><canvas class="img" id="cImg" width="256" height="256"></canvas><figcaption>the color image (click it)</figcaption></figure>
+            <figure><canvas class="img" id="cCh" width="256" height="256"></canvas><figcaption id="cChCap"></figcaption></figure>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="cOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="gamma" class="section has-note">
+        <h1>Gamma and Linear Light</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Stored values are not proportional to light</li>
+            <li>sRGB: roughly value<sup>2.2</sup> gives the light</li>
+            <li>Gray 128 emits only about 22% of white's light</li>
+            <li>Average, blend and resize in linear light</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Our perception of brightness is compressive: going from 1% to 2% of
+          white's light looks like a big step, while 91% to 92% is invisible.
+          If 8-bit values were proportional to light, most of the 256 levels
+          would be spent on bright shades we cannot tell apart and the dark end
+          would band. So images are stored <b>gamma-encoded</b>: the stored
+          value \( V' \) is roughly the light intensity raised to the power
+          \( 1/2.2 \), which spends the levels evenly in <i>perceived</i>
+          brightness.
+        </p>
+        <p class="lead">
+          The standard for ordinary images and screens, <b>sRGB</b>, defines the
+          decoding exactly. With \( V' \in [0, 1] \) the stored value and
+          \( V \) the <b>linear</b> value (proportional to emitted light):
+        </p>
+        <div class="math-center">
+          $$ V = \begin{cases} \dfrac{V'}{12.92} &amp; V' \le 0.04045 \\[6pt] \left( \dfrac{V' + 0.055}{1.055} \right)^{2.4} &amp; V' &gt; 0.04045 \end{cases} $$
+        </div>
+        <p class="lead">
+          The short straight segment near black avoids an infinite slope at
+          zero; overall the curve is very close to \( V = V'^{\,2.2} \). One
+          consequence surprises almost everyone: the stored value 128, the
+          middle of the range, decodes to \( V \approx 0.22 \), only about a
+          fifth of white's light. Half of white's light is stored as about 188.
+        </p>
+        <p class="lead">
+          This matters whenever an algorithm <i>adds</i> light. Averaging two
+          pixels, blurring, resizing and blending all model light mixing, and
+          light adds linearly. Done directly on stored values, they come out too
+          dark: the average of black and white becomes 128 instead of the
+          correct 188, and a blend from red to green passes through a muddy
+          brown. The correct recipe is to decode to linear, do the arithmetic,
+          and encode again. Many image libraries skip this for speed; knowing
+          it explains a lot of subtly dark edges.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: the sRGB curve from stored value to light. Right: a matching
+            test. The checkerboard is half black, half white pixels, so it sends
+            out exactly half of white's light. On a high-resolution screen the squares
+            are too small to see and it already looks flat gray; otherwise step
+            back from the screen until they merge. Keep the browser zoom at 100%,
+            since zooming stretches the squares and changes how they look. Then
+            drag the slider until the patch beside it looks equally bright. Below: a blend computed on stored values versus
+            in linear light.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">blend</span>
+              <button class="pill-btn active" data-bl="rg">red → green</button>
+              <button class="pill-btn" data-bl="by">blue → yellow</button>
+              <button class="pill-btn" data-bl="kw">black → white</button></span>
+          </div>
+          <div class="viz-row short">
+            <div id="gPlot"></div>
+            <div>
+              <div class="swatches">
+                <div class="swatch"><canvas id="gChecker"></canvas>checkerboard (50% light)</div>
+                <div class="swatch"><div id="gPatch"></div><span>your gray: <span class="readout" id="gPatchVal"></span></span></div>
+              </div>
+              <div class="ctrl-row">
+                <label style="min-width: 220px">stored value of your gray<input type="range" id="gMatch" min="0" max="255" step="1" value="128" /></label>
+              </div>
+              <div class="ctrl-row">
+                <button class="pill-btn" data-gm="128">try 128 (half the numbers)</button>
+                <button class="pill-btn" data-gm="188">try 188 (half the light)</button>
+              </div>
+              <p class="viz-caption below"><span class="readout" id="gMatchOut"></span></p>
+            </div>
+          </div>
+          <p class="strip-lbl">averaged as stored values</p>
+          <canvas class="strip" id="gNaive" width="512" height="1"></canvas>
+          <p class="strip-lbl">averaged in linear light (decode, mix, encode)</p>
+          <canvas class="strip" id="gLin" width="512" height="1"></canvas>
+          <p class="viz-caption below"><span class="readout" id="gOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="histogram" class="section has-note">
+        <h1>Histograms</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>h(k): how many pixels have intensity k</li>
+            <li>Normalized, it is a probability distribution</li>
+            <li>The CDF: fraction of pixels at or below k</li>
+            <li>It forgets where pixels are</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For a grayscale image with \( M N \) pixels and levels
+          \( 0, \dots, L - 1 \), the <b>histogram</b> counts how many pixels take
+          each level:
+        </p>
+        <div class="math-center">
+          $$ h(k) = \#\{ (m, n) : f[m, n] = k \}, \qquad p(k) = \frac{h(k)}{M N}, \qquad c(k) = \sum_{j=0}^{k} p(j) . $$
+        </div>
+        <p class="lead">
+          Dividing by the number of pixels gives \( p(k) \), the
+          <b>normalized histogram</b>: the probability that a pixel chosen at
+          random has intensity \( k \). Its running sum \( c(k) \) is the
+          <b>cumulative distribution function</b> (CDF), the fraction of pixels
+          at or below \( k \); it rises from \( p(0) \) to exactly 1. The
+          histogram's mean \( \mu = \sum_k k\, p(k) \) is the average
+          brightness, and its standard deviation
+          \( \sigma = \sqrt{\sum_k (k - \mu)^2 p(k)} \) is a simple measure of
+          contrast.
+        </p>
+        <p class="lead">
+          The shape tells you at a glance how an image was exposed: piled up on
+          the left, underexposed; on the right, overexposed; squeezed into a
+          narrow band in the middle, low contrast (haze, fog); two separate
+          humps, a scene with a bright and a dark part. What it cannot tell you
+          is where anything is. Shuffle the pixels into noise and the histogram
+          does not change at all, which is both its weakness and, for the
+          operations below, its strength.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The gray histogram (bars) and CDF (line) of four versions of the
+            scene. Try "shuffle the pixels": the picture becomes noise, and the
+            histogram stays exactly the same.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">scene</span>
+              <button class="pill-btn active" data-hs="normal">normal</button>
+              <button class="pill-btn" data-hs="hazy">hazy</button>
+              <button class="pill-btn" data-hs="dark">underexposed</button>
+              <button class="pill-btn" data-hs="backlit">backlit</button></span>
+            <span class="pill-group"><span class="lbl">pixels</span>
+              <button class="pill-btn active" data-hp="keep">in place</button>
+              <button class="pill-btn" data-hp="shuffle">shuffle the pixels</button></span>
+          </div>
+          <div class="viz-row short">
+            <div style="flex: 0 1 300px; display: flex; align-items: center; justify-content: center"><canvas class="img" id="hImg" width="256" height="256"></canvas></div>
+            <div id="hPlot"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="hOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="point" class="section has-note">
+        <h1>Point Operations</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Each output pixel depends only on the same input pixel</li>
+            <li>So any point operation is a 256-entry lookup table</li>
+            <li>Its slope is the local contrast gain</li>
+            <li>Many inputs can merge; none can split</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A <b>point operation</b> changes each pixel using only its own value:
+          \( g[m, n] = T\big(f[m, n]\big) \) for some function \( T \), the
+          <b>transfer function</b>. Because there are only 256 possible inputs,
+          \( T \) can be computed once for each and stored as a
+          <b>lookup table</b> (LUT); applying it to a photo of any size is one
+          table read per pixel. Brightness, contrast, curves and levels in photo
+          editors are all point operations.
+        </p>
+        <p class="lead">The common ones, with \( L - 1 = 255 \) and results clipped to \( [0, 255] \):</p>
+        <ul class="lead">
+          <li><b>Brightness</b>: \( T(r) = r + \beta \) shifts the histogram
+            sideways.</li>
+          <li><b>Contrast</b>: \( T(r) = \alpha (r - 128) + 128 \) stretches
+            (\( \alpha &gt; 1 \)) or squeezes (\( \alpha &lt; 1 \)) it around
+            the middle.</li>
+          <li><b>Negative</b>: \( T(r) = 255 - r \) mirrors it.</li>
+          <li><b>Gamma</b> (power law): \( T(r) = 255\,(r / 255)^{\gamma} \);
+            \( \gamma &lt; 1 \) brightens the shadows, \( \gamma &gt; 1 \)
+            darkens them, while 0 and 255 stay fixed.</li>
+          <li><b>Logarithm</b>: \( T(r) = \frac{255}{\ln 256} \ln(1 + r) \),
+            a strong shadow boost, used for images with a huge range such as
+            Fourier spectra.</li>
+          <li><b>Threshold</b>: \( T(r) = 255 \) if \( r \ge t \), else 0: the
+            simplest segmentation.</li>
+        </ul>
+        <p class="lead">
+          One way to read any transfer curve: its <b>slope</b> is the contrast
+          gain. Two input levels that differ by a small \( \delta \) come out
+          differing by about \( T'(r)\, \delta \). Where the curve is steep,
+          differences are magnified; where it is flat, they are squashed,
+          possibly to nothing. What happens to the histogram follows: the pixels
+          of input level \( k \) all move together to level \( T(k) \), so
+        </p>
+        <div class="math-center">
+          $$ p_g(s) = \sum_{k \,:\, T(k) = s} p_f(k) . $$
+        </div>
+        <p class="lead">
+          Several input levels can merge into one output level, but one input
+          level can never split into two, so a point operation can only lose
+          distinct levels, never create them. Stretch contrast a lot and the
+          histogram becomes a comb with gaps.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Choose an operation and move its parameter. Left: the transfer curve
+            T, drawn over the input histogram. Right: the histograms before
+            (gray) and after (blue).
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">operation</span>
+              <button class="pill-btn" data-po="bright">brightness</button>
+              <button class="pill-btn active" data-po="contrast">contrast</button>
+              <button class="pill-btn" data-po="neg">negative</button>
+              <button class="pill-btn" data-po="gamma">gamma</button>
+              <button class="pill-btn" data-po="log">log</button>
+              <button class="pill-btn" data-po="thresh">threshold</button></span>
+            <span class="pill-group"><span class="lbl">scene</span>
+              <button class="pill-btn" data-ps="normal">normal</button>
+              <button class="pill-btn active" data-ps="hazy">hazy</button>
+              <button class="pill-btn" data-ps="dark">underexposed</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label id="poLbl" style="min-width: 240px">parameter <span class="readout" id="poVal"></span><input type="range" id="poP" min="0" max="1000" step="1" value="500" /></label>
+          </div>
+          <div class="img-row">
+            <figure><canvas class="img" id="poIn" width="256" height="256"></canvas><figcaption>input f</figcaption></figure>
+            <figure><canvas class="img" id="poOutImg" width="256" height="256"></canvas><figcaption>output g = T(f)</figcaption></figure>
+          </div>
+          <div class="viz-row short">
+            <div id="poCurve"></div>
+            <div id="poHist"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="poOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="equalize" class="section has-note">
+        <h1>Contrast Stretching and Histogram Equalization</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Stretching: map the used range onto the full range</li>
+            <li>Equalization: use the CDF itself as T</li>
+            <li>It makes the histogram (nearly) flat</li>
+            <li>Steep where pixels are common</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A hazy image uses only a narrow band of levels. The simplest fix is a
+          <b>contrast stretch</b>: pick a low and a high level \( a \) and
+          \( b \) (say the darkest and brightest 1% of pixels, so a few stray
+          pixels do not decide) and map \( [a, b] \) linearly onto
+          \( [0, 255] \):
+          \( T(r) = 255\, \frac{r - a}{b - a} \), clipped. It is a contrast
+          operation with its parameters chosen from the histogram.
+        </p>
+        <p class="lead">
+          <b>Histogram equalization</b> goes further and chooses the whole
+          curve. Think of intensity as a continuous value \( r \in [0, 1] \)
+          with probability density \( p_r(r) \), and use the CDF itself as the
+          transfer function:
+        </p>
+        <div class="math-center">
+          $$ s = T(r) = \int_0^r p_r(w)\, dw . $$
+        </div>
+        <p class="lead">
+          Why this gives a flat histogram: \( T \) never decreases (it adds up a
+          density, which is never negative) and runs from 0 to 1. Take any
+          output level \( s = T(r) \). Since \( T \) preserves order, a pixel's
+          output is at most \( s \) exactly when its input is at most \( r \):
+        </p>
+        <div class="math-center">
+          $$ P(S \le s) = P\big(T(R) \le T(r)\big) = P(R \le r) = T(r) = s . $$
+        </div>
+        <p class="lead">
+          (The second-to-last step is the definition of \( T \) as the CDF.) A
+          variable whose CDF is \( P(S \le s) = s \) on \( [0, 1] \) is
+          <b>uniform</b>: differentiating gives density \( p_s(s) = 1 \). Every
+          output level is equally likely, so the output histogram is flat and
+          the image uses the whole range evenly. It also fits the slope rule
+          above: \( T'(r) = p_r(r) \), so the curve is steepest, and contrast
+          boosted most, exactly at the intensities where most pixels lie.
+        </p>
+        <p class="lead">
+          For a digital image the integral becomes the discrete CDF:
+        </p>
+        <div class="math-center">
+          $$ s_k = \operatorname{round}\big( (L - 1)\, c(k) \big) = \operatorname{round}\Big( (L - 1) \sum_{j=0}^{k} p(j) \Big) . $$
+        </div>
+        <p class="lead">
+          The discrete result is only <i>roughly</i> flat: all pixels of one
+          input level must go to the same output level (a point operation
+          cannot split a level), so a level holding 10% of the image stays a
+          10% spike, just moved. What becomes uniform is the CDF, which is now
+          close to a straight diagonal.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Original, stretched, and equalized. Watch the CDF (line) become a
+            straight diagonal after equalization, and notice how equalization
+            exaggerates the haze's slight noise in the sky.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">scene</span>
+              <button class="pill-btn active" data-es="hazy">hazy</button>
+              <button class="pill-btn" data-es="dark">underexposed</button>
+              <button class="pill-btn" data-es="backlit">backlit</button></span>
+            <span class="pill-group"><span class="lbl">method</span>
+              <button class="pill-btn" data-em="none">original</button>
+              <button class="pill-btn" data-em="stretch">contrast stretch</button>
+              <button class="pill-btn active" data-em="eq">equalize</button></span>
+          </div>
+          <div class="viz-row short">
+            <div style="flex: 0 1 300px; display: flex; align-items: center; justify-content: center"><canvas class="img" id="eImg" width="256" height="256"></canvas></div>
+            <div id="ePlot"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="eOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="clahe" class="section has-note">
+        <h1>Adaptive Equalization: CLAHE</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>One global curve cannot suit dark and bright regions</li>
+            <li>Equalize each tile with its own histogram</li>
+            <li>Clip the histogram to cap the contrast gain</li>
+            <li>Interpolate between tiles to hide seams</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Global equalization uses one curve for the whole image. In an unevenly
+          lit scene, bright on one side and in shadow on the other, the curve
+          must serve both at once: the same gray level means a dark object in
+          the sunlit part and a bright object in the shadow, so no single
+          curve can bring out detail in both. <b>Adaptive
+          histogram equalization</b> (AHE) divides the image into a grid of
+          <b>tiles</b> and gives each tile its own curve, built from its own
+          histogram, so a dark tile's curve spreads the dark levels.
+        </p>
+        <p class="lead">
+          Plain AHE has a flaw you can now predict from the slope rule: in a
+          nearly uniform tile (a patch of sky), the histogram is one tall spike,
+          so the curve's slope there, \( (L-1)\,p(k) \), is huge, and tiny noise
+          is magnified into grain. <b>Contrast-limited</b> AHE (CLAHE) caps the
+          slope by capping the histogram: every bin is clipped at a <b>clip
+          limit</b> \( \beta \), and the clipped-off excess is spread evenly over
+          all bins so the total is unchanged. The maximum slope becomes roughly
+          \( (L-1)\,\beta / (\text{pixels in the tile}) \). The clip limit is
+          usually given as a multiple of the average bin height; a limit of 1
+          flattens the histogram completely (the curve becomes a plain line, so
+          nothing changes), and no limit at all is plain AHE.
+        </p>
+        <p class="lead">
+          Finally, switching curves abruptly at tile borders would draw the
+          grid onto the image. Instead, each tile's curve is attached to the
+          tile's center, and a pixel's output is a <b>bilinear
+          interpolation</b> of the outputs of the four nearest centers' curves:
+          a weighted average whose weights fall off linearly with horizontal
+          and vertical distance. Near a tile center its own curve dominates;
+          between centers the result blends smoothly. This is the version in
+          OpenCV (<code>createCLAHE</code>), widely used for medical images,
+          underwater and night photos, and as a preprocessing step before
+          feature detection.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A shadow falls across the scene from left to right. Left: global
+            equalization, which keeps the shadow. Right: CLAHE, which evens it
+            out. Raise the clip limit toward "none" (plain AHE) and watch flat
+            areas turn to grain; lower it to 1 and the effect disappears.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">scene</span>
+              <button class="pill-btn active" data-cs="shadow">shadowed</button>
+              <button class="pill-btn" data-cs="backlit">backlit</button>
+              <button class="pill-btn" data-cs="hazy">hazy</button>
+              <button class="pill-btn" data-cs="dark">underexposed</button></span>
+            <span class="pill-group"><span class="lbl">tiles</span>
+              <button class="pill-btn" data-ct="2">2 × 2</button>
+              <button class="pill-btn" data-ct="4">4 × 4</button>
+              <button class="pill-btn active" data-ct="8">8 × 8</button></span>
+            <span class="pill-group"><span class="lbl">tile grid</span>
+              <button class="pill-btn active" data-cg="0">hidden</button>
+              <button class="pill-btn" data-cg="1">shown</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label style="min-width: 240px">clip limit <span class="readout" id="clVal"></span><input type="range" id="clP" min="0" max="9" step="1" value="4" /></label>
+          </div>
+          <div class="img-row">
+            <figure><canvas class="img" id="clGlobal" width="256" height="256"></canvas><figcaption>global equalization</figcaption></figure>
+            <figure><canvas class="img" id="clLocal" width="256" height="256"></canvas><figcaption id="clCap">CLAHE</figcaption></figure>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="clOut"></span></p>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Method</th><th>Transfer curve</th><th>Good for</th><th>Watch out for</th></tr></thead>
+            <tbody>
+              <tr><td>Contrast stretch</td><td>Straight line through the used range</td><td>Haze, a narrow range</td><td>Does nothing if a few pixels span the range</td></tr>
+              <tr><td>Gamma</td><td>Power law, fixed ends</td><td>Lifting shadows, display encoding</td><td>One parameter for the whole image</td></tr>
+              <tr><td>Global equalization</td><td>The image's CDF</td><td>Automatic, no parameters</td><td>Amplifies noise; unnatural look</td></tr>
+              <tr><td>AHE</td><td>Each tile's CDF</td><td>Local detail</td><td>Strong noise in flat regions</td></tr>
+              <tr><td>CLAHE</td><td>Each tile's clipped CDF, interpolated</td><td>Medical, night, underwater</td><td>Halos near strong edges; two parameters</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="takeaway">
+          A digital image samples a continuous brightness function on a grid
+          and rounds each sample to one of \( 2^b \) levels; too few samples
+          alias, too few levels band. Color needs three numbers per pixel: RGB
+          for hardware, HSV for reasoning about hue and saturation, CIELAB for
+          perceptual distance; gray is a weighted luma sum. Stored values are
+          gamma-encoded, so arithmetic that mixes light should be done after
+          decoding to linear. The histogram summarizes how intensities are
+          distributed, and point operations reshape it through a lookup table
+          whose slope is the contrast gain. Using the CDF as that table
+          equalizes the histogram; CLAHE does it per tile, with a clip limit
+          that caps the gain and interpolation that hides the tiles.
+        </p>
+        <p class="refs">
+          <b>References:</b> Szeliski, <i>Computer Vision: Algorithms and
+          Applications</i>, 2nd edition (2022), chapter 2 (image formation,
+          sampling, color) and section 3.1 (point operators, histogram
+          equalization); Gonzalez &amp; Woods, <i>Digital Image Processing</i>,
+          4th edition (2018), chapters 2–3 and 6; IEC 61966-2-1:1999, the sRGB
+          standard; ITU-R Recommendations BT.601 and BT.709; CIE 15:2018,
+          <i>Colorimetry</i> (CIELAB); Smith, "Color gamut transform pairs",
+          SIGGRAPH (1978); Pizer et al., "Adaptive histogram equalization and
+          its variations", <i>Computer Vision, Graphics, and Image
+          Processing</i> 39, 355–368 (1987); Zuiderveld, "Contrast limited
+          adaptive histogram equalization", in <i>Graphics Gems IV</i> (1994).
+        </p>
+        <nav class="page-nav">
+          <a href="../index.html#images">← Classical CV</a>
+          <span class="soon">Next: Linear Filtering (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="images-as-signals.js?v=20270101f"></script>
+  </body>
+</html>

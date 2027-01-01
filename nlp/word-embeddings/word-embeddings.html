@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Word Embeddings | AI Notes</title>
+    <meta name="description" content="Word embeddings from first principles: one-hot vectors and why they fail, the distributional hypothesis, co-occurrence counts, pointwise mutual information and PPMI, dense vectors by truncated SVD, word2vec skip-gram with negative sampling and its gradients derived step by step, GloVe, the link between word2vec and matrix factorization, analogies, and the limits of static embeddings, with embeddings trained live in the browser." />
+    <meta property="og:title" content="Word Embeddings: word2vec, GloVe and Meaning as Geometry | AI Beyond the Surface" />
+    <meta property="og:description" content="Train word2vec live in your browser and watch king − man + woman land on queen." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .tp-input { width: 100%; box-sizing: border-box; font: 0.95rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.55); color: inherit; }
+      [data-theme="light"] .tp-input { background: #fff; border-color: rgba(15, 23, 42, 0.2); }
+      .book { font: italic 0.92rem/1.7 Georgia, "Times New Roman", serif; padding: 14px 18px; border-radius: 10px; background: rgba(250, 240, 220, 0.08); border-left: 4px solid #d97706; max-height: 170px; overflow: auto; }
+      [data-theme="light"] .book { background: #fffbeb; }
+      .book mark { background: rgba(250, 204, 21, 0.35); color: inherit; border-radius: 3px; padding: 0 2px; font-style: normal; font-weight: 600; }
+      .book .ctx { background: rgba(56, 189, 248, 0.22); border-radius: 3px; padding: 0 2px; }
+      .viz-row.mid > div { min-height: 380px; }
+      .viz-row.tall > div { min-height: 460px; }
+      @media (max-width: 700px) { .viz-row.mid > div { min-height: 320px; } .viz-row.tall > div { min-height: 400px; } }
+      .an-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+      .an-row input { width: 7.5em; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Word Embeddings</h2>
+      <a href="#onehot" class="nav">Why Not One-Hot?</a>
+      <a href="#company" class="nav">The Company Words Keep</a>
+      <a href="#svd" class="nav">Counting and Compressing</a>
+      <a href="#w2v" class="nav">word2vec</a>
+      <a href="#train" class="nav">Training It Live</a>
+      <a href="#glove" class="nav">GloVe, and What Both Learn</a>
+      <a href="#limits" class="nav">Limits</a>
+      <a href="../index.html#representing" class="nav back-link">← All Classical NLP</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Classical NLP</a>
+        <span>›</span>
+        <a href="../index.html#representing">Representing Text</a>
+        <span>›</span>
+        <span>Word Embeddings</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="onehot" class="section has-note">
+        <h1>Word Embeddings: word2vec, GloVe and Meaning as Geometry</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>One-hot vectors: every pair of words equally unrelated</li>
+            <li>We want: similar words, nearby vectors</li>
+            <li>Dense, short vectors: 50 to 300 numbers</li>
+            <li>Learned from raw text, no labels needed</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The bag of words gives each word its own dimension. In vector form,
+          the word with index \( i \) in a vocabulary of size \( |V| \) is a
+          <b>one-hot vector</b>: all zeros except a 1 in position \( i \). Any
+          two different one-hot vectors have dot product 0, so <i>car</i> is
+          exactly as unrelated to <i>automobile</i> as to <i>banana</i>. That is
+          the synonym blindness the last two chapters ran into.
+        </p>
+        <p class="lead">
+          A <b>word embedding</b> replaces this with a short, dense vector
+          \( \mathbf{v}_w \in \mathbb{R}^d \) for each word \( w \), with
+          \( d \) typically 50 to 300, chosen so that words with similar
+          meanings get similar vectors, measured by the cosine from the Bag of
+          Words chapter. The surprise of the early 2010s was that such vectors
+          can be learned from nothing but raw text, and that their geometry
+          carries meaning in directions as well as distances: the famous
+          \( \mathbf{v}_{\text{king}} - \mathbf{v}_{\text{man}} + \mathbf{v}_{\text{woman}} \approx \mathbf{v}_{\text{queen}} \).
+          This chapter builds embeddings two ways, by counting and by
+          predicting, and trains them live in your browser.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="company" class="section has-note">
+        <h1>The Company Words Keep</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Distributional hypothesis: meaning = typical contexts</li>
+            <li>Context = the words within a small window</li>
+            <li>PMI: how much more often than chance they co-occur</li>
+            <li>Positive PMI keeps only the informative pairs</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The idea goes back to linguists of the 1950s, Harris and Firth:
+          words that appear in similar contexts have similar meanings. In
+          Firth's words, "you shall know a word by the company it keeps." If you
+          read "the ___ sits on the throne and wears the crown", you can guess
+          the missing word's meaning without ever having seen it. This is the
+          <b>distributional hypothesis</b>.
+        </p>
+        <p class="lead">
+          To make it computable, fix a <b>window</b>: the context words of a
+          word are the \( L \) words on each side of it. Count, over the whole
+          corpus, how often each word \( w \) appears with each context word
+          \( c \): the <b>co-occurrence count</b> \( \#(w, c) \). Raw counts are
+          dominated by frequent words like <i>the</i>, so measure instead how
+          much more often the pair occurs than it would by chance. With
+          \( P(w, c) \) the fraction of all (word, context) pairs that are
+          \( (w, c) \), and \( P(w) \), \( P(c) \) the fractions involving
+          \( w \) and \( c \), the <b>pointwise mutual information</b> is
+        </p>
+        <div class="math-center">
+          $$ \mathrm{PMI}(w, c) = \log \frac{P(w, c)}{P(w)\, P(c)} . $$
+        </div>
+        <p class="lead">
+          If \( w \) and \( c \) were independent, \( P(w, c) \) would equal
+          \( P(w) P(c) \) and the PMI would be 0. Positive means they attract
+          (<i>throne</i> and <i>king</i>), negative means they avoid each other.
+          Negative values are unreliable (they need huge corpora to estimate), so
+          the standard choice is <b>positive PMI</b>,
+          \( \mathrm{PPMI} = \max(0, \mathrm{PMI}) \). A small correction helps
+          too: computing \( P(c) \) from counts raised to the power 0.75 stops
+          rare context words from getting inflated PMI.
+        </p>
+        <p class="lead">
+          The corpus for this chapter is a small made-up world, generated by
+          the page: 4,000 sentences about people, royalty, countries and their
+          capitals, with about 90 distinct words. It is tiny next to the
+          billions of words real embeddings are trained on, but small enough to
+          train in seconds and inspect by eye.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A few pages of the corpus, and the company each word keeps. Pick a
+            word: it is highlighted in the text, with its window words in blue,
+            and the chart shows its context words by count or by PPMI.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">word</span>
+              <button class="pill-btn active" data-cw="king">king</button>
+              <button class="pill-btn" data-cw="queen">queen</button>
+              <button class="pill-btn" data-cw="girl">girl</button>
+              <button class="pill-btn" data-cw="paris">paris</button>
+              <button class="pill-btn" data-cw="france">france</button></span>
+            <span class="pill-group"><span class="lbl">measure</span>
+              <button class="pill-btn" data-cm="count">counts</button>
+              <button class="pill-btn active" data-cm="ppmi">PPMI</button></span>
+          </div>
+          <div class="book" id="cBook"></div>
+          <div class="viz-row mid"><div id="cPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="cOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="svd" class="section has-note">
+        <h1>Counting and Compressing: PPMI + SVD</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Rows of the PPMI matrix are already word vectors</li>
+            <li>But long and sparse: one entry per context word</li>
+            <li>Truncated SVD keeps the strongest d directions</li>
+            <li>Too few dimensions blur distinctions</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Each row of the PPMI matrix is a vector describing a word by its
+          company, and words with similar rows have similar meanings. But the
+          rows are as long as the vocabulary and mostly zero. The <b>singular
+          value decomposition</b> (SVD, from the Linear Algebra chapter)
+          compresses them: any matrix \( M \) can be written
+          \( M = U \Sigma V^{\top} \), with orthonormal columns in \( U \) and
+          \( V \) and the <b>singular values</b> on the diagonal of
+          \( \Sigma \) in decreasing order. Keeping only the largest \( d \)
+          gives the best rank-\( d \) approximation of \( M \) in squared error,
+          and the rows of \( U_d \Sigma_d^{1/2} \) become \( d \)-dimensional
+          word vectors. Applied to word–document matrices this is <b>latent
+          semantic analysis</b> (LSA, 1990); the Topic Models chapter returns to
+          it. The choice of \( d \) matters, as the training figure below shows:
+          with too few dimensions, distinctions such as which capital belongs to
+          which country get merged.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="w2v" class="section has-note">
+        <h1>word2vec: Predicting the Company</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Skip-gram: from a word, predict its context words</li>
+            <li>A full softmax over the vocabulary is too slow</li>
+            <li>Negative sampling: tell real pairs from random ones</li>
+            <li>Each update nudges two vectors toward or apart</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>word2vec</b> (Mikolov and colleagues, 2013) learns the vectors by
+          prediction instead of counting. Each word gets two vectors: a
+          <b>word vector</b> \( \mathbf{v}_w \), used when it is the center
+          word, and a <b>context vector</b> \( \mathbf{u}_c \), used when it
+          appears in a window. The <b>skip-gram</b> model predicts each context
+          word from the center word with a softmax (the Losses chapter):
+        </p>
+        <div class="math-center">
+          $$ P(c \mid w) = \frac{\exp(\mathbf{u}_c \cdot \mathbf{v}_w)}{\sum_{c' \in V} \exp(\mathbf{u}_{c'} \cdot \mathbf{v}_w)} , $$
+        </div>
+        <p class="lead">
+          and training maximizes the log-likelihood of all (word, context) pairs
+          in the corpus. The denominator sums over the whole vocabulary, often
+          millions of words, for every single pair: far too slow. <b>Negative
+          sampling</b> replaces the question "which word is the context?" with
+          "is this pair real or random?". For a real pair \( (w, c) \), draw
+          \( k \) <b>negative</b> words \( n_1, \dots, n_k \) at random from a
+          noise distribution \( P_n \) (word frequency to the power 0.75), and
+          maximize
+        </p>
+        <div class="math-center">
+          $$ \ell(w, c) = \log \sigma(\mathbf{u}_c \cdot \mathbf{v}_w) + \sum_{i=1}^{k} \log \sigma(-\,\mathbf{u}_{n_i} \cdot \mathbf{v}_w), \qquad \sigma(x) = \frac{1}{1 + e^{-x}} . $$
+        </div>
+        <p class="lead">
+          The logistic function \( \sigma \) (the Logistic Regression chapter)
+          turns a dot product into a probability that the pair is real. The
+          first term rewards a large dot product for the real pair; each other
+          term rewards a large <i>negative</i> dot product for a random pair,
+          since \( \sigma(-x) = 1 - \sigma(x) \). The gradients follow from
+          \( \frac{d}{dx} \log \sigma(x) = 1 - \sigma(x) \) and
+          \( \frac{d}{dx} \log \sigma(-x) = -\sigma(x) \), with the chain rule
+          through the dot products:
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial \ell}{\partial \mathbf{v}_w} = \big(1 - \sigma(\mathbf{u}_c \cdot \mathbf{v}_w)\big)\, \mathbf{u}_c - \sum_{i} \sigma(\mathbf{u}_{n_i} \cdot \mathbf{v}_w)\, \mathbf{u}_{n_i}, \quad \frac{\partial \ell}{\partial \mathbf{u}_c} = \big(1 - \sigma(\mathbf{u}_c \cdot \mathbf{v}_w)\big)\, \mathbf{v}_w, \quad \frac{\partial \ell}{\partial \mathbf{u}_{n_i}} = -\sigma(\mathbf{u}_{n_i} \cdot \mathbf{v}_w)\, \mathbf{v}_w . $$
+        </div>
+        <p class="lead">
+          Each step of stochastic gradient ascent moves the word's vector toward
+          its real context's vector and away from the random ones, in proportion
+          to how wrong the current prediction is. Two words that share many
+          contexts get pulled toward the same context vectors again and again,
+          and so end up close to each other: the distributional hypothesis,
+          learned by gradient descent.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="train" class="section has-note">
+        <h1>Training It Live</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Vectors start random: no structure</li>
+            <li>Training pulls related words together</li>
+            <li>Analogy: b − a + c, then the nearest word</li>
+            <li>Parallel arrows: the same relation</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Press Train. The map shows the learned vectors squashed into two
+          dimensions by principal component analysis (the PCA chapter), with a
+          line from each male word to its female counterpart and from each
+          country to its capital. Before training the vectors are random and
+          the lines point every which way; after training they become nearly
+          parallel. That shared direction is what makes
+          <b>analogies</b> work: to solve "man is to king as woman is to ?",
+          compute \( \mathbf{v}_{\text{king}} - \mathbf{v}_{\text{man}} + \mathbf{v}_{\text{woman}} \)
+          (using unit-length vectors) and take the nearest word by cosine,
+          excluding the three you started with.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Nothing is trained until you press Train. word2vec runs four passes
+            over the corpus (skip-gram, 24 dimensions, window 2, 5 negatives);
+            PPMI + SVD is computed in one go with the dimension you pick. The
+            loss is the average of −ℓ per pair.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">method</span>
+              <button class="pill-btn active" data-tm="sgns">word2vec (skip-gram, negative sampling)</button>
+              <button class="pill-btn" data-tm="svd">PPMI + SVD</button></span>
+            <span class="pill-group" id="tDims"><span class="lbl">SVD dimensions</span>
+              <button class="pill-btn" data-td="8">8</button>
+              <button class="pill-btn" data-td="24">24</button>
+              <button class="pill-btn active" data-td="40">40</button></span>
+            <button class="pill-btn" id="tTrain">▶ Train</button>
+          </div>
+          <div class="viz-row tall"><div id="tMap"></div></div>
+          <div class="viz-row mid"><div id="tLoss"></div></div>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">analogy</span>
+              <button class="pill-btn active" data-ta="man,king,woman">man : king :: woman : ?</button>
+              <button class="pill-btn" data-ta="man,boy,woman">man : boy :: woman : ?</button>
+              <button class="pill-btn" data-ta="king,prince,queen">king : prince :: queen : ?</button>
+              <button class="pill-btn" data-ta="france,paris,italy">france : paris :: italy : ?</button>
+              <button class="pill-btn" data-ta="japan,tokyo,india">japan : tokyo :: india : ?</button>
+              <button class="pill-btn" data-ta="he,she,his">he : she :: his : ?</button></span>
+          </div>
+          <div class="ctrl-row an-row">
+            <input class="tp-input" id="aA" value="man" spellcheck="false" /> : <input class="tp-input" id="aB" value="king" spellcheck="false" /> :: <input class="tp-input" id="aC" value="woman" spellcheck="false" /> : ?
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Analogy answer (b − a + c)</th><th>Nearest neighbors of c</th></tr></thead>
+              <tbody id="tTable"></tbody>
+            </table>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="tOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="glove" class="section has-note">
+        <h1>GloVe, and What Both Methods Learn</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>GloVe: fit dot products to log co-occurrence counts</li>
+            <li>word2vec secretly factorizes a shifted PMI matrix</li>
+            <li>Counting and predicting meet in the middle</li>
+            <li>Ratios of co-occurrence probabilities carry meaning</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>GloVe</b> (Pennington, Socher and Manning, 2014) starts from the
+          co-occurrence counts \( X_{wc} \) and asks the vectors to reproduce
+          them directly, with a least-squares loss:
+        </p>
+        <div class="math-center">
+          $$ J = \sum_{w, c} g(X_{wc}) \left( \mathbf{v}_w \cdot \mathbf{u}_c + b_w + \tilde{b}_c - \log X_{wc} \right)^2, \qquad g(x) = \min\!\left(1, \left(\frac{x}{x_{\max}}\right)^{3/4}\right), $$
+        </div>
+        <p class="lead">
+          where \( b_w \) and \( \tilde{b}_c \) are learned per-word offsets and
+          the weight \( g \) stops rare, noisy counts from mattering much (and
+          skips pairs that never co-occur). Its motivation is that
+          <i>ratios</i> carry meaning: \( P(\text{throne} \mid \text{king}) / P(\text{throne} \mid \text{boy}) \)
+          is large while \( P(\text{he} \mid \text{king}) / P(\text{he} \mid \text{boy}) \)
+          is near 1, so the difference between two vectors should encode what
+          distinguishes them. Fitting logs turns ratios into differences, which
+          is why vector differences line up in the map above.
+        </p>
+        <p class="lead">
+          The two families turned out to be closer than they looked. Levy and
+          Goldberg (2014) showed that skip-gram with negative sampling is
+          optimized when every dot product equals a shifted PMI,
+          \( \mathbf{u}_c \cdot \mathbf{v}_w = \mathrm{PMI}(w, c) - \log k \):
+          word2vec is implicitly factorizing the same kind of matrix that the
+          counting approach factorizes explicitly, with a weighting that favors
+          frequent pairs. With comparable settings the methods perform
+          similarly, as the two options in the figure do on the gender
+          analogies.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="limits" class="section has-note">
+        <h1>Limits of Static Embeddings</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>One vector per word: "bank" gets one meaning</li>
+            <li>Opposites share contexts and end up close</li>
+            <li>They absorb the biases in their text</li>
+            <li>Contextual embeddings (BERT, GPT) fix the first</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Look at the nearest neighbors in the figure: <i>she</i>'s closest
+          word is <i>he</i>, and <i>paris</i>'s are the other capitals.
+          Embeddings measure similarity of <i>use</i>, not of meaning, so
+          opposites and counterparts that appear in the same contexts come out
+          close; only the directions, as in the analogies, tell them apart.
+          Other limits matter more in practice. Each word gets <b>one
+          vector</b>, so the river <i>bank</i> and the money <i>bank</i> are
+          averaged together. Words never seen in training have no vector at all;
+          <b>fastText</b> (2017) addresses this by building a word's vector from
+          vectors of its character n-grams, so <i>unseeable</i> borrows from
+          <i>unseen</i> and <i>see</i>. And embeddings faithfully absorb the
+          associations in their training text, including stereotypes: in
+          vectors trained on news, "man is to computer programmer as woman is to
+          homemaker" (Bolukbasi and colleagues, 2016), which matters whenever
+          they feed decisions about people.
+        </p>
+        <p class="lead">
+          The first limit is what modern language models remove. A transformer
+          computes a fresh vector for every occurrence of a word from the whole
+          sentence around it, a <b>contextual embedding</b>, so <i>bank</i>
+          next to <i>river</i> and <i>bank</i> next to <i>loan</i> get different
+          vectors. Their first layer is still an embedding table much like the
+          ones here; the Tokenization &amp; Embeddings chapter in Deep Learning
+          picks up the story.
+        </p>
+        <p class="takeaway">
+          One-hot vectors make all words equally unrelated; embeddings give each
+          word a short dense vector so that words used in similar contexts are
+          close. Counting gives one route: co-occurrence counts within a window,
+          reweighted by positive PMI and compressed by truncated SVD. Predicting
+          gives another: skip-gram with negative sampling trains word and
+          context vectors so that real pairs have large dot products and random
+          pairs small ones, with gradients that pull and push vectors in
+          proportion to the error. GloVe fits dot products to log counts, and
+          word2vec implicitly factorizes a shifted PMI matrix, so the two routes
+          meet. Consistent vector differences encode relations and make
+          analogies work, while one vector per word, similarity of use rather
+          than meaning, missing words and absorbed biases are the limits that
+          contextual embeddings and subword models address.
+        </p>
+        <p class="refs">
+          <b>References:</b> Harris, "Distributional structure", <i>Word</i>
+          10(2–3), 146–162 (1954); Firth, "A synopsis of linguistic theory
+          1930–1955" (1957); Church &amp; Hanks, "Word association norms, mutual
+          information, and lexicography", <i>Computational Linguistics</i> 16(1),
+          22–29 (1990); Deerwester et al., "Indexing by latent semantic
+          analysis", <i>Journal of the American Society for Information
+          Science</i> 41(6), 391–407 (1990); Mikolov et al., "Efficient
+          estimation of word representations in vector space",
+          arXiv:1301.3781 (2013); Mikolov et al., "Distributed representations
+          of words and phrases and their compositionality", NeurIPS (2013);
+          Pennington, Socher &amp; Manning, "GloVe: Global vectors for word
+          representation", EMNLP (2014); Levy &amp; Goldberg, "Neural word
+          embedding as implicit matrix factorization", NeurIPS (2014); Levy,
+          Goldberg &amp; Dagan, "Improving distributional similarity with lessons
+          learned from word embeddings", <i>TACL</i> 3, 211–225 (2015);
+          Bojanowski et al., "Enriching word vectors with subword information",
+          <i>TACL</i> 5, 135–146 (2017); Bolukbasi et al., "Man is to computer
+          programmer as woman is to homemaker? Debiasing word embeddings",
+          NeurIPS (2016); Jurafsky &amp; Martin, <i>Speech and Language
+          Processing</i>, 3rd edition draft (2026), the chapter on vector
+          semantics and embeddings.
+        </p>
+        <nav class="page-nav">
+          <a href="../topic-models/topic-models.html">← Topic Models</a>
+          <span class="soon">Next: N-gram Language Models (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="word-embeddings.js?v=20270101f"></script>
+  </body>
+</html>

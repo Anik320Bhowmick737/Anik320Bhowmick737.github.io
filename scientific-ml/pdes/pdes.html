@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PDEs in Pictures | AI Notes</title>
+    <meta name="description" content="Partial differential equations from first principles: initial and boundary conditions, elliptic, parabolic and hyperbolic equations, finite differences, the Laplace and Poisson equations of electrostatics solved by Jacobi, Gauss–Seidel and SOR, the heat equation and von Neumann stability, the wave equation, d'Alembert's solution and the CFL condition, and Burgers' equation with characteristics, shocks and the Rankine–Hugoniot condition, each checked against exact solutions, with interactive visualizations." />
+    <meta property="og:title" content="PDEs in Pictures: Laplace, Poisson, Heat, Wave and Burgers | AI Beyond the Surface" />
+    <meta property="og:description" content="Drop charges and watch the potential settle, watch heat spread, strings ripple and a smooth wave break into a shock, with every solver checked against an exact answer." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .field-wrap { display: flex; justify-content: center; margin-top: 18px; }
+      canvas.field { width: 100%; max-width: 480px; aspect-ratio: 1 / 1; border-radius: 12px; display: block; cursor: crosshair; touch-action: none; }
+      .viz-row.one > div { min-height: 380px; }
+      canvas.rod { width: 100%; height: 118px; display: block; margin-top: 18px; }
+      @media (max-width: 700px) { canvas.rod { height: 96px; } }
+      @media (max-width: 700px) { .viz-row.one > div { min-height: 320px; } }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>PDEs in Pictures</h2>
+      <a href="#what" class="nav">What a PDE Is</a>
+      <a href="#fd" class="nav">Finite Differences</a>
+      <a href="#laplace" class="nav">Laplace &amp; Poisson</a>
+      <a href="#heat" class="nav">The Heat Equation</a>
+      <a href="#wave" class="nav">The Wave Equation</a>
+      <a href="#burgers" class="nav">Burgers' Equation</a>
+      <a href="#families" class="nav">Three Families</a>
+      <a href="../index.html#background" class="nav back-link">← All Scientific ML</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Scientific ML</a>
+        <span>›</span>
+        <a href="../index.html#background">Physics Background</a>
+        <span>›</span>
+        <span>PDEs in Pictures</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="what" class="section has-note">
+        <h1>PDEs in Pictures: Laplace, Poisson, Heat, Wave and Burgers</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A PDE links a field's rates of change in space and time</li>
+            <li>It needs initial and boundary conditions</li>
+            <li>Five equations cover most of physics' behavior</li>
+            <li>Every solver here is checked against an exact answer</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Optional background, no ML here: this chapter solves the equations
+          that physics-informed networks and neural operators later learn, so
+          that those chapters have a ground truth to compare against. It uses
+          the notation of the Grad, Div &amp; Curl chapter.
+        </p>
+        <p class="lead">
+          An <b>ordinary differential equation</b> (ODE) relates a function of
+          one variable to its derivatives, such as the position of a planet as a
+          function of time. A <b>partial differential equation</b> (PDE) relates
+          a field of several variables, such as a temperature \( u(x, t) \) or a
+          potential \( \varphi(x, y) \), to its partial derivatives. We write
+          them with subscripts: \( u_t = \partial u / \partial t \),
+          \( u_{xx} = \partial^2 u / \partial x^2 \). The <b>order</b> of a PDE
+          is the highest derivative it contains; it is <b>linear</b> if \( u \)
+          and its derivatives appear only to the first power and are not
+          multiplied together.
+        </p>
+        <p class="lead">
+          A PDE alone has infinitely many solutions. Pinning one down needs extra
+          information. An <b>initial condition</b> gives the field at the start,
+          \( u(x, 0) \). <b>Boundary conditions</b> say what happens at the
+          edges of the domain: a <b>Dirichlet</b> condition fixes the value (a
+          wall held at 100 °C, a grounded conductor at 0 V), a
+          <b>Neumann</b> condition fixes the derivative across the edge (an
+          insulated wall lets no heat through, so \( u_x = 0 \)), and a
+          <b>periodic</b> condition makes the domain wrap around. A problem with
+          exactly one solution, which changes only a little when the data change
+          a little, is <b>well-posed</b>.
+        </p>
+        <p class="lead">
+          Five equations, all built from the operators of the previous chapter,
+          show the behaviors that matter: <b>Laplace</b> and <b>Poisson</b>
+          (equilibrium), <b>heat</b> (smoothing), <b>wave</b> (propagation) and
+          <b>Burgers</b> (steepening into shocks). For each, this chapter derives
+          the equation, builds a numerical solver, and checks the solver against
+          an exact solution, with the error shown live.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="fd" class="section has-note">
+        <h1>Finite Differences: Derivatives on a Grid</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Replace the field by its values on a grid</li>
+            <li>Taylor series give derivative formulas</li>
+            <li>Central differences: error ∝ h²</li>
+            <li>The PDE becomes an update rule for the grid</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A computer cannot store a field at every point, so we store it on a
+          <b>grid</b>: points \( x_i = i\,h \) spaced \( h \) apart and times
+          \( t_n = n\,\Delta t \). We write \( u_i^n \) for the value at point
+          \( i \) and time step \( n \). Derivatives become differences of
+          neighboring values, and Taylor's theorem tells us how accurate they
+          are. Expanding one step either side,
+          \( u(x \pm h) = u \pm h u_x + \tfrac{h^2}{2} u_{xx} \pm \tfrac{h^3}{6} u_{xxx} + O(h^4) \);
+          subtracting and adding the two expansions gives
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial u}{\partial x} \approx \frac{u_{i+1} - u_{i-1}}{2h}, \qquad \frac{\partial^2 u}{\partial x^2} \approx \frac{u_{i+1} - 2u_i + u_{i-1}}{h^2}, $$
+        </div>
+        <p class="lead">
+          both with error proportional to \( h^2 \): halve the spacing, and the
+          error drops by a factor of four. Replacing every derivative in a PDE
+          by such a difference turns it into an algebraic rule that connects
+          each grid value to its neighbors. That rule is the solver. The rest of
+          this chapter is about the two things that can go wrong: the rule may
+          converge slowly, and, for time-dependent problems, it may blow up.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="laplace" class="section has-note">
+        <h1>Laplace and Poisson: Electrostatics</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>∇²φ = −ρ/ε₀ (Poisson); with no charge, ∇²φ = 0 (Laplace)</li>
+            <li>Each point = average of neighbors (+ a charge term)</li>
+            <li>Jacobi, Gauss–Seidel, SOR: repeat until settled</li>
+            <li>Also steady heat and potential flow</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In electrostatics, the electric field \( \mathbf{E} \) has no curl, so
+          it is the gradient of a scalar <b>potential</b> \( \varphi \) (the
+          voltage): \( \mathbf{E} = -\nabla \varphi \), with the minus sign so
+          that the field points from high voltage to low. Gauss's law says the
+          field's divergence is the <b>charge density</b> \( \rho \) (charge per
+          unit area here) divided by the <b>permittivity of free space</b>
+          \( \varepsilon_0 \): \( \nabla \cdot \mathbf{E} = \rho / \varepsilon_0 \).
+          Substituting the first into the second:
+        </p>
+        <div class="math-center">
+          $$ \nabla \cdot (-\nabla \varphi) = \frac{\rho}{\varepsilon_0} \quad\Longrightarrow\quad \nabla^2 \varphi = -\frac{\rho}{\varepsilon_0} \quad \text{(Poisson)}, \qquad \nabla^2 \varphi = 0 \;\text{ where } \rho = 0 \quad \text{(Laplace)} . $$
+        </div>
+        <p class="lead">
+          The same equations describe the steady temperature in a plate (no
+          time change in the heat equation) and, as the previous chapter showed,
+          the velocity potential of an incompressible, irrotational flow. We use
+          units with \( \varepsilon_0 = 1 \).
+        </p>
+        <p class="lead">
+          On a square grid with spacing \( h \), the five-point formula for the
+          Laplacian turns Poisson's equation at each interior point into
+          \( \varphi_{\text{right}} + \varphi_{\text{left}} + \varphi_{\text{up}} + \varphi_{\text{down}} - 4 \varphi = -h^2 \rho \),
+          that is,
+        </p>
+        <div class="math-center">
+          $$ \varphi_{i,j} = \tfrac{1}{4} \big( \varphi_{i+1,j} + \varphi_{i-1,j} + \varphi_{i,j+1} + \varphi_{i,j-1} \big) + \tfrac{h^2}{4} \rho_{i,j} . $$
+        </div>
+        <p class="lead">
+          Each value must equal the average of its neighbors, plus a nudge where
+          there is charge. The simplest solver, <b>Jacobi iteration</b>, applies
+          this rule to every point at once, using the old values, and repeats.
+          <b>Gauss–Seidel</b> uses each new value as soon as it is computed,
+          which roughly halves the number of sweeps. <b>Successive
+          over-relaxation</b> (SOR) goes further: it moves each value past the
+          Gauss–Seidel target by a factor \( \omega \) between 1 and 2; with the
+          best choice, \( \omega = 2 / (1 + \sin(\pi h)) \) on a square, the
+          number of sweeps drops from about \( N^2 \) to about \( N \) for an
+          \( N \times N \) grid. (Modern codes use multigrid, which solves on a
+          hierarchy of coarser grids and needs a number of sweeps that does not
+          grow with \( N \).)
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A square box, seen from above. Its edges are held at fixed voltages
+            (labeled on the box), and color shows the voltage φ inside: red
+            above 0, blue below, with lines of equal voltage and arrows for the
+            electric field.
+          </p>
+          <ol class="lead" style="font-size: 0.95rem; margin: 6px auto 0; max-width: 640px">
+            <li>Pick a setup. Nothing is solved yet: every point inside the box starts at 0, and only the edges (and any charges) know their voltage.</li>
+            <li>Press <b>Watch it solve</b>: each sweep replaces every point by the average of its four neighbors, so the edge values spread inward until nothing changes.</li>
+            <li>Pick another solver (the box clears back to 0) and watch again: the chart below the box races the three solvers.</li>
+          </ol>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">setup</span>
+              <button class="pill-btn active" data-lp="edge">hot edge (Laplace)</button>
+              <button class="pill-btn" data-lp="cap">capacitor (Laplace)</button>
+              <button class="pill-btn" data-lp="charges">charges (Poisson)</button></span>
+            <span class="pill-group"><span class="lbl">solver</span>
+              <button class="pill-btn" data-ls="jacobi">Jacobi</button>
+              <button class="pill-btn" data-ls="gs">Gauss–Seidel</button>
+              <button class="pill-btn active" data-ls="sor">SOR</button></span>
+          </div>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">new charge</span>
+              <button class="pill-btn active" data-lq="1">+</button>
+              <button class="pill-btn" data-lq="-1">−</button>
+              <button class="pill-btn" id="lpClear">✕ remove charges</button></span>
+            <span class="pill-group"><span class="lbl">field arrows</span>
+              <button class="pill-btn active" data-la="1">shown</button>
+              <button class="pill-btn" data-la="0">hidden</button></span>
+            <button class="pill-btn" id="lpReset">↺ Start from zero</button>
+            <button class="pill-btn" id="lpSolve">▶ Watch it solve</button>
+          </div>
+          <div class="field-wrap"><canvas class="field" id="lpCanvas" width="480" height="480"></canvas></div>
+          <p class="viz-caption below"><span class="readout" id="lpOut"></span></p>
+          <div class="viz-row one" style="margin-top: 6px"><div id="lpConv" style="min-height: 280px"></div></div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="heat" class="section has-note">
+        <h1>The Heat Equation: Smoothing</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Conservation + Fourier's law ⇒ u<sub>t</sub> = α∇²u</li>
+            <li>Hot spots cool toward their neighbors' average</li>
+            <li>A Gaussian stays Gaussian, widening as √(σ₀² + 2αt)</li>
+            <li>Explicit steps are stable only if αΔt/h² ≤ ½</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Let \( u(x, t) \) be the temperature along a thin rod. Heat flows from
+          hot to cold at a rate proportional to the temperature gradient, which
+          is <b>Fourier's law</b>: the heat <b>flux</b> (heat crossing a point
+          per unit time) is \( q = -k\, u_x \), with \( k \) the thermal
+          conductivity. Conservation of energy says the heat in any short
+          segment changes only by what flows through its two ends, the 1D
+          divergence theorem: \( \rho c\, u_t = -q_x \), where \( \rho c \) is
+          the heat needed to warm a unit length by one degree. Combining the
+          two:
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial u}{\partial t} = \alpha\, \frac{\partial^2 u}{\partial x^2}, \qquad \alpha = \frac{k}{\rho c} \quad \text{(the thermal diffusivity)} , $$
+        </div>
+        <p class="lead">
+          or \( u_t = \alpha \nabla^2 u \) in more dimensions: by the meaning of
+          the Laplacian, every point moves toward the average of its
+          neighbors. On an infinite rod there is an exact solution that starts
+          as a Gaussian bump of width \( \sigma_0 \): it stays Gaussian, with
+          its width growing as \( \sigma(t) = \sqrt{\sigma_0^2 + 2 \alpha t} \)
+          and its height falling as \( \sigma_0 / \sigma(t) \) so the total heat
+          is conserved. With both ends held at 0, the exact answer adds mirror
+          images of the bump, alternately positive and negative, which is what
+          the figure compares against.
+        </p>
+        <p class="lead">
+          The simplest scheme, called <b>explicit</b> (forward in time, central
+          in space), steps
+          \( u_i^{n+1} = u_i^n + r\, (u_{i+1}^n - 2u_i^n + u_{i-1}^n) \) with
+          \( r = \alpha \Delta t / h^2 \). Is it <b>stable</b>, meaning errors do
+          not grow? Try a single wiggle \( u_i^n = G^n e^{\mathrm{i} k x_i} \),
+          where \( \mathrm{i} = \sqrt{-1} \), \( k \) is its wavenumber and
+          \( G \) the factor it is multiplied by each step. Substituting, and
+          using \( e^{\mathrm{i}kh} + e^{-\mathrm{i}kh} - 2 = -4 \sin^2(kh/2) \),
+          gives
+        </p>
+        <div class="math-center">
+          $$ G = 1 - 4r \sin^2\!\left(\frac{k h}{2}\right) . $$
+        </div>
+        <p class="lead">
+          The wiggle stays bounded only if \( |G| \le 1 \) for every \( k \). The
+          worst case, the fastest zigzag with \( \sin^2 = 1 \), needs
+          \( 1 - 4r \ge -1 \), so \( r \le \tfrac{1}{2} \). This is <b>von
+          Neumann stability analysis</b>. Push \( r \) past 0.5 in the figure and
+          a zigzag appears from rounding noise and grows without limit. The
+          practical cost: halving \( h \) forces \( \Delta t \) down by four,
+          which is why implicit schemes, which are stable for any step, exist.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A metal rod with both ends pressed against ice, held at 0 (α = 1,
+            h = 0.01). Top: the rod itself, glowing where it is hot. Below: its
+            temperature as a curve, blue for the explicit solver and dashed for
+            the exact solution (for the Gaussian and the sine). Raise r above
+            0.5 to see the instability.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">start</span>
+              <button class="pill-btn active" data-hi="gauss">Gaussian</button>
+              <button class="pill-btn" data-hi="sine">sine mode</button>
+              <button class="pill-btn" data-hi="step">hot left half</button>
+              <button class="pill-btn" data-hi="two">two bumps</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label style="min-width: 240px">r = αΔt / h² <span class="readout" id="hrVal"></span><input type="range" id="hr" min="0.1" max="0.6" step="0.01" value="0.4" /></label>
+            <button class="pill-btn" id="hPlay">▶ Play</button>
+            <button class="pill-btn" id="hReset">↺ Reset</button>
+          </div>
+          <canvas class="rod" id="hRod" width="1000" height="120"></canvas>
+          <div class="viz-row one" style="margin-top: 4px"><div id="hPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="hOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="wave" class="section has-note">
+        <h1>The Wave Equation: Propagation</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>u<sub>tt</sub> = c²u<sub>xx</sub>: a string, sound, light</li>
+            <li>Any shape splits into two copies moving at ±c</li>
+            <li>Fixed ends reflect upside down; free ends upright</li>
+            <li>CFL: c Δt / h ≤ 1, or the scheme blows up</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For a stretched string with tension \( T \) and mass per length
+          \( \mu \), the vertical displacement \( u(x, t) \) obeys Newton's
+          second law. A short piece is pulled at both ends along the string's
+          slope; the net vertical force is the difference of the two slopes,
+          \( T (u_x(x + dx) - u_x(x)) \approx T u_{xx}\, dx \), and it equals mass
+          \( \mu\, dx \) times acceleration \( u_{tt} \):
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial^2 u}{\partial t^2} = c^2\, \frac{\partial^2 u}{\partial x^2}, \qquad c = \sqrt{T / \mu} . $$
+        </div>
+        <p class="lead">
+          The general solution, found by d'Alembert in 1747, is
+          \( u = F(x - ct) + G(x + ct) \): any shape \( F \) moving right at
+          speed \( c \) plus any shape \( G \) moving left. (Substituting shows
+          why: each term gives \( c^2 F'' \) on both sides.) A string released
+          from rest in the shape \( f \) has \( F = G = f/2 \): the bump splits
+          into two halves that run apart. At a <b>fixed end</b> (\( u = 0 \)),
+          the exact solution is obtained by continuing the string past the end
+          with an upside-down mirror image, so pulses reflect inverted; at a
+          <b>free end</b> (\( u_x = 0 \)), the mirror image is upright.
+        </p>
+        <p class="lead">
+          The central-difference scheme is
+          \( u_i^{n+1} = 2u_i^n - u_i^{n-1} + C^2 (u_{i+1}^n - 2u_i^n + u_{i-1}^n) \),
+          with the <b>Courant number</b> \( C = c\, \Delta t / h \). In one step
+          the numerical solution can only gather information from the two
+          neighboring points, a distance \( h \) away, while the true solution
+          moves a distance \( c\, \Delta t \). If \( c\, \Delta t &gt; h \), the
+          scheme cannot see the information it needs and blows up. This is the
+          <b>Courant–Friedrichs–Lewy (CFL) condition</b>, \( C \le 1 \); the von
+          Neumann analysis gives the same limit. At exactly \( C = 1 \) this
+          scheme happens to be exact.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A string of length 1 with wave speed c = 1. Top: the string itself,
+            tied to pegs (fixed ends) or to rings that slide freely on poles
+            (free ends). Below: its displacement, blue for the scheme and dashed
+            for d'Alembert's exact solution. Push the Courant number past 1 to
+            break it.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">start</span>
+              <button class="pill-btn active" data-wi="pluck">pluck (released at rest)</button>
+              <button class="pill-btn" data-wi="travel">pulse moving right</button>
+              <button class="pill-btn" data-wi="tri">guitar pluck</button></span>
+            <span class="pill-group"><span class="lbl">ends</span>
+              <button class="pill-btn active" data-wb="fixed">fixed</button>
+              <button class="pill-btn" data-wb="free">free</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label style="min-width: 240px">Courant number C = cΔt / h <span class="readout" id="wcVal"></span><input type="range" id="wc" min="0.2" max="1.05" step="0.01" value="0.8" /></label>
+            <button class="pill-btn" id="wPlay">▶ Play</button>
+            <button class="pill-btn" id="wReset">↺ Reset</button>
+          </div>
+          <canvas class="rod" id="wScene" width="1000" height="120"></canvas>
+          <div class="viz-row one" style="margin-top: 4px"><div id="wPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="wOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="burgers" class="section has-note">
+        <h1>Burgers' Equation: Steepening and Shocks</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>u<sub>t</sub> + u u<sub>x</sub> = ν u<sub>xx</sub>: the simplest nonlinear flow</li>
+            <li>Fast parts overtake slow parts: waves steepen</li>
+            <li>Without viscosity, a shock forms in finite time</li>
+            <li>Shock speed = average of the two sides</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Keep one nonlinear term of Navier–Stokes, the fluid carrying its own
+          velocity along, and one viscous term, and you get <b>Burgers'
+          equation</b> for a velocity \( u(x, t) \) with viscosity \( \nu \):
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial u}{\partial t} + u\, \frac{\partial u}{\partial x} = \nu\, \frac{\partial^2 u}{\partial x^2} . $$
+        </div>
+        <p class="lead">
+          Without viscosity (\( \nu = 0 \)) it can be solved by following
+          <b>characteristics</b>: along a path with \( dx/dt = u \), the chain
+          rule gives \( \frac{d}{dt} u(x(t), t) = u_t + u_x \frac{dx}{dt} = u_t + u u_x = 0 \),
+          so \( u \) stays constant and each path is a straight line whose speed
+          is its own height. Tall parts of the wave move faster than low parts,
+          so the back of every slope catches up with the front. Starting from
+          \( u_0 = \sin x \), the paths first cross at time
+          \( t_b = 1 / \max(-u_0') = 1 \): the slope becomes vertical and the
+          solution would turn into a breaking wave with three values at one
+          point. Physically, a <b>shock</b> forms instead: a jump.
+        </p>
+        <p class="lead">
+          How fast does the jump move? Write the equation as a conservation law,
+          \( u_t + (u^2/2)_x = 0 \), so that \( u^2/2 \) is the <b>flux</b> of
+          \( u \). Around a shock moving at speed \( s \) with value \( u_L \)
+          on its left and \( u_R \) on its right, the amount of \( u \) gained
+          per unit time must equal the net flux in, which gives the
+          <b>Rankine–Hugoniot condition</b>:
+        </p>
+        <div class="math-center">
+          $$ s\,(u_L - u_R) = \frac{u_L^2}{2} - \frac{u_R^2}{2} \quad\Longrightarrow\quad s = \frac{u_L + u_R}{2} . $$
+        </div>
+        <p class="lead">
+          Viscosity smooths the jump into a steep ramp of width about
+          \( 4\nu / (u_L - u_R) \), which is why real shocks (in front of a
+          supersonic aircraft, for example) are thin but not infinitely thin. A
+          step up instead of down does not form a shock: it spreads into a
+          straight ramp, a <b>rarefaction fan</b>. The solver uses Godunov's
+          method, which computes the flux between cells from the exact solution
+          of that small jump problem, so shocks come out sharp and at the right
+          speed. Shocks are also exactly where PINNs struggle, as the PINN
+          chapters will show.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Think of u as the speed of a stream that flows right where u &gt; 0
+            and left where u &lt; 0, on a loop [0, 2π]. Top: floats carried by
+            the stream, each moving at the local speed; watch them pile up where
+            the shock forms, like cars in a traffic jam. Below: the speed u,
+            blue for the solver and dashed for the exact solution. Lower the
+            viscosity to sharpen the shock.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">start</span>
+              <button class="pill-btn active" data-bi="sine">u₀ = sin x</button>
+              <button class="pill-btn" data-bi="step">a raised block (shock + fan)</button></span>
+            <span class="pill-group"><span class="lbl">viscosity ν</span>
+              <button class="pill-btn active" data-bv="0">0</button>
+              <button class="pill-btn" data-bv="0.01">0.01</button>
+              <button class="pill-btn" data-bv="0.05">0.05</button>
+              <button class="pill-btn" data-bv="0.2">0.2</button></span>
+            <button class="pill-btn" id="bPlay">▶ Play</button>
+            <button class="pill-btn" id="bReset">↺ Reset</button>
+          </div>
+          <canvas class="rod" id="bScene" width="1000" height="120"></canvas>
+          <div class="viz-row one" style="margin-top: 4px"><div id="bPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="bOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="families" class="section has-note">
+        <h1>Three Families</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Elliptic: equilibrium, every point feels every other</li>
+            <li>Parabolic: diffusion, smooths and forgets</li>
+            <li>Hyperbolic: waves, finite speed, keeps sharp features</li>
+            <li>The family decides the solver and the difficulty</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Second-order linear PDEs in two variables, written
+          \( A u_{xx} + B u_{xy} + C u_{yy} + \dots = 0 \), fall into three
+          families by the sign of \( B^2 - 4AC \), named after the conic
+          sections with the same test. Laplace has \( A = C = 1, B = 0 \), so
+          \( B^2 - 4AC &lt; 0 \): <b>elliptic</b>. The wave equation in
+          \( (x, t) \) has \( A = c^2, C = -1 \), so it is positive:
+          <b>hyperbolic</b>. The heat equation has only one second derivative,
+          so it is zero: <b>parabolic</b>. The family predicts how solutions
+          behave, as the figures showed.
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Family</th><th>Example</th><th>Behavior</th><th>Information travels</th><th>Numerical character</th></tr></thead>
+            <tbody>
+              <tr><td>Elliptic</td><td>Laplace, Poisson</td><td>Equilibrium, smooth everywhere</td><td>Instantly, everywhere</td><td>Solve all points together (iterate, multigrid)</td></tr>
+              <tr><td>Parabolic</td><td>Heat, diffusion</td><td>Smooths, forgets details</td><td>Instantly, but fading with distance</td><td>Time steps limited by h² (explicit) or implicit</td></tr>
+              <tr><td>Hyperbolic</td><td>Wave, advection</td><td>Propagates, keeps sharp features</td><td>At finite speed c</td><td>Time steps limited by h / c (CFL)</td></tr>
+              <tr><td>Nonlinear hyperbolic</td><td>Burgers, Euler</td><td>Steepens into shocks</td><td>At speeds set by the solution</td><td>Conservative, shock-capturing schemes</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="takeaway">
+          A PDE ties a field's rates of change together and needs initial and
+          boundary conditions to pin down one solution. Finite differences from
+          Taylor series turn it into an update rule on a grid. Laplace and
+          Poisson (electrostatics, steady heat, potential flow) make every point
+          the average of its neighbors plus a source, solved by Jacobi,
+          Gauss–Seidel or SOR. The heat equation follows from energy
+          conservation and Fourier's law and smooths, with explicit steps stable
+          only for αΔt/h² ≤ ½. The wave equation carries shapes at speed c in
+          both directions, reflecting at the ends, with steps limited by the
+          CFL condition. Burgers' equation steepens until a shock forms, which
+          moves at the average of the values on its two sides.
+        </p>
+        <p class="refs">
+          <b>References:</b> Strauss, <i>Partial Differential Equations: An
+          Introduction</i>, 2nd edition (2008), chapters 1–2 and 6; LeVeque,
+          <i>Finite Difference Methods for Ordinary and Partial Differential
+          Equations</i> (2007), chapters 2–4 and 9–10; LeVeque, <i>Finite Volume
+          Methods for Hyperbolic Problems</i> (2002), chapters 11–12 (Burgers'
+          equation, shocks and Godunov's method); Courant, Friedrichs &amp; Lewy,
+          "Über die partiellen Differenzengleichungen der mathematischen
+          Physik", <i>Mathematische Annalen</i> 100, 32–74 (1928); Griffiths,
+          <i>Introduction to Electrodynamics</i>, 5th edition (2023), chapters
+          2–3; Press, Teukolsky, Vetterling &amp; Flannery, <i>Numerical
+          Recipes</i>, 3rd edition (2007), chapter 20.
+        </p>
+        <nav class="page-nav">
+          <a href="../grad-div-curl/grad-div-curl.html">← Grad, Div &amp; Curl</a>
+          <span class="soon">Next: Fluids &amp; Navier–Stokes (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="pdes.js?v=20270101f"></script>
+  </body>
+</html>

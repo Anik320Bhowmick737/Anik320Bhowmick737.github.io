@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Text Processing | AI Notes</title>
+    <meta name="description" content="Text processing from first principles: tokens and types, Unicode code points, UTF-8 and normalization forms, regular expressions, rule-based tokenization and sentence segmentation, segmenting languages without spaces, case folding, stop words, the Porter stemmer step by step, lemmatization, and Zipf's and Heaps' laws, with interactive visualizations." />
+    <meta property="og:title" content="Text Processing: From Raw Characters to Clean Tokens | AI Beyond the Surface" />
+    <meta property="og:description" content="Inspect UTF-8 bytes, test regular expressions live, compare tokenizers, trace the Porter stemmer rule by rule, and watch Zipf's law appear in this very page." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      /* small additions for text figures */
+      .tp-input { width: 100%; box-sizing: border-box; font: 0.95rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 23, 42, 0.55); color: inherit; resize: vertical; }
+      [data-theme="light"] .tp-input { background: #fff; border-color: rgba(15, 23, 42, 0.2); }
+      .tp-pattern { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .tp-out { font: 0.95rem/1.9 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; padding: 10px 12px; border-radius: 10px; background: rgba(15, 23, 42, 0.35); }
+      [data-theme="light"] .tp-out { background: rgba(241, 245, 249, 0.9); }
+      .tp-out mark { background: rgba(250, 204, 21, 0.35); color: inherit; border-radius: 3px; padding: 0 1px; }
+      .tp-out mark.g { background: rgba(56, 189, 248, 0.3); }
+      .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+      .chip { font: 0.85rem ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 8px; border-radius: 6px; background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.35); }
+      .chip.p { background: rgba(167, 139, 250, 0.16); border-color: rgba(167, 139, 250, 0.4); }
+      .chip.bad { background: rgba(248, 113, 113, 0.18); border-color: rgba(248, 113, 113, 0.5); }
+      .chip.sb { background: rgba(250, 204, 21, 0.25); border-color: rgba(250, 204, 21, 0.6); }
+      .tok-row { margin: 10px 0 14px; }
+      .tok-row .lbl { display: block; font-size: 0.85rem; opacity: 0.8; margin-bottom: 6px; }
+      .err { color: #f87171; }
+      .data-table td.mono, .data-table th.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Text Processing</h2>
+      <a href="#tokens" class="nav">Tokens &amp; Types</a>
+      <a href="#unicode" class="nav">Characters &amp; Unicode</a>
+      <a href="#regex" class="nav">Regular Expressions</a>
+      <a href="#tokenize" class="nav">Tokenization</a>
+      <a href="#normalize" class="nav">Normalization &amp; Stemming</a>
+      <a href="#zipf" class="nav">Zipf &amp; Heaps</a>
+      <a href="../index.html#text" class="nav back-link">← All Classical NLP</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Classical NLP</a>
+        <span>›</span>
+        <a href="../index.html#text">Text Basics</a>
+        <span>›</span>
+        <span>Text Processing</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="tokens" class="section has-note">
+        <h1>Text Processing: From Raw Characters to Clean Tokens</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Computers see characters, not words</li>
+            <li>Token = one occurrence; type = one distinct form</li>
+            <li>Pipeline: characters → tokens → normalized forms</li>
+            <li>Every step is a choice that depends on the task</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          To a computer, a document is just a sequence of characters. Almost
+          everything in language processing (counting words, searching,
+          classifying, translating) first needs that sequence cut into
+          meaningful units and cleaned up so that equivalent things look the
+          same. This chapter builds that pipeline step by step, and most of the
+          steps turn out to be harder than they look.
+        </p>
+        <p class="lead">
+          Two words of vocabulary first. A <b>token</b> is one occurrence of a
+          unit in running text; a <b>type</b> is one distinct unit, however many
+          times it occurs. The sentence <i>"the cat saw the dog"</i> has 5
+          tokens but only 4 types, because <i>the</i> appears twice. The set of
+          types is the <b>vocabulary</b>, and its size is written \( |V| \). The
+          number of tokens is written \( N \).
+        </p>
+        <p class="lead">
+          The pipeline we will build:
+        </p>
+        <ol class="lead">
+          <li><b>Characters:</b> decode the bytes into characters and put them
+            in a standard form (Unicode).</li>
+          <li><b>Patterns:</b> the tool for describing pieces of text, regular
+            expressions.</li>
+          <li><b>Tokenization:</b> split the text into tokens, and into
+            sentences.</li>
+          <li><b>Normalization:</b> map different forms of the same word to one
+            form (case folding, stemming, lemmatization).</li>
+        </ol>
+        <p class="lead">
+          Modern language models replace step 3 with learned <b>subword</b>
+          tokenizers such as byte-pair encoding (covered in the
+          Tokenization &amp; Embeddings chapter of Deep Learning), but they
+          still run steps 1 and 2 first, and every search engine still runs all
+          four.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="unicode" class="section has-note">
+        <h1>Characters, Unicode and UTF-8</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Unicode gives every character a number (code point)</li>
+            <li>UTF-8 stores it in 1 to 4 bytes; ASCII stays 1 byte</li>
+            <li>One visible character can be several code points</li>
+            <li>Normalize (NFC) before comparing strings</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Files store bytes, not letters. The old <b>ASCII</b> standard used 7
+          bits per character, enough for 128 characters: English letters,
+          digits and punctuation, and nothing else. <b>Unicode</b> replaces it
+          with one catalogue of the characters of (nearly) every writing
+          system, giving each a number called its <b>code point</b>, written
+          U+ followed by hexadecimal digits: <i>A</i> is U+0041, <i>é</i> is
+          U+00E9, <i>日</i> is U+65E5. Code points run up to U+10FFFF, about
+          1.1 million possible values.
+        </p>
+        <p class="lead">
+          A code point still has to be stored as bytes, and the dominant
+          scheme is <b>UTF-8</b>. It uses a variable number of bytes, and the
+          leading bits of each byte say what role it plays:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Code points</th><th>Bytes</th><th class="mono">Bit pattern</th><th>Payload bits</th></tr></thead>
+            <tbody>
+              <tr><td>U+0000 to U+007F</td><td>1</td><td class="mono">0xxxxxxx</td><td>7</td></tr>
+              <tr><td>U+0080 to U+07FF</td><td>2</td><td class="mono">110xxxxx 10xxxxxx</td><td>11</td></tr>
+              <tr><td>U+0800 to U+FFFF</td><td>3</td><td class="mono">1110xxxx 10xxxxxx 10xxxxxx</td><td>16</td></tr>
+              <tr><td>U+10000 to U+10FFFF</td><td>4</td><td class="mono">11110xxx 10xxxxxx 10xxxxxx 10xxxxxx</td><td>21</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          The payload bits spell out the code point in binary. The ranges
+          follow from the payload sizes: 7 bits reach \( 2^7 - 1 = \) U+007F,
+          11 bits reach \( 2^{11} - 1 = \) U+07FF, 16 bits reach U+FFFF, and 21
+          bits comfortably cover U+10FFFF. The design has three lovely
+          properties. Plain ASCII text is already valid UTF-8, byte for byte.
+          A continuation byte always starts with <code>10</code>, so from any
+          position you can find the start of the current character. And no
+          character's bytes are a prefix of another's, so decoding never needs
+          to guess.
+        </p>
+        <p class="lead">
+          One more trap. Some characters can be written two ways: <i>é</i> is
+          either the single code point U+00E9, or a plain <i>e</i> (U+0065)
+          followed by a <b>combining</b> acute accent (U+0301) that attaches to
+          it. Both look identical, yet a program comparing code points sees two
+          different strings, and a word counter would count two different
+          types. Unicode therefore defines <b>normalization forms</b>:
+          <b>NFC</b> composes such pairs into single code points where
+          possible, <b>NFD</b> decomposes them. Converting all text to one form
+          (usually NFC) before anything else is the first step of a careful
+          pipeline.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Type anything. Each row is one code point with its UTF-8 bytes.
+            Switch between NFC and NFD and watch accented letters split into a
+            base letter plus a combining mark.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">normalization</span>
+              <button class="pill-btn" data-un="none">as typed</button>
+              <button class="pill-btn active" data-un="NFC">NFC</button>
+              <button class="pill-btn" data-un="NFD">NFD</button></span>
+          </div>
+          <input class="tp-input" id="uIn" type="text" value="café naïve 日本 🙂" aria-label="Text to inspect" />
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Character</th><th class="mono">Code point</th><th class="mono">UTF-8 bytes</th><th class="mono">Bits</th></tr></thead>
+              <tbody id="uTable"></tbody>
+            </table>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="uOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="regex" class="section has-note">
+        <h1>Regular Expressions</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A regex describes a set of strings</li>
+            <li>Building blocks: classes, repetition, anchors, groups</li>
+            <li>Greedy by default; add ? for lazy</li>
+            <li>Every pattern trades false positives vs false negatives</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A <b>regular expression</b> (regex) is a small language for
+          describing a set of strings. Searching with one means finding every
+          piece of the text that belongs to the set. The building blocks:
+        </p>
+        <ul class="lead">
+          <li><b>Literals</b> match themselves: <code>cat</code>.</li>
+          <li><b>Character classes</b> match one character from a set:
+            <code>[aeiou]</code>, a range <code>[0-9]</code>, a negation
+            <code>[^0-9]</code> (anything but a digit), and shorthands
+            <code>\d</code> (digit), <code>\w</code> (word character: letter,
+            digit or underscore), <code>\s</code> (whitespace), <code>.</code>
+            (any character).</li>
+          <li><b>Repetition</b> applies to the item before it: <code>?</code>
+            (zero or one), <code>*</code> (zero or more), <code>+</code> (one or
+            more), <code>{2,4}</code> (two to four times).</li>
+          <li><b>Anchors</b> match positions, not characters: <code>^</code>
+            (start), <code>$</code> (end), <code>\b</code> (a word boundary,
+            between a \w character and a non-\w one).</li>
+          <li><b>Alternation and groups:</b> <code>cat|dog</code> matches
+            either; parentheses group, as in <code>(ab)+</code>, and also
+            <b>capture</b> the matched piece for later use.</li>
+        </ul>
+        <p class="lead">
+          Repetition is <b>greedy</b>: it matches as much as it can. On
+          <code>&lt;b&gt;bold&lt;/b&gt;</code>, the pattern <code>&lt;.*&gt;</code>
+          matches the whole string, because <code>.*</code> runs to the last
+          <code>&gt;</code>. Adding <code>?</code> after the repetition,
+          <code>&lt;.*?&gt;</code>, makes it <b>lazy</b> (as little as possible),
+          giving the two separate tags.
+        </p>
+        <p class="lead">
+          Writing a pattern is a balance between two kinds of error. Search for
+          the word <i>the</i> with <code>the</code> and you also match
+          <i>other</i> and <i>theory</i>: <b>false positives</b>, matches you
+          did not want. Fix that with <code>\bthe\b</code> and you now miss
+          <i>The</i> at the start of a sentence: a <b>false negative</b>, a
+          match you did want but did not get. <code>\b[tT]he\b</code> fixes both
+          for this case. Reducing one error type often increases the other, a
+          trade-off that returns as precision versus recall throughout NLP.
+        </p>
+        <p class="lead">
+          (Under the hood, every regex of this classic kind can be turned into
+          a <b>finite automaton</b>, a machine that reads the text one character
+          at a time and changes state, which is why regex search is fast.
+          Features like backreferences go beyond what finite automata can do.)
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A live regex tester. Pick a preset or write your own pattern;
+            matches are highlighted and capture groups listed. The text is
+            editable too.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">preset</span>
+              <button class="pill-btn" data-rx="the0">the</button>
+              <button class="pill-btn" data-rx="the1">\bthe\b</button>
+              <button class="pill-btn active" data-rx="the2">\b[tT]he\b</button>
+              <button class="pill-btn" data-rx="money">prices</button>
+              <button class="pill-btn" data-rx="email">emails</button>
+              <button class="pill-btn" data-rx="date">dates (groups)</button>
+              <button class="pill-btn" data-rx="greedy">greedy &lt;.*&gt;</button>
+              <button class="pill-btn" data-rx="lazy">lazy &lt;.*?&gt;</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label style="flex: 1 1 260px">pattern <input class="tp-input tp-pattern" id="rxPat" type="text" spellcheck="false" aria-label="Regular expression" /></label>
+            <label><input type="checkbox" id="rxI" /> ignore case (i)</label>
+          </div>
+          <textarea class="tp-input" id="rxText" rows="4" spellcheck="false" aria-label="Text to search">The theory of the other model: the price rose from $3.50 to $12 on 2026-12-31, then fell to $9.99 by 2027-01-15. Write to info@lab.org or anik.b@example.co.in. Tags: <b>bold</b> and <i>italic</i>.</textarea>
+          <div class="tp-out" id="rxOut" aria-live="polite"></div>
+          <p class="viz-caption below"><span class="readout" id="rxRead"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="tokenize" class="section has-note">
+        <h1>Tokenization and Sentence Segmentation</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Splitting on spaces is not enough</li>
+            <li>Rules for punctuation, clitics, numbers, URLs</li>
+            <li>A period can end a sentence, or not</li>
+            <li>No spaces? Greedy dictionary matching, with pitfalls</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Tokenization</b> splits running text into tokens. Splitting at
+          whitespace is a start, but leaves punctuation glued to words
+          (<i>"dataset,"</i> and <i>"dataset"</i> become different types). Keeping
+          only runs of word characters (the regex <code>\w+</code>) fixes that,
+          but shreds <i>$3.50</i>, <i>U.S.</i>, <i>e-mail</i> and every URL.
+          Real tokenizers are sequences of rules written as regular expressions,
+          applied in order:
+        </p>
+        <ul class="lead">
+          <li>Keep URLs, email addresses and numbers (including <i>3.50</i>,
+            <i>1,000</i> and <i>$12</i>) whole, by matching them first.</li>
+          <li>Keep known abbreviations with their periods: <i>Dr.</i>,
+            <i>U.S.</i>, <i>e.g.</i></li>
+          <li>Split off <b>clitics</b>, short pieces that lean on a neighboring
+            word: <i>didn't</i> becomes <i>did</i> + <i>n't</i>, <i>Smith's</i>
+            becomes <i>Smith</i> + <i>'s</i>. This follows the Penn Treebank
+            convention, the standard used by many English datasets, because
+            <i>n't</i> behaves like the word <i>not</i>.</li>
+          <li>Split all remaining punctuation into its own tokens, but keep
+            hyphenated words like <i>state-of-the-art</i> together.</li>
+        </ul>
+        <p class="lead">
+          <b>Sentence segmentation</b> has the same flavor. <i>!</i> and <i>?</i>
+          almost always end a sentence, but a period is ambiguous: it ends
+          sentences, but also abbreviations (<i>Dr.</i>) and numbers (<i>3.5</i>).
+          A simple rule-based splitter ends a sentence at <i>.</i>, <i>!</i> or
+          <i>?</i> unless the token is a known abbreviation or part of a number;
+          statistical splitters learn the same decision from data.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Three tokenizers on the same text. Red tokens are the obvious
+            mistakes; in the rule-based version, yellow marks the tokens that
+            end a sentence. Edit the text to try your own.
+          </p>
+          <textarea class="tp-input" id="tkText" rows="3" spellcheck="false" aria-label="Text to tokenize">Dr. Smith's lab didn't pay $3.50 for the U.S. dataset, see https://example.com/data?id=7 or e-mail info@lab.org. It's "state-of-the-art"! Is 3.5 bigger than 3?</textarea>
+          <div id="tkOut"></div>
+          <p class="viz-caption below"><span class="readout" id="tkRead"></span></p>
+        </div>
+        <h2>When there are no spaces</h2>
+        <p class="lead">
+          Chinese, Japanese and Thai are written without spaces between words,
+          so tokenization becomes a real search problem. The classic baseline
+          is <b>maximum matching</b> (MaxMatch): with a dictionary of words,
+          start at the left, take the longest dictionary word that matches,
+          and repeat from where it ended. It works surprisingly well for
+          Chinese, whose words are short. It fails badly for English written
+          without spaces, where it greedily grabs long wrong words: it turns
+          <i>thetabledownthere</i> into <i>theta bled own there</i>. Modern
+          systems learn segmentation statistically instead.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            MaxMatch step by step. Each step takes the longest word in the
+            dictionary that starts at the current position.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">example</span>
+              <button class="pill-btn active" data-mm="zh">Chinese (works)</button>
+              <button class="pill-btn" data-mm="en">English without spaces (fails)</button></span>
+          </div>
+          <div id="mmOut"></div>
+          <p class="viz-caption below"><span class="readout" id="mmRead"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="normalize" class="section has-note">
+        <h1>Normalization: Case, Stop Words, Stems and Lemmas</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Case folding: lowercase, but task-dependent</li>
+            <li>Stop words: very common words, sometimes dropped</li>
+            <li>Stemming chops suffixes by rule (Porter)</li>
+            <li>Lemmatization finds the dictionary form</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Normalization</b> maps different forms of the same word to one
+          form, so that a search for <i>connection</i> also finds
+          <i>connected</i>. Each step merges types, shrinking the vocabulary,
+          and each can also merge things that should stay apart.
+        </p>
+        <ul class="lead">
+          <li><b>Case folding</b> lowercases everything: <i>The</i> and
+            <i>the</i> become one type. Good for search; bad when case carries
+            meaning, as in <i>US</i> (the country) versus <i>us</i>, or
+            <i>Apple</i> the company.</li>
+          <li><b>Stop words</b> are the most frequent words (<i>the</i>,
+            <i>of</i>, <i>and</i>), which carry little topic information.
+            Search engines once routinely dropped them; today they are usually
+            kept, because phrases like <i>"to be or not to be"</i> consist
+            entirely of them.</li>
+        </ul>
+        <p class="lead">
+          A <b>stem</b> is what is left when suffixes are chopped off by rule;
+          it need not be a real word. The standard English stemmer is the
+          <b>Porter stemmer</b>, a cascade of rewrite rules of the form
+          <i>(condition) suffix → replacement</i>. Its conditions rest on one
+          idea. Call a, e, i, o, u <b>vowels</b>, along with y when it follows a
+          consonant; all other letters are <b>consonants</b>. Group each run of
+          consonants as C and each run of vowels as V. Every word then has the
+          shape
+        </p>
+        <div class="math-center">
+          $$ [C]\,(VC)^m\,[V] $$
+        </div>
+        <p class="lead">
+          where the brackets mark optional parts and \( m \), the
+          <b>measure</b>, counts the vowel–consonant pairs: roughly the number
+          of syllables. <i>tree</i> has \( m = 0 \), <i>trouble</i> has
+          \( m = 1 \) (<i>tr-ou-bl-e</i> is C V C V), <i>private</i> has
+          \( m = 2 \). The rules use \( m \) of the part that would remain, to
+          avoid chopping a "suffix" that is really the whole word: the step-4
+          rule <i>(m &gt; 1) EMENT → (nothing)</i> turns <i>replacement</i> into
+          <i>replac</i> (stem <i>replac</i> has \( m = 2 \)) but leaves
+          <i>cement</i> alone (its stem <i>c</i> has \( m = 0 \)). The five steps
+          handle, in order: plurals and <i>-ed</i>/<i>-ing</i>, <i>-y</i> to
+          <i>-i</i>, double suffixes (<i>-ational</i> → <i>-ate</i>), further
+          suffixes (<i>-ful</i>, <i>-ness</i>), residual suffixes (<i>-ance</i>,
+          <i>-ment</i>), and a final tidy-up of <i>-e</i> and doubled <i>l</i>.
+          Within each step, only the rule matching the longest suffix fires.
+        </p>
+        <p class="lead">
+          Because it works by rule, stemming makes two kinds of mistakes.
+          <b>Over-stemming</b> merges unrelated words: <i>general</i> and
+          <i>generous</i> both become <i>gener</i>, as do <i>universe</i> and
+          <i>university</i> (<i>univers</i>). <b>Under-stemming</b> misses
+          related ones: <i>alumnus</i> and <i>alumni</i> stay apart.
+        </p>
+        <p class="lead">
+          <b>Lemmatization</b> is the careful alternative: using a dictionary
+          and the word's part of speech, it returns the <b>lemma</b>, the form
+          you would look up in a dictionary. It handles irregular forms that no
+          suffix rule can (<i>was</i> → <i>be</i>, <i>mice</i> → <i>mouse</i>,
+          <i>better</i> → <i>good</i>), and the part of speech matters:
+          <i>saw</i> is <i>see</i> as a verb but <i>saw</i> as a noun. The price
+          is needing that dictionary and a part-of-speech tagger.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The Porter stemmer, one step at a time. Type a word or pick one:
+            each row shows which rule fired and the measure m of the stem it
+            checked. The lemma column uses a small dictionary for comparison.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">word</span>
+              <button class="pill-btn active" data-ps="generalizations">generalizations</button>
+              <button class="pill-btn" data-ps="relational">relational</button>
+              <button class="pill-btn" data-ps="hopping">hopping</button>
+              <button class="pill-btn" data-ps="ponies">ponies</button>
+              <button class="pill-btn" data-ps="replacement">replacement</button>
+              <button class="pill-btn" data-ps="cement">cement</button>
+              <button class="pill-btn" data-ps="university">university</button>
+              <button class="pill-btn" data-ps="was">was</button></span>
+          </div>
+          <div class="ctrl-row">
+            <label style="flex: 1 1 220px">or type a word <input class="tp-input tp-pattern" id="psIn" type="text" spellcheck="false" aria-label="Word to stem" /></label>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Step</th><th>Rule that fired</th><th class="mono">Word after</th><th>m of stem</th></tr></thead>
+              <tbody id="psTable"></tbody>
+            </table>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="psOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="zipf" class="section has-note">
+        <h1>How Words Are Distributed: Zipf's and Heaps' Laws</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Zipf: frequency ∝ 1 / rank (a line of slope −1 on log–log)</li>
+            <li>A few words are everywhere; most are rare</li>
+            <li>Heaps: |V| = k N^β, with β ≈ 0.5</li>
+            <li>The vocabulary never stops growing</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Count the tokens of each type in any large text and sort the types
+          from most to least frequent. <b>Zipf's law</b> says the frequency of
+          the type at rank \( r \) is roughly proportional to \( 1/r \): the
+          second most common word appears about half as often as the first,
+          the tenth about a tenth as often. Written as a power law,
+        </p>
+        <div class="math-center">
+          $$ f(r) \approx \frac{C}{r^{\,a}} \quad\Longrightarrow\quad \log f(r) \approx \log C - a \log r, \qquad a \approx 1 $$
+        </div>
+        <p class="lead">
+          (taking logarithms of both sides), so on a plot with both axes
+          logarithmic the points fall near a straight line of slope
+          \( -a \approx -1 \). The fit is only rough on real data, but the shape
+          is universal and has two big consequences: a handful of function
+          words make up a large share of all tokens, and most types are rare,
+          many appearing just once. Rare words are why models need tricks for
+          unseen words, and the common ones are why stop words were ever worth
+          removing.
+        </p>
+        <p class="lead">
+          <b>Heaps' law</b> (also called Herdan's law) describes how the
+          vocabulary grows as you read more text:
+        </p>
+        <div class="math-center">
+          $$ |V| = k\,N^{\beta}, \qquad 0 &lt; \beta &lt; 1 $$
+        </div>
+        <p class="lead">
+          with typical values \( \beta \approx 0.5 \) (reported values range
+          from about 0.44 to 0.56) and \( k \) between about 30 and 100. Since
+          \( \beta &lt; 1 \), new types arrive more and more slowly, but since
+          \( \beta &gt; 0 \) they never stop: every new document brings names,
+          numbers and typos never seen before. Taking logs again,
+          \( \log |V| = \log k + \beta \log N \), so \( \beta \) is the slope of a
+          log–log line, which is how it is measured.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Both laws measured live on the text of this page. Left: frequency
+            against rank, with a fitted line. Right: vocabulary size as you read
+            the page from top to bottom. Change the normalization and watch the
+            vocabulary shrink. (This page is tiny by corpus standards, so the
+            fitted numbers drift from the textbook values; see the note below
+            the plots.)
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">normalization</span>
+              <button class="pill-btn" data-zn="raw">as written</button>
+              <button class="pill-btn active" data-zn="lower">case-folded</button>
+              <button class="pill-btn" data-zn="stem">case-folded + stemmed</button></span>
+          </div>
+          <div class="viz-row">
+            <div id="zPlot"></div>
+            <div id="hPlot"></div>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="zOut"></span></p>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Step</th><th>What it does</th><th>Watch out for</th></tr></thead>
+            <tbody>
+              <tr><td>Unicode normalization</td><td>One code-point sequence per visible string (NFC)</td><td>Skipping it silently splits types</td></tr>
+              <tr><td>Tokenization</td><td>Rules (regexes) for words, numbers, URLs, clitics</td><td>Abbreviations, languages without spaces</td></tr>
+              <tr><td>Sentence segmentation</td><td>Split at . ! ? with exceptions</td><td>Periods in abbreviations and numbers</td></tr>
+              <tr><td>Case folding</td><td>Lowercase everything</td><td>US vs us, names</td></tr>
+              <tr><td>Stop-word removal</td><td>Drop the most frequent words</td><td>Phrases made of stop words</td></tr>
+              <tr><td>Stemming</td><td>Rule-based suffix chopping (Porter)</td><td>Over- and under-stemming</td></tr>
+              <tr><td>Lemmatization</td><td>Dictionary form, using part of speech</td><td>Needs a dictionary and a tagger</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="takeaway">
+          Text starts as bytes. Decode them as Unicode and normalize them (NFC)
+          so that identical-looking strings are identical; describe patterns
+          with regular expressions, balancing false positives against false
+          negatives; tokenize with ordered rules for numbers, URLs,
+          abbreviations and clitics, and segment sentences with care around
+          periods. Then normalize word forms: case folding, optionally stop
+          words, and either a rule-based stemmer like Porter's (fast, crude) or
+          a dictionary-based lemmatizer (accurate, needs more). Underneath it
+          all, words follow Zipf's law (a few are everywhere, most are rare)
+          and Heaps' law (the vocabulary keeps growing), which is why every
+          later model must cope with rare and unseen words.
+        </p>
+        <p class="refs">
+          <b>References:</b> Jurafsky &amp; Martin, <i>Speech and Language
+          Processing</i>, 3rd edition draft (2026), chapter 2 (words and
+          tokens); Manning, Raghavan &amp; Schütze, <i>Introduction to
+          Information Retrieval</i> (2008), sections 2.2 (tokenization and
+          normalization) and 5.1 (Heaps' and Zipf's laws); Porter, "An algorithm
+          for suffix stripping", <i>Program</i> 14(3), 130–137 (1980); Marcus,
+          Santorini &amp; Marcinkiewicz, "Building a large annotated corpus of
+          English: the Penn Treebank", <i>Computational Linguistics</i> 19(2),
+          313–330 (1993); Thompson, "Regular expression search algorithm",
+          <i>Communications of the ACM</i> 11(6), 419–422 (1968); Zipf,
+          <i>Human Behavior and the Principle of Least Effort</i> (1949); Heaps,
+          <i>Information Retrieval: Computational and Theoretical Aspects</i>
+          (1978); The Unicode Consortium, Unicode Standard Annex #15, "Unicode
+          Normalization Forms".
+        </p>
+        <nav class="page-nav">
+          <a href="../index.html#text">← Classical NLP</a>
+          <a href="../edit-distance/edit-distance.html">Next: Edit Distance &amp; Spelling Correction →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="text-processing.js?v=20270101f"></script>
+  </body>
+</html>

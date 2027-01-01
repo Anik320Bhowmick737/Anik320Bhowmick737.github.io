@@ -12,9 +12,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../../css/article.css?v=20270101b" />
-    <link rel="stylesheet" href="../../css/theme.css?v=20270101b" />
-    <script src="../../js/theme.js?v=20270101b"></script>
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
@@ -81,7 +81,7 @@
           <div class="key-note-title">📌 Key points</div>
           <ul>
             <li>A handful of distributions cover most of ML</li>
-            <li>They are built from each other, not memorised separately</li>
+            <li>They are built from each other, not memorized separately</li>
             <li>Pick by the data's shape: counts, waits, reals, proportions</li>
             <li>The exponential family unifies almost all of them</li>
           </ul>
@@ -95,7 +95,7 @@
           Bayesian method needs a prior.
         </p>
         <p class="lead">
-          The good news is that there is not much to memorise. Almost every
+          The good news is that there is not much to memorize. Almost every
           common distribution comes from a coin flip, a waiting time or a sum,
           and they turn into one another in limits.
         </p>
@@ -370,7 +370,7 @@
           \sim \mathcal{N}(\mu, \sigma^2) \), then \( aX + b \sim \mathcal{N}(a\mu
           + b, a^2\sigma^2) \), and the sum of independent Gaussians is Gaussian
           with means and variances added. Its log-density is a quadratic, so
-          maximising a Gaussian likelihood is the same as minimising squared
+          maximizing a Gaussian likelihood is the same as minimizing squared
           error: this is the link between least squares and maximum likelihood
           from the linear regression page.
         </p>
@@ -482,7 +482,7 @@
         </p>
         <h2>The geometry: eigenvectors</h2>
         <p class="lead">
-          Diagonalise the covariance, \( \Sigma = U\Lambda U^\top \), with
+          Diagonalize the covariance, \( \Sigma = U\Lambda U^\top \), with
           orthonormal eigenvectors \( \mathbf{u}_i \) and eigenvalues \( \lambda_i
           \). In rotated coordinates \( y_i = \mathbf{u}_i^\top(\mathbf{x} -
           \boldsymbol{\mu}) \),
@@ -496,7 +496,7 @@
           Gaussians, rotated and stretched. The ellipse axes point along the
           eigenvectors, with half-lengths \( \sqrt{\lambda_i} \) per unit of \(
           \Delta \). Keeping the axes with the largest \( \lambda_i \) is exactly
-          <b>PCA</b>. The same view gives a sampler: with a factorisation \(
+          <b>PCA</b>. The same view gives a sampler: with a factorization \(
           \Sigma = LL^\top \) (Cholesky), \( \mathbf{x} = \boldsymbol{\mu} +
           L\mathbf{z} \) with \( \mathbf{z} \sim \mathcal{N}(\mathbf{0}, I) \).
           More generally, \( A\mathbf{x} + \mathbf{b} \sim
@@ -838,7 +838,7 @@
         <h2>Why ML cares</h2>
         <ul class="lead">
           <li>
-            <b>Generalised linear models.</b> Set the natural parameter to a
+            <b>Generalized linear models.</b> Set the natural parameter to a
             linear function, \( \eta = \mathbf{w}^\top\mathbf{x} \). With a
             Bernoulli you get logistic regression, with a Poisson you get
             Poisson regression (\( \lambda = e^{\mathbf{w}^\top\mathbf{x}} \)), and
@@ -896,7 +896,7 @@
     </footer>
     </main>
 
-    <script src="../../js/article.js?v=20270101b"></script>
-    <script src="distributions.js?v=20270101b"></script>
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="distributions.js?v=20270101f"></script>
   </body>
 </html>
