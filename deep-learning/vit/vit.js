@@ -490,5 +490,141 @@
     drawMain(null);
   })();
 
+  /* =========================================================
+     10. SAM ARCHITECTURE: FOLLOW A CLICK
+  ========================================================= */
+  (function () {
+    const svg = $("saSvg"); if (!svg) return;
+    let st = 0, all = false;
+    const STEPS = [
+      ["Once per image: the image encoder.", "The image is resized to 1024 × 1024 and cut into 16 × 16 patches: a 64 × 64 grid of 4,096 tokens. ViT-H (32 blocks, width 1,280; mostly 14 × 14 windowed attention plus 4 global blocks) processes them, and the neck (1 × 1 then 3 × 3 convolution) reduces the channels to 256. This takes most of the compute and happens before any click."],
+      ["The click becomes a token.", "The click's position goes through the random Fourier positional encoding (256 numbers) and the learned \"foreground\" vector is added. A box would give two tokens; a rough mask would instead be downsampled by convolutions and added to the image embedding."],
+      ["Output tokens join the prompt.", "Four learned mask tokens and one IoU token are placed in front of the prompt token: 6 tokens × 256 numbers."],
+      ["Two-way decoder, 2 layers.", "Tokens attend to each other, tokens attend to the 4,096 image vectors, an MLP updates the tokens, then the image vectors attend to the tokens. Repeated twice; a final token-to-image attention follows."],
+      ["Upsample the image embedding.", "Two 2 × 2, stride-2 transposed convolutions take the updated 64 × 64 × 256 embedding to 256 × 256 × 32: one 32-number feature per 4 × 4 pixel block."],
+      ["Each mask token becomes a classifier.", "A 3-layer MLP maps each of the first three mask tokens to 32 numbers w; the mask logit at every pixel is w · e, and the 256 × 256 result is upsampled to the image. The IoU token's head outputs one predicted quality score per mask. Total time for steps 2–6: about 50 ms on a CPU."],
+    ];
+    function bx(x, y, w, h, label, sub, on, col) {
+      const c = fg();
+      el(svg, "rect", { x, y, width: w, height: h, rx: 9, fill: col, "fill-opacity": on ? 0.32 : 0.08, stroke: c, "stroke-opacity": on ? 0.8 : 0.25, "stroke-width": on ? 2 : 1 });
+      el(svg, "text", { x: x + w / 2, y: y + h / 2 + (sub ? -4 : 5), "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: c, opacity: on ? 1 : 0.45 }, label);
+      if (sub) el(svg, "text", { x: x + w / 2, y: y + h / 2 + 14, "text-anchor": "middle", "font-size": 11, fill: c, opacity: on ? 0.9 : 0.4 }, sub);
+    }
+    const ar = (x1, y1, x2, y2, on) => { const e = arrow(svg, x1, y1, x2, y2, fg()); svg.lastChild.setAttribute("opacity", on ? 1 : 0.3); svg.lastChild.previousSibling.setAttribute("opacity", on ? 1 : 0.3); };
+    function draw() {
+      svg.innerHTML = "";
+      const on = (k) => all || st === k, done = (k) => all || st >= k;
+      const c = fg();
+      el(svg, "text", { x: 20, y: 24, "font-size": 13, "font-weight": 700, fill: c, opacity: 0.8 }, "ONCE PER IMAGE");
+      el(svg, "text", { x: 20, y: 250, "font-size": 13, "font-weight": 700, fill: c, opacity: 0.8 }, "FOR EVERY PROMPT (~50 ms)");
+      el(svg, "line", { x1: 10, y1: 232, x2: 890, y2: 232, stroke: c, "stroke-opacity": 0.25, "stroke-dasharray": "6 5" });
+      // encoder row
+      // image thumbnail via canvas dataURL
+      const im = el(svg, "image", { x: 20, y: 44, width: 120, height: 120, href: off.toDataURL() });
+      im.setAttribute("opacity", done(0) ? 1 : 0.5);
+      el(svg, "text", { x: 80, y: 184, "text-anchor": "middle", "font-size": 11, fill: c }, "1024 × 1024 × 3");
+      ar(145, 104, 175, 104, on(0));
+      bx(178, 64, 200, 80, "ViT-H/16 image encoder", "MAE-pretrained, 4,096 tokens", on(0), "#a78bfa");
+      ar(378, 104, 408, 104, on(0));
+      bx(410, 74, 110, 60, "neck", "1×1, 3×3 conv", on(0), "#a78bfa");
+      ar(520, 104, 550, 104, on(0));
+      // embedding grid
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) el(svg, "rect", { x: 556 + j * 14, y: 48 + i * 14, width: 12, height: 12, rx: 2, fill: "#38bdf8", "fill-opacity": done(0) ? (st >= 3 || all ? 0.75 : 0.45) : 0.12 });
+      el(svg, "text", { x: 612, y: 184, "text-anchor": "middle", "font-size": 11, fill: c }, "image embedding 64 × 64 × 256");
+      // prompt row
+      el(svg, "circle", { cx: 60, cy: 330, r: 9, fill: "#22c55e", stroke: c, "stroke-width": 2, opacity: on(1) || st > 1 || all ? 1 : 0.4 });
+      el(svg, "text", { x: 60, y: 362, "text-anchor": "middle", "font-size": 11, fill: c }, "a click (x, y)");
+      ar(76, 330, 104, 330, on(1));
+      bx(106, 296, 160, 68, "prompt encoder", "PE(x, y) + 'foreground'", on(1), "#22c55e");
+      ar(266, 330, 292, 330, on(1));
+      // tokens column
+      const toks = [["mask 1", "#f472b6"], ["mask 2", "#f472b6"], ["mask 3", "#f472b6"], ["mask 4", "#f472b6"], ["IoU", "#f59e0b"], ["click", "#22c55e"]];
+      toks.forEach((t, i) => {
+        const vis = i === 5 ? done(1) : done(2);
+        el(svg, "rect", { x: 298, y: 268 + i * 20, width: 70, height: 16, rx: 3, fill: t[1], "fill-opacity": vis ? 0.75 : 0.1 });
+        el(svg, "text", { x: 333, y: 280 + i * 20, "text-anchor": "middle", "font-size": 10, fill: c, opacity: vis ? 1 : 0.35 }, t[0]);
+      });
+      el(svg, "text", { x: 333, y: 400, "text-anchor": "middle", "font-size": 11, fill: c }, "6 tokens × 256");
+      ar(372, 330, 404, 330, on(3));
+      bx(406, 280, 190, 100, "two-way decoder", "2 layers (see the next figure)", on(3), "#38bdf8");
+      // link from embedding down to decoder
+      el(svg, "path", { d: "M612,190 C612,240 520,240 520,278", fill: "none", stroke: c, "stroke-width": 1.6, opacity: on(3) ? 1 : 0.3, "stroke-dasharray": "5 4" });
+      ar(596, 310, 628, 310, on(4));
+      bx(630, 282, 120, 56, "upsample 4×", "2 transposed convs", on(4), "#38bdf8");
+      el(svg, "text", { x: 690, y: 354, "text-anchor": "middle", "font-size": 11, fill: c }, "256 × 256 × 32");
+      ar(596, 360, 628, 400, on(5));
+      bx(630, 388, 120, 56, "MLP per token", "→ 32 numbers w", on(5), "#f472b6");
+      ar(750, 310, 776, 340, on(5)); ar(750, 416, 776, 380, on(5));
+      bx(778, 330, 100, 60, "w · e", "per pixel", on(5), "#f472b6");
+      // outputs
+      ["subpart", "part", "whole"].forEach((m, i) => { el(svg, "rect", { x: 650 + i * 80, y: 462, width: 70, height: 36, rx: 6, fill: "#f472b6", "fill-opacity": on(5) ? 0.5 : 0.08 }); el(svg, "text", { x: 685 + i * 80, y: 485, "text-anchor": "middle", "font-size": 11, fill: c, opacity: on(5) ? 1 : 0.4 }, m); });
+      ar(828, 392, 760, 458, on(5));
+      el(svg, "text", { x: 406, y: 485, "font-size": 11, fill: c, opacity: on(5) ? 1 : 0.4 }, "IoU head → predicted quality of each mask");
+      const [h, t] = STEPS[st];
+      $("saTxt").innerHTML = all ? "All stages shown. Press Next step to follow a click from the start." : `<b>Step ${st + 1} of 6. ${h}</b> ${t}`;
+    }
+    $("saNext").addEventListener("click", () => { if (all) { all = false; st = 0; } else st = Math.min(5, st + 1); draw(); });
+    $("saPrev").addEventListener("click", () => { all = false; st = Math.max(0, st - 1); draw(); });
+    $("saAll").addEventListener("click", () => { all = true; draw(); });
+    redraws.push(draw); draw();
+  })();
+
+  /* =========================================================
+     11. ONE DECODER LAYER, STEP BY STEP
+  ========================================================= */
+  (function () {
+    const svg = $("sdSvg"); if (!svg) return;
+    let st = -1;
+    const S = [
+      ["1. Self-attention among the tokens.", "The 6 tokens (4 mask, 1 IoU, 1 click) attend to each other: 6 × 6 = 36 scores. The mask tokens learn what the click is."],
+      ["2. Cross-attention, tokens → image.", "Each token is a query; the 4,096 image vectors are keys and values (projected to 128 numbers for speed, 8 heads): 6 × 4,096 = 24,576 scores. The tokens gather what the image looks like near and around the click."],
+      ["3. MLP on each token.", "A two-layer MLP (256 → 2,048 → 256) updates each of the 6 tokens separately. It is large, but it runs on only 6 vectors."],
+      ["4. Cross-attention, image → tokens.", "Now each of the 4,096 image vectors is a query and the 6 tokens are keys and values: 4,096 × 6 scores. The click's information flows back into the image features, which is what makes the decoder two-way."],
+    ];
+    function draw() {
+      svg.innerHTML = ""; const c = fg();
+      const TX = 60, IX = 560;
+      const cols = ["#f472b6", "#f472b6", "#f472b6", "#f472b6", "#f59e0b", "#22c55e"], names = ["mask 1", "mask 2", "mask 3", "mask 4", "IoU", "click"];
+      names.forEach((n, i) => { el(svg, "rect", { x: TX, y: 40 + i * 40, width: 90, height: 28, rx: 5, fill: cols[i], "fill-opacity": st === 2 ? 0.95 : 0.6, stroke: st === 2 ? c : "none" }); el(svg, "text", { x: TX + 45, y: 59 + i * 40, "text-anchor": "middle", "font-size": 12, fill: c }, n); });
+      el(svg, "text", { x: TX + 45, y: 300, "text-anchor": "middle", "font-size": 12, fill: c }, "tokens (6 × 256)");
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) el(svg, "rect", { x: IX + j * 30, y: 40 + i * 30, width: 26, height: 26, rx: 3, fill: "#38bdf8", "fill-opacity": st === 3 ? 0.85 : 0.35 });
+      el(svg, "text", { x: IX + 120, y: 300, "text-anchor": "middle", "font-size": 12, fill: c }, "image embedding (64 × 64 × 256, drawn 8 × 8)");
+      if (st === 0) for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) el(svg, "path", { d: `M${TX + 90},${54 + a * 40} C${TX + 90 + 25 + 10 * (b - a)},${54 + a * 40} ${TX + 90 + 25 + 10 * (b - a)},${54 + b * 40} ${TX + 90},${54 + b * 40}`, fill: "none", stroke: "#f59e0b", "stroke-width": 1.4, "stroke-opacity": 0.8 });
+      if (st === 1 || st === 3) {
+        for (let i = 0; i < 6; i++) for (let k = 0; k < 8; k++) {
+          const ty = 54 + i * 40, iy = 53 + k * 30, ix = IX - 4;
+          if (st === 1) arrow(svg, TX + 96, ty, ix, iy, "rgba(245,158,11,0.35)", 1); else arrow(svg, ix, iy, TX + 96, ty, "rgba(56,189,248,0.35)", 1);
+        }
+      }
+      if (st === 2) el(svg, "text", { x: TX + 110, y: 160, "font-size": 14, "font-weight": 700, fill: "#f59e0b" }, "← MLP on each token");
+      $("sdTxt").innerHTML = st < 0 ? "Press Next step." : `<b>${S[st][0]}</b> ${S[st][1]}`;
+    }
+    $("sdNext").addEventListener("click", () => { st = (st + 1) % 4; draw(); });
+    redraws.push(draw); draw();
+  })();
+
+  /* =========================================================
+     12. THE DYNAMIC MASK HEAD BY HAND
+  ========================================================= */
+  (function () {
+    const host = $("dmGrid"); if (!host) return;
+    const L = ["SSSSSS", "SRRRRS", "SWNNWS", "SWNPWS", "SWWWWS", "GGGGGG"];
+    const FE = { S: [0, 0, 0, 1], G: [0, 0, 0, 1], R: [0, 0, 1, 1], W: [0, 0, 1, 1], N: [0, 1, 1, 1], P: [1, 1, 1, 1] };
+    const NM = { S: "sky", G: "grass", R: "roof", W: "wall", N: "window", P: "pane (clicked)" };
+    const Wt = [[4, 0, 0, -2], [0, 4, 0, -2], [0, 0, 4, -2]], TITLE = ["subpart: the pane", "part: the window", "whole: the house"];
+    let k = 0;
+    function draw() {
+      const w = Wt[k];
+      let h = `<table class="wg" style="border-spacing:3px">`;
+      L.forEach((row, i) => { h += "<tr>"; [...row].forEach((ch, j) => { const e = FE[ch], z = e.reduce((s, v, q) => s + v * w[q], 0), p = 1 / (1 + Math.exp(-z)); h += `<td title="${NM[ch]}" style="min-width:3.6em;height:2.8em;background:${p > 0.5 ? `rgba(244,114,182,${0.25 + 0.6 * p})` : "rgba(148,163,184,0.12)"};${ch === "P" ? "outline:2px solid #22c55e" : ""}"><span style="font-size:.7rem;opacity:.75">${NM[ch].split(" ")[0]}</span><br>${z > 0 ? "+" : z < 0 ? "−" : ""}${Math.abs(z)} → ${p.toFixed(2)}</td>`; }); h += "</tr>"; });
+      host.innerHTML = h + "</table>";
+      const ex = (ch) => { const e = FE[ch], z = e.reduce((s, v, q) => s + v * w[q], 0); return `${NM[ch]} e = (${e.join(", ")}): ${e.map((v, q) => `${v}·${w[q] < 0 ? "(−" + Math.abs(w[q]) + ")" : w[q]}`).join(" + ")} = ${z < 0 ? "−" + Math.abs(z) : z}`; };
+      $("dmOut").innerHTML = `mask ${k + 1} (${TITLE[k]}): w = (${w.map((v) => (v < 0 ? "−" + Math.abs(v) : v)).join(", ")}). ${ex("P")}; ${ex("N")}; ${ex("W")}; ${ex("S")}. Pink: σ(w · e) > 0.5, inside the mask.`;
+    }
+    const bs = [...document.querySelectorAll("[data-dmh]")];
+    bs.forEach((b) => b.addEventListener("click", () => { bs.forEach((x) => x.classList.toggle("active", x === b)); k = +b.dataset.dmh; draw(); }));
+    draw();
+  })();
+
   if (window.lucide) lucide.createIcons();
 })();

@@ -30,6 +30,12 @@
 
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <style>
+      .device-tip { display: inline-flex; align-items: center; gap: 8px; margin: 14px auto 0; padding: 7px 14px; border-radius: 999px; font-size: 0.9rem; line-height: 1.4; color: #cbd5e1; background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.3); max-width: 92vw; text-align: left; }
+      .device-tip svg { flex: none; }
+      [data-theme="light"] .device-tip { color: #334155; background: rgba(100, 116, 139, 0.1); border-color: rgba(100, 116, 139, 0.3); }
+      @media (max-width: 700px) { .device-tip { border-radius: 12px; font-size: 0.85rem; } }
+    </style>
   </head>
 
   <body class="home">
@@ -40,6 +46,10 @@
         The mathematics behind AI and machine learning, derived step by step and
         made intuitive with interactive visualizations. No hand-waving, no black
         boxes: clarity over complexity.
+      </p>
+      <p class="device-tip" role="note">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M1 20h22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Best on a laptop, tablet or desktop: the figures are interactive and drawn for a wider screen.</span>
       </p>
       <span class="scroll-hint">Explore the topics ↓</span>
     </section>
@@ -408,6 +418,6 @@
 
     <script src="js/main.js?v=20270101f"></script>
     <script src="js/home-bg.js?v=20270101f"></script>
-    <script src="js/home.js?v=20270101f"></script>
+    <script src="js/home.js?v=20270102a"></script>
   </body>
 </html>

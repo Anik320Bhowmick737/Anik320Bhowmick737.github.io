@@ -45,6 +45,11 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+    </style>
   </head>
 
   <body>
@@ -753,6 +758,16 @@
           descent on the cross-entropy, the same loss every neural network
           classifier minimizes.
         </p>
+        <p class="lead"><b>One Newton step by hand.</b> Four flights with wind \( x = 1, 2, 3, 4 \) and delays \( y = 0, 1, 0, 1 \); the design matrix has rows \( (1, x_i) \).</p>
+        <div class="viz-box reveal-steps">
+          <div class="rv"><p class="lead"><b>1. Start at β = (0, 0).</b> Every \( p_i = \sigma(0) = 0.5 \). Log-likelihood \( \ell = 4\log 0.5 = -2.773 \).</p></div>
+          <div class="rv"><p class="lead"><b>2. Gradient.</b> \( \nabla\ell = X^\top(\mathbf{y} - \mathbf{p}) \). The residuals are \( (-0.5, 0.5, -0.5, 0.5) \), so the intercept entry is their sum, 0, and the slope entry is \( 1(-0.5) + 2(0.5) + 3(-0.5) + 4(0.5) = 1 \): \( \nabla\ell = (0, 1) \).</p></div>
+          <div class="rv"><p class="lead"><b>3. Hessian.</b> \( X^\top W X \) with weights \( w_i = p_i(1 - p_i) = 0.25 \): entries \( 0.25 \sum 1 = 1 \), \( 0.25 \sum x_i = 2.5 \) and \( 0.25 \sum x_i^2 = 7.5 \), so \( X^\top W X = \begin{pmatrix} 1 & 2.5 \\ 2.5 & 7.5 \end{pmatrix} \).</p></div>
+          <div class="rv"><p class="lead"><b>4. Newton step.</b> Solve \( (X^\top W X)\,\boldsymbol{\delta} = \nabla\ell \). The determinant is \( 7.5 - 6.25 = 1.25 \), so \( \boldsymbol{\delta} = \frac{1}{1.25}\begin{pmatrix} 7.5 & -2.5 \\ -2.5 & 1 \end{pmatrix}\begin{pmatrix} 0 \\ 1 \end{pmatrix} = (-2, 0.8) \), and \( \boldsymbol{\beta} = (-2, 0.8) \).</p></div>
+          <div class="rv"><p class="lead"><b>5. Check.</b> Now \( p = \sigma(-2 + 0.8x) = (0.231, 0.401, 0.599, 0.769) \) and \( \ell = -2.353 \), up from \( -2.773 \). Two more steps give \( \boldsymbol{\beta} = (-2.270, 0.908) \) and \( \ell = -2.347 \), where the gradient is zero to four decimals: Newton's method converges in three steps here.</p></div>
+          <div class="rv"><p class="lead"><b>6. Read it.</b> The slope 0.908 means each extra unit of wind multiplies the odds of a delay by \( e^{0.908} = 2.48 \). At \( x = 2.5 \), the midpoint, \( -2.270 + 0.908 \times 2.5 = 0 \): the model is exactly 50/50.</p></div>
+          <div class="rv-bar"><button class="pill-btn rv-next">Next step ▶</button><button class="pill-btn rv-all">Show all</button></div>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -1004,6 +1019,17 @@
           </li>
         </ul>
 
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>A probability of 0.8: what are its odds and log-odds?</summary>
+            <p>Odds \( 0.8/0.2 = 4 \); log-odds \( \ln 4 = 1.386 \).</p></details>
+          <details><summary>A coefficient is −0.5. What happens to the odds when the feature rises by 2?</summary>
+            <p>They are multiplied by \( e^{-0.5 \times 2} = e^{-1} = 0.37 \): down by 63%.</p></details>
+          <details><summary>A flight with y = 1 gets p = 0.1 from the model. What does it add to the cross-entropy loss? And with p = 0.9?</summary>
+            <p>\( -\ln 0.1 = 2.30 \) versus \( -\ln 0.9 = 0.105 \): a confident mistake costs 22 times more.</p></details>
+          <details><summary>In the 4-flight example, what happens if the labels become 0, 0, 1, 1?</summary>
+            <p>The data are perfectly separated at \( x = 2.5 \), so the likelihood keeps rising as the slope grows: the coefficients run off to infinity unless the model is regularized.</p></details>
+        </div>
         <p class="takeaway">
           One idea runs through this page: keep the model linear, but on the
           log-odds scale. Bernoulli likelihood gives cross-entropy, Newton's
@@ -1036,5 +1062,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="logistic-regression.js?v=20270101f"></script>
+    <script src="../../js/reveal.js?v=20270101f"></script>
   </body>
 </html>

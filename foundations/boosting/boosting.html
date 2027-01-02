@@ -45,6 +45,16 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center; }
+      td.mono.pos { color: #38bdf8; font-weight: 700; } td.mono.neg { color: #f87171; font-weight: 700; }
+      td.mono.miss { background: rgba(245, 158, 11, 0.25); }
+      #abhTab th, #abhTab td { padding: 6px 5px; font-size: 0.8rem; }
+      tr.sep td { border-top: 2px solid rgba(148, 163, 184, 0.4); }
+    </style>
   </head>
 
   <body>
@@ -178,6 +188,30 @@
           mislabeled points grow without limit, because no honest classifier
           can get them right. Both are explained by the loss function AdaBoost
           turns out to be minimizing.
+        </p>
+        <p class="lead">
+          <b>AdaBoost by hand.</b> Ten points on a line, \( x = 0, 1, \dots, 9 \),
+          labeled \( +{+}{+}\,{-}{-}{-}\,{+}{+}{+}\,{-} \). A stump is a single
+          threshold: "+1 on one side, −1 on the other". No stump can get this
+          right, since the labels switch sign four times. Run three rounds:
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Each round: the weights going in (orange where that round's stump is
+            wrong), the stump's predictions, and the committee's running vote
+            \( \sum_m \alpha_m G_m(x) \) (orange where its sign is wrong).
+          </p>
+          <div class="ctrl-row"><button class="pill-btn" id="abhNext">Next round ▶</button></div>
+          <div class="table-wrap" id="abhTab"></div>
+          <p class="viz-caption below"><span class="readout" id="abhOut"></span></p>
+        </div>
+        <p class="lead">
+          Round 1 misses \( x = 6, 7, 8 \), so after rescaling their weights grow
+          to 0.167 while the other seven shrink to 0.071, and round 2's best stump is forced to get
+          them right, at the price of missing \( x = 3, 4, 5 \). Round 3 then
+          fixes those. The committee's vote at \( x = 4 \), for example, is
+          \( 0.847 \cdot (-1) + 1.299 \cdot (+1) + 1.504 \cdot (-1) = -1.05 \): correctly
+          negative.
         </p>
       </section>
 
@@ -324,6 +358,22 @@
           </div>
           <p class="viz-caption below"><span class="readout" id="gbOut"></span></p>
         </div>
+        <p class="lead">
+          <b>Gradient boosting by hand.</b> Four flights, with delays of 1, 3, 2
+          and 6 minutes at \( x = 1, 2, 3, 4 \); squared loss, stumps, and a
+          learning rate \( \nu = 0.5 \). Each tree fits the current residuals, and
+          each leaf holds the mean residual of its points:
+        </p>
+        <div class="viz-box">
+          <div class="ctrl-row"><button class="pill-btn" id="gbhNext">Next tree ▶</button></div>
+          <div class="table-wrap" id="gbhTab"></div>
+          <p class="viz-caption below"><span class="readout" id="gbhOut"></span></p>
+        </div>
+        <p class="lead">
+          The training error falls from 14 to 5 to 2.75. With \( \nu = 1 \) the
+          first tree alone would bring it to 2, but smaller steps, taken more
+          often, generalize better, as the next section shows.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -443,6 +493,17 @@
           <li><b>Watch for</b> noisy labels (prefer deviance or a robust loss such as Huber) and leakage: boosting is very good at finding it.</li>
           <li><b>Versus random forests:</b> boosting usually scores higher once tuned; forests are harder to break with default settings.</li>
         </ul>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>A weak learner has weighted error 0.4. What is its vote, and by what factor do its mistakes' weights grow?</summary>
+            <p>\( \alpha = \log(0.6/0.4) = 0.405 \), and \( e^{\alpha} = 1.5 \): misclassified points become 1.5 times heavier (before rescaling).</p></details>
+          <details><summary>What happens if a stump has error exactly 0.5?</summary>
+            <p>\( \alpha = \log 1 = 0 \): it gets no vote and the weights do not change. A coin flip teaches the committee nothing.</p></details>
+          <details><summary>With absolute loss |y − f|, what are the pseudo-residuals?</summary>
+            <p>\( -\partial |y - f| / \partial f = \mathrm{sign}(y - f) \): each tree fits only the signs of the errors, which makes the fit robust to outliers. The leaf values are then medians, not means.</p></details>
+          <details><summary>In the 4-point example, what would the second residuals be with ν = 1?</summary>
+            <p>\( f_1 = 3 + (-1, -1, -1, 3) = (2, 2, 2, 6) \), so the residuals are \( (-1, 1, 0, 0) \), with squared error 2.</p></details>
+        </div>
         <p class="takeaway">
           Boosting adds weak learners one at a time, each fixing what the
           ensemble still gets wrong. AdaBoost does this by reweighting points,
@@ -477,5 +538,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="boost.js?v=20270101f"></script>
+    <script src="boost-hand.js?v=20270101f"></script>
   </body>
 </html>

@@ -45,6 +45,12 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    </style>
   </head>
 
   <body>
@@ -170,6 +176,15 @@
         <p class="lead">
           With only 20 points the exact value is \( 1 - (19/20)^{20} = 0.642
           \), a little above the limit of 0.632.
+        </p>
+        <p class="lead">
+          <b>By hand, with 8 rows.</b> Rolling an 8-sided die 8 times gave rows
+          3, 7, 3, 1, 8, 5, 3, 1. Row 3 is in the sample three times and row 1
+          twice; rows 1, 3, 5, 7 and 8 appear, so the sample holds 5 distinct
+          rows (62.5%), and rows 2, 4 and 6 are out-of-bag for this tree. The
+          chance that any one row is left out is
+          \( (7/8)^8 = 0.344 \), so on average \( 8 \times 0.344 = 2.75 \) rows are
+          out-of-bag: three is typical.
         </p>
       </section>
 
@@ -310,6 +325,16 @@
           </div>
           <div id="varPlot" style="min-height: 380px; margin-top: 10px"></div>
         </div>
+        <p class="lead">
+          <b>By hand.</b> Trees with variance \( \sigma^2 = 1 \) and correlation
+          \( \rho = 0.5 \): ten of them average to
+          \( 0.5 + 0.5/10 = 0.55 \), a hundred to \( 0.5 + 0.005 = 0.505 \); the
+          next 90 trees bought almost nothing. Lower the correlation to
+          \( \rho = 0.2 \) (the random-feature trick) and, even if each tree gets
+          worse, say \( \sigma^2 = 1.3 \), a hundred trees give
+          \( 0.2 \times 1.3 + 0.8 \times 1.3/100 = 0.27 \): about half the variance of
+          the bagged ensemble.
+        </p>
         <h2>So make the trees less alike</h2>
         <p class="lead">
           Why are bagged trees correlated? Imagine one strong feature, say
@@ -408,6 +433,15 @@
           off, adding more trees will not help, which is a practical way to
           choose \( B \). In scikit-learn, set <code>oob_score=True</code>.
         </p>
+        <p class="lead">
+          <b>By hand.</b> A forest of 5 trees. Row 3, a delayed flight, was
+          out-of-bag for trees 2 and 5 only. Its OOB prediction uses just those
+          two: tree 2 says delayed, tree 5 says delayed, so it is correct.
+          Row 6, an on-time flight, was out-of-bag for trees 1, 4 and 5, which
+          vote delayed, on time, delayed: wrong. Doing this for every row and
+          counting the misses gives the OOB error, without ever setting data
+          aside.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -470,6 +504,13 @@
           other covers for it). And importance is never causal: it says what
           the model uses, not what would happen if you changed the feature.
         </div>
+        <p class="lead">
+          <b>Permutation importance by hand.</b> On out-of-bag rows the forest
+          is 90% accurate. Shuffle the wind column (so wind no longer matches
+          its flights) and accuracy drops to 72%: wind's importance is
+          \( 0.90 - 0.72 = 0.18 \). Shuffle the gate number and accuracy is
+          89%: importance 0.01, no more than noise.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -594,6 +635,17 @@
           bias. Same building block, opposite strategy, and it is the next
           page.
         </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>With n = 1,000 rows, about how many are out-of-bag for one tree?</summary>
+            <p>\( 1000 \times (1 - 1/1000)^{1000} \approx 1000 \times 0.368 = 368 \).</p></details>
+          <details><summary>A classification problem has 100 features. What m does the default suggest?</summary>
+            <p>\( \lfloor\sqrt{100}\rfloor = 10 \) features per split (for regression, \( p/3 \approx 33 \)).</p></details>
+          <details><summary>Trees with ρ = 0.3, σ² = 2. What is the variance of an infinitely large forest?</summary>
+            <p>Only the floor remains: \( \rho\sigma^2 = 0.6 \).</p></details>
+          <details><summary>Two features are exact copies of each other. What does permutation importance say about each?</summary>
+            <p>Close to zero for both: shuffling one leaves the other to carry the same information. Drop one copy, or permute them together.</p></details>
+        </div>
         <p class="takeaway">
           Bootstrap the rows, randomize the features, average the trees. The
           bootstrap and averaging reduce variance, randomizing features lowers

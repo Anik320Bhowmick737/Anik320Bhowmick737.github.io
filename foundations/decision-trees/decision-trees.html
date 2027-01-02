@@ -45,6 +45,11 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+    </style>
   </head>
 
   <body>
@@ -888,6 +893,17 @@
           and <b>Random Forests</b>, the next page.
         </p>
 
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b> (using the 14 flights of the worked example)</p>
+          <details><summary>What is the information gain of splitting on Wind?</summary>
+            <p>Strong: 5 delayed, 2 on time; Calm: 2 and 5. Each side has entropy \( -\tfrac57\log_2\tfrac57 - \tfrac27\log_2\tfrac27 = 0.863 \), so the gain is \( 1 - 0.863 = 0.137 \) bits, far below Gate's 0.857 or Weather's.</p></details>
+          <details><summary>And the Gini decrease for Wind?</summary>
+            <p>Each side: \( 1 - (5/7)^2 - (2/7)^2 = 20/49 = 0.408 \). Decrease: \( 0.5 - 0.408 = 0.092 \).</p></details>
+          <details><summary>Time of day splits the flights into (4 delayed, 3 on time) and (3, 4). Is it worth splitting on?</summary>
+            <p>Each side's entropy is 0.985, so the gain is only 0.015 bits: almost useless, and a pruning step would remove such a split.</p></details>
+          <details><summary>A regression node holds delays 2, 4, 10, 12. Which split into two groups (in sorted order) minimizes the squared error?</summary>
+            <p>{2} | {4, 10, 12}: 0 + 34.67; {2, 4} | {10, 12}: 2 + 2 = 4; {2, 4, 10} | {12}: 34.67 + 0. The middle split wins, with leaf values 3 and 11.</p></details>
+        </div>
         <p class="takeaway">
           A tree is a learned basis expansion built greedily: choose the split
           that most reduces impurity, recurse, then prune. Its strengths

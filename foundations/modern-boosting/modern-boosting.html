@@ -45,6 +45,13 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.data-table tr.best td { background: rgba(74, 222, 128, 0.18); }
+    </style>
   </head>
 
   <body>
@@ -206,6 +213,22 @@
           paper is systems work (column blocks, cache-aware access,
           out-of-core training) that made it fast enough to win competitions.
         </p>
+        <p class="lead"><b>The first XGBoost tree, by hand.</b> Four flights at \( x = 1, 2, 3, 4 \) with labels \( y = 0, 0, 1, 1 \) (1 = delayed), log-loss, \( \lambda = 1 \), \( \gamma = 0 \).</p>
+        <div class="viz-box reveal-steps">
+          <div class="rv"><p class="lead"><b>1. Start and derivatives.</b> The model starts at log-odds 0, so \( p_i = 0.5 \) for every flight. Then \( g_i = p_i - y_i = (0.5, 0.5, -0.5, -0.5) \) and \( h_i = p_i(1 - p_i) = 0.25 \) for all four.</p></div>
+          <div class="rv"><p class="lead"><b>2. Try the three thresholds.</b> For each, add up \( g \) and \( h \) on each side and compute the gain \( \tfrac12\big[G_L^2/(H_L + \lambda) + G_R^2/(H_R + \lambda) - (G_L + G_R)^2/(H_L + H_R + \lambda)\big] \). The parent has \( G = 0 \), so its term is 0.</p>
+            <div class="table-wrap"><table class="data-table">
+              <thead><tr><th>split</th><th>G<sub>L</sub>, H<sub>L</sub></th><th>G<sub>R</sub>, H<sub>R</sub></th><th>gain</th></tr></thead>
+              <tbody>
+                <tr><td>x ≤ 1.5</td><td class="mono">0.5, 0.25</td><td class="mono">−0.5, 0.75</td><td class="mono">½(0.25/1.25 + 0.25/1.75) = 0.171</td></tr>
+                <tr class="best"><td>x ≤ 2.5</td><td class="mono">1.0, 0.50</td><td class="mono">−1.0, 0.50</td><td class="mono">½(1/1.5 + 1/1.5) = <b>0.667</b></td></tr>
+                <tr><td>x ≤ 3.5</td><td class="mono">0.5, 0.75</td><td class="mono">−0.5, 0.25</td><td class="mono">0.171</td></tr>
+              </tbody></table></div></div>
+          <div class="rv"><p class="lead"><b>3. Leaf values.</b> \( w_L^* = -G_L/(H_L + \lambda) = -1/1.5 = -0.667 \) and \( w_R^* = +0.667 \). Without \( \lambda \) they would be \( \mp 1/0.5 = \mp 2 \): the regularization shrinks the first step by a factor of 3.</p></div>
+          <div class="rv"><p class="lead"><b>4. Update.</b> With learning rate \( \eta = 0.3 \), the delayed flights' log-odds become \( 0.3 \times 0.667 = 0.2 \), so \( p = 1/(1 + e^{-0.2}) = 0.55 \), and the on-time flights drop to 0.45. If \( \gamma = 1 \), the best gain \( 0.667 - 1 < 0 \), and the tree would stay a single leaf.</p></div>
+          <div class="rv"><p class="lead"><b>5. A missing value.</b> Add a fifth flight, delayed (\( g = -0.5, h = 0.25 \)), whose \( x \) is missing. At the split \( x \le 2.5 \), sending it left gives \( G_L, H_L = 0.5, 0.75 \) and \( G_R, H_R = -1, 0.5 \): gain \( \tfrac12(0.25/1.75 + 1/1.5 - 0.25/2.25) = 0.349 \). Sending it right gives \( 1, 0.5 \) and \( -1.5, 0.75 \): gain \( \tfrac12(1/1.5 + 2.25/1.75 - 0.25/2.25) = 0.921 \). So the node's default direction is <b>right</b>, with the delayed flights, where its label fits.</p></div>
+          <div class="rv-bar"><button class="pill-btn rv-next">Next step ▶</button><button class="pill-btn rv-all">Show all</button></div>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -336,6 +359,24 @@
           conflicts. The result is far fewer histograms to build, with almost
           no loss in accuracy.
         </p>
+        <p class="lead">
+          <b>GOSS by hand.</b> Ten points have gradients 2.0, 1.5, 0.3, 0.2,
+          0.2, 0.1, 0.1, 0.1, 0.05 and 0.05, summing to 4.6. With \( a = 0.2 \),
+          GOSS keeps the top two (2.0 and 1.5) and, with \( b = 0.2 \), samples
+          2 of the other 8 at random, say 0.2 and 0.1, each multiplied by
+          \( (1 - a)/b = 0.8/0.2 = 4 \): the estimate is
+          \( 3.5 + 4 \times 0.3 = 4.7 \), from 4 of the 10 points. A uniform sample of
+          4 points, scaled up by \( 10/4 \), misses both large gradients with
+          probability \( \binom{8}{4} / \binom{10}{4} = 70/210 = 1/3 \), and then
+          estimates at most \( 2.5 \times (0.3 + 0.2 + 0.2 + 0.1) = 2.0 \).
+        </p>
+        <p class="lead">
+          <b>EFB by hand.</b> One-hot columns "airline = A" and "airline = B"
+          are never 1 on the same row. Bundle them into one feature that is 0
+          for neither, 1 for A and 2 for B: each original column keeps its own
+          bin, and a split such as "bundle ≤ 1.5" still separates B from the
+          rest. With 1,000 airlines that is one histogram instead of 1,000.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -421,6 +462,33 @@
           but they resist overfitting and predict very fast, since a depth-\( d \)
           tree becomes a lookup table indexed by \( d \) yes/no answers.
         </p>
+        <p class="lead">
+          <b>Target statistics by hand.</b> Six rows in a random order, with
+          airline A or B, prior \( p = 0.5 \) and \( a = 1 \). The ordered statistic
+          for a row counts only the earlier rows of the same airline:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>row</th><th>airline</th><th>delayed y</th><th>earlier rows, same airline</th><th>ordered TS</th><th>greedy TS (all rows)</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>A</td><td>1</td><td>none</td><td class="mono">(0 + 0.5)/(0 + 1) = 0.500</td><td class="mono">0.700</td></tr>
+              <tr><td>2</td><td>B</td><td>0</td><td>none</td><td class="mono">(0 + 0.5)/1 = 0.500</td><td class="mono">0.500</td></tr>
+              <tr><td>3</td><td>A</td><td>1</td><td>row 1 (y = 1)</td><td class="mono">(1 + 0.5)/2 = 0.750</td><td class="mono">0.700</td></tr>
+              <tr><td>4</td><td>A</td><td>0</td><td>rows 1, 3 (1, 1)</td><td class="mono">(2 + 0.5)/3 = 0.833</td><td class="mono">0.700</td></tr>
+              <tr><td>5</td><td>B</td><td>1</td><td>row 2 (0)</td><td class="mono">(0 + 0.5)/2 = 0.250</td><td class="mono">0.500</td></tr>
+              <tr><td>6</td><td>A</td><td>1</td><td>rows 1, 3, 4 (1, 1, 0)</td><td class="mono">(2 + 0.5)/4 = 0.625</td><td class="mono">0.700</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          The greedy column uses every A row, including the row itself:
+          \( (3 + 0.5)/(4 + 1) = 0.7 \) for A and \( (1 + 0.5)/(2 + 1) = 0.5 \) for B.
+          The leak shows with a category seen once: a lone delayed row gets
+          \( (1 + 0.5)/(1 + 1) = 0.75 \) and a lone on-time row
+          \( (0 + 0.5)/2 = 0.25 \), so the encoding simply copies the label. The
+          ordered statistic gives both 0.5, the prior, because neither has an
+          earlier row to learn from.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -467,6 +535,17 @@
           and custom objectives. On small datasets, the difference between them
           is usually smaller than the difference good validation makes.
         </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>A leaf holds points with G = −3 and H = 2. What is its value with λ = 0 and with λ = 4?</summary>
+            <p>\( w^* = 3/2 = 1.5 \) and \( 3/6 = 0.5 \).</p></details>
+          <details><summary>For squared loss ½(y − f)², what are g and h, and what does the leaf value become?</summary>
+            <p>\( g = f - y \), \( h = 1 \). So \( w^* = \sum (y_i - f_i)/(n_j + \lambda) \): the mean residual in the leaf, shrunk by \( \lambda \). With \( \lambda = 0 \) it is plain gradient boosting's leaf.</p></details>
+          <details><summary>With a = 0.1 and b = 0.1, what fraction of the data does each GOSS tree see, and what is the weight on the sampled points?</summary>
+            <p>\( a + b = 0.2 \), a fifth of the rows (the sample size is \( b \) times the whole dataset, drawn from the 90% with small gradients), with weight \( (1 - a)/b = 9 \): each sampled point stands for 9 of them.</p></details>
+          <details><summary>How many leaves does a depth-6 oblivious tree have, and how does it predict?</summary>
+            <p>\( 2^6 = 64 \) leaves. Each level asks one question of every row, so the six yes/no answers form a 6-bit number that indexes the leaf directly.</p></details>
+        </div>
         <p class="takeaway">
           The three libraries keep classic gradient boosting and improve how each
           tree is found. XGBoost takes Newton steps with gradients and Hessians,
@@ -500,5 +579,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="mb.js?v=20270101f"></script>
+    <script src="../../js/reveal.js?v=20270101f"></script>
   </body>
 </html>

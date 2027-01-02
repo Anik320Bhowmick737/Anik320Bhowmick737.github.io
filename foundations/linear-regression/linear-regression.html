@@ -45,6 +45,11 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+    </style>
   </head>
 
   <body>
@@ -575,6 +580,20 @@
           <p class="viz-caption below">
             Residuals visualized in the 2D.
           </p>
+        </div>
+        <p style="font-size: 1.15rem; line-height: 1.7">
+          <b>The whole fit by hand.</b> Four flights, wind \( x = 1, 2, 3, 4 \)
+          and delay \( y = 2, 3, 5, 6 \) minutes. The design matrix has rows
+          \( (1, x_i) \).
+        </p>
+        <div class="viz-box reveal-steps">
+          <div class="rv"><p class="lead"><b>1. The two sums-of-products.</b> \( \mathbf{X}^T\mathbf{X} = \begin{pmatrix} n & \sum x_i \\ \sum x_i & \sum x_i^2 \end{pmatrix} = \begin{pmatrix} 4 & 10 \\ 10 & 30 \end{pmatrix} \) and \( \mathbf{X}^T\mathbf{y} = \begin{pmatrix} \sum y_i \\ \sum x_i y_i \end{pmatrix} = \begin{pmatrix} 16 \\ 2 + 6 + 15 + 24 \end{pmatrix} = \begin{pmatrix} 16 \\ 47 \end{pmatrix} \).</p></div>
+          <div class="rv"><p class="lead"><b>2. Invert.</b> \( \det = 4 \cdot 30 - 10^2 = 20 \), so \( (\mathbf{X}^T\mathbf{X})^{-1} = \frac{1}{20}\begin{pmatrix} 30 & -10 \\ -10 & 4 \end{pmatrix} \).</p></div>
+          <div class="rv"><p class="lead"><b>3. Solve.</b> \( \hat{\boldsymbol{\beta}} = \frac{1}{20}\begin{pmatrix} 30 \cdot 16 - 10 \cdot 47 \\ -10 \cdot 16 + 4 \cdot 47 \end{pmatrix} = \frac{1}{20}\begin{pmatrix} 10 \\ 28 \end{pmatrix} = \begin{pmatrix} 0.5 \\ 1.4 \end{pmatrix} \): \( \hat y = 0.5 + 1.4x \), 1.4 extra minutes of delay per unit of wind.</p></div>
+          <div class="rv"><p class="lead"><b>4. Predictions and residuals.</b> \( \hat{\mathbf{y}} = (1.9, 3.3, 4.7, 6.1) \), \( \mathbf{e} = (0.1, -0.3, 0.3, -0.1) \), \( \text{RSS} = 0.01 + 0.09 + 0.09 + 0.01 = 0.2 \). The residuals are orthogonal to both columns of \( \mathbf{X} \): they sum to 0, and \( 1(0.1) + 2(-0.3) + 3(0.3) + 4(-0.1) = 0 \). That is the normal equation \( \mathbf{X}^T\mathbf{e} = \mathbf{0} \), the projection of the next section.</p></div>
+          <div class="rv"><p class="lead"><b>5. How good?</b> The total sum of squares around the mean 4 is \( 4 + 1 + 1 + 4 = 10 \), so \( R^2 = 1 - 0.2/10 = 0.98 \). The noise variance is estimated as \( \hat\sigma^2 = \text{RSS}/(n - p - 1) = 0.2/2 = 0.1 \).</p></div>
+          <div class="rv"><p class="lead"><b>6. Leverage.</b> The hat matrix's diagonal, \( h_{ii} = (1, x_i)(\mathbf{X}^T\mathbf{X})^{-1}(1, x_i)^T = (30 - 20x_i + 4x_i^2)/20 \), is \( 0.7, 0.3, 0.3, 0.7 \): the end points pull the line hardest. They add up to \( 2 = p + 1 \), the trace of \( \mathbf{H} \).</p></div>
+          <div class="rv-bar"><button class="pill-btn rv-next">Next step ▶</button><button class="pill-btn rv-all">Show all</button></div>
         </div>
       </section>
 
@@ -1580,6 +1599,31 @@
             together with <code>ElasticNetCV</code>.
           </li>
         </ul>
+
+        <p style="font-size: 1.15rem; line-height: 1.7">
+          <b>Ridge and lasso by hand.</b> Center the four flights above (the
+          intercept is not penalized): \( x - 2.5 = (-1.5, -0.5, 0.5, 1.5) \) and
+          \( y - 4 = (-2, -1, 1, 2) \), so \( \sum x_c^2 = 5 \) and
+          \( \sum x_c y_c = 7 \). Minimizing \( \sum(y_c - \beta x_c)^2 + \lambda\beta^2 \)
+          gives \( \hat\beta = 7/(5 + \lambda) \): 1.4 with \( \lambda = 0 \), 1.17 with
+          \( \lambda = 1 \), 0.7 with \( \lambda = 5 \), shrinking but never reaching 0.
+          Minimizing \( \sum(y_c - \beta x_c)^2 + \lambda|\beta| \) instead, setting the
+          derivative \( -2(7 - 5\beta) + \lambda = 0 \) for \( \beta > 0 \), gives
+          \( \hat\beta = (7 - \lambda/2)/5 \): 1.0 with \( \lambda = 4 \), and exactly 0
+          once \( \lambda \ge 14 \). The lasso subtracts a fixed amount; ridge
+          divides.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>Add a fifth flight, x = 5, y = 7.5, to the four above. What are the new sums X<sup>T</sup>X and X<sup>T</sup>y?</summary>
+            <p>\( \mathbf{X}^T\mathbf{X} = \begin{pmatrix} 5 & 15 \\ 15 & 55 \end{pmatrix} \), \( \mathbf{X}^T\mathbf{y} = (23.5, 84.5) \). Solving: determinant 50, \( \hat{\boldsymbol{\beta}} = (55 \cdot 23.5 - 15 \cdot 84.5,\; -15 \cdot 23.5 + 5 \cdot 84.5)/50 = (0.5, 1.4) \): the new point lies exactly on the old line, so nothing changes.</p></details>
+          <details><summary>Why can OLS not be solved when two features are exact copies?</summary>
+            <p>\( \mathbf{X}^T\mathbf{X} \) has two identical columns, so its determinant is 0 and it has no inverse: infinitely many \( \boldsymbol{\beta} \) fit equally well. Ridge's \( \mathbf{X}^T\mathbf{X} + \lambda\mathbf{I} \) is always invertible.</p></details>
+          <details><summary>A model has 10 features plus an intercept, fitted to 100 points. What is the average leverage?</summary>
+            <p>The leverages sum to \( p + 1 = 11 \), so the average is \( 11/100 = 0.11 \). A point with leverage above about twice that deserves a look.</p></details>
+          <details><summary>In the ridge example, what λ halves the OLS slope?</summary>
+            <p>\( 7/(5 + \lambda) = 0.7 \) at \( \lambda = 5 \).</p></details>
+        </div>
 
         <p class="takeaway">
           One idea runs through this whole page: OLS projects, ridge shrinks
@@ -2926,5 +2970,6 @@
       });
       lucide.createIcons();
     </script>
+      <script src="../../js/reveal.js?v=20270101f"></script>
   </body>
 </html>

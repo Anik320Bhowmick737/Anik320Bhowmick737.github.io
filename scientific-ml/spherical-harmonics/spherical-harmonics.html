@@ -35,6 +35,14 @@
       @media (max-width: 700px) { .viz-row.tall > div { min-height: 360px; } .viz-row.mid > div { min-height: 300px; } }
       .pill-group.wrap { flex-wrap: wrap; }
       .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(320px, 70vw); }
+      .swatch { width: 64px; height: 34px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; border: 1px solid rgba(148, 163, 184, 0.4); vertical-align: middle; }
     </style>
   </head>
 
@@ -179,6 +187,73 @@
           \( Y_l^m \); we leave it out of the real forms, as chemistry tables do,
           so that \( p_x \) points along \( +x \).)
         </p>
+        <p class="lead">
+          <b>The separation, one step at a time.</b> Put
+          \( Y = \Theta(\theta)\,\Phi(\varphi) \) into
+          \( \nabla^2_S Y = -l(l+1)\,Y \), multiply by
+          \( \sin^2\theta/(\Theta\Phi) \), and collect:
+        </p>
+        <div class="math-center">
+          $$ \underbrace{\frac{\sin\theta}{\Theta}\,\frac{d}{d\theta}\!\left(\sin\theta\,\frac{d\Theta}{d\theta}\right) + l(l+1)\sin^2\theta}_{\text{depends only on } \theta} \;=\; \underbrace{-\frac{1}{\Phi}\,\frac{d^2\Phi}{d\varphi^2}}_{\text{depends only on } \varphi} \;=\; m^2 . $$
+        </div>
+        <p class="lead">
+          The right side gives \( d^2\Phi/d\varphi^2 = -m^2\Phi \). The left side,
+          after substituting \( x = \cos\theta \) (so that
+          \( \frac{d}{d\theta} = -\sin\theta\,\frac{d}{dx} \) and
+          \( \sin^2\theta = 1 - x^2 \)), becomes for \( m = 0 \) the
+          <b>Legendre equation</b>
+        </p>
+        <div class="math-center">
+          $$ (1 - x^2)\,\frac{d^2 y}{dx^2} - 2x\,\frac{dy}{dx} + l(l+1)\,y = 0 . $$
+        </div>
+        <p class="lead">
+          Try a power series \( y = \sum_k a_k x^k \). Substituting and
+          collecting the coefficient of \( x^k \) gives
+          \( (k+2)(k+1)\,a_{k+2} - k(k-1)\,a_k - 2k\,a_k + l(l+1)\,a_k = 0 \), that
+          is, a rule for each coefficient from the one two steps before:
+        </p>
+        <div class="math-center">
+          $$ a_{k+2} = \frac{k(k+1) - l(l+1)}{(k+1)(k+2)}\; a_k . $$
+        </div>
+        <p class="lead">
+          By hand for \( l = 2 \), starting from \( a_0 = 1 \):
+          \( a_2 = (0 - 6)/2 = -3 \), then \( a_4 = (2 \cdot 3 - 6)/(3 \cdot 4) \cdot a_2 = 0 \),
+          and every later coefficient is 0 too. The series has stopped:
+          \( y = 1 - 3x^2 \), which is \( -2 \) times
+          \( P_2(x) = \tfrac12(3x^2 - 1) \). If \( l \) is not a whole number, the
+          numerator \( k(k+1) - l(l+1) \) is never zero, the ratio
+          \( a_{k+2}/a_k \) tends to 1 for large \( k \), and the series behaves like
+          \( 1 + x^2 + x^4 + \dots \), which blows up at \( x = \pm 1 \), the poles.
+          See it:
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The solution of the Legendre equation (computed by stepping the
+            equation from the equator, \( x = 0 \), toward the north pole,
+            \( x = 1 \); the horizontal axis zooms in on the pole). Slide \( l \)
+            between whole numbers: only at a whole number (even \( l \) for the even
+            solution, odd \( l \) for the odd one) does it level off at the pole.
+            Dashed: the nearest whole-number cases.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">series</span>
+              <button class="pill-btn active" data-lgp="0">even (a₀ = 1)</button>
+              <button class="pill-btn" data-lgp="1">odd (a₁ = 1)</button></span>
+          </div>
+          <div class="slider-row"><label for="lgL">l = <b id="lgLv"></b></label><input type="range" id="lgL" min="0" max="4" step="0.05" value="1.7" /></div>
+          <div class="viz-row one"><div id="lgPlot" style="min-height: 340px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="lgOut"></span></p>
+        </div>
+        <p class="lead">
+          <b>A harmonic checked by hand.</b> Take
+          \( Y_1^0 = \sqrt{3/4\pi}\,\cos\theta \). It has no \( \varphi \), so only
+          the first part of \( \nabla^2_S \) acts:
+          \( \frac{1}{\sin\theta}\frac{d}{d\theta}\big(\sin\theta \cdot (-\sin\theta)\big) = \frac{-2\sin\theta\cos\theta}{\sin\theta} = -2\cos\theta \),
+          which is \( -l(l+1) \) times the function for \( l = 1 \). Its square
+          integrates to
+          \( \frac{3}{4\pi}\int_0^{2\pi}\!d\varphi\int_0^{\pi}\cos^2\theta\,\sin\theta\,d\theta = \frac{3}{4\pi} \cdot 2\pi \cdot \frac{2}{3} = 1 \),
+          which is what the factor \( N_1^0 = \sqrt{3/4\pi} \) is for.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -288,6 +363,21 @@
           section shows why), it describes the pattern's shape regardless of how
           it is oriented.
         </p>
+        <p class="lead">
+          <b>Coefficients by hand.</b> Expand \( f = \cos^2\theta \) (that is,
+          \( z^2 \) on the unit sphere). Since
+          \( P_2(\cos\theta) = \tfrac12(3\cos^2\theta - 1) \), solving for
+          \( \cos^2\theta \) gives \( \cos^2\theta = \tfrac13 + \tfrac23 P_2(\cos\theta) \):
+          only \( l = 0 \) and \( l = 2 \) appear. With
+          \( Y_0^0 = 1/\sqrt{4\pi} \) and \( Y_2^0 = \sqrt{5/4\pi}\,P_2 \),
+          the coefficients are \( a_{00} = \tfrac13\sqrt{4\pi} = 1.1816 \) and
+          \( a_{20} = \tfrac23\sqrt{4\pi/5} = 1.0569 \). Check them with the
+          integral formula:
+          \( a_{00} = \int \cos^2\theta \cdot \tfrac{1}{\sqrt{4\pi}}\,d\Omega = \tfrac{1}{\sqrt{4\pi}} \cdot 2\pi \cdot \tfrac23 = 1.1816 \). And
+          the total power agrees with the pattern's own square:
+          \( a_{00}^2 + a_{20}^2 = 1.3963 + 1.1170 = 2.5133 = \int \cos^4\theta\,d\Omega = 4\pi/5 \),
+          the sphere's version of Parseval's theorem.
+        </p>
         <div class="viz-box">
           <p class="viz-caption">
             Left: a pattern on the sphere. Right: its spherical-harmonic
@@ -351,6 +441,24 @@
           rotation group: a set of functions that rotations shuffle among
           themselves and never split apart.
         </p>
+        <p class="lead">
+          <b>By hand for \( l = 1 \).</b> Rotating by an angle \( \alpha \) about the
+          \( y \) axis sends the direction \( (0, 0, 1) \) to
+          \( (\sin\alpha, 0, \cos\alpha) \). Since the p harmonics are
+          \( x, y, z \) (times \( \sqrt{3/4\pi} \)), a rotated \( p_z \) is
+          \( \sin\alpha\;p_x + \cos\alpha\;p_z \): at \( \alpha = 30° \), the
+          coefficients are \( (0.5, 0, 0.866) \), and
+          \( 0.5^2 + 0.866^2 = 0.25 + 0.75 = 1 \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Tilt a \( p_z \) orbital about the \( y \) axis. Its coefficients on the
+            three p harmonics move, but their squares always add to 1: the
+            Wigner matrix for \( l = 1 \) is the ordinary rotation matrix.
+          </p>
+          <div class="slider-row"><label for="r1A">rotation angle α = <b id="r1Av"></b></label><input type="range" id="r1A" min="0" max="180" step="1" value="30" /></div>
+          <svg class="svgfig" id="r1Svg" viewBox="0 0 760 320" style="max-width: 800px"></svg>
+        </div>
         <div class="viz-box">
           <p class="viz-caption">
             Rotate a harmonic about the y axis. The bars show its coefficients
@@ -429,6 +537,38 @@
           formula, \( \langle r \rangle = \tfrac{1}{2}\big(3n^2 - l(l+1)\big) \)
           Bohr radii, which the figure checks: 1.5 for 1s, 6 for 2s, 5 for 2p.
         </p>
+        <p class="lead">
+          <b>The 1s orbital by hand.</b> With \( n = 1, l = 0 \), the formula gives
+          \( R_{10} = 2e^{-r} \), so \( P(r) = 4r^2 e^{-2r} \).
+        </p>
+        <ol class="lead">
+          <li>It is normalized: \( \int_0^\infty 4r^2e^{-2r}\,dr = 4 \cdot 2!/2^3 = 1 \), using \( \int_0^\infty r^k e^{-ar}\,dr = k!/a^{k+1} \).</li>
+          <li>The most likely distance: \( dP/dr = 4e^{-2r}(2r - 2r^2) = 0 \) at \( r = 1 \), exactly one Bohr radius, where Bohr's 1913 model put the electron.</li>
+          <li>The average distance: \( \langle r \rangle = \int_0^\infty 4r^3e^{-2r}\,dr = 4 \cdot 3!/2^4 = 1.5 \), larger than the most likely one because the tail reaches far out.</li>
+          <li>The chance of being closer than one Bohr radius: \( \int_0^1 4r^2e^{-2r}\,dr = 1 - 5e^{-2} \approx 0.323 \). Two times in three, the electron is farther out.</li>
+        </ol>
+        <p class="lead">
+          The energies \( E_n = -13.6/n^2 \) eV show up as light. An electron
+          falling from level \( n_{\text{upper}} \) to \( n_{\text{lower}} \) emits a
+          photon carrying the difference, with wavelength
+          \( \lambda = hc/\Delta E \), where \( hc = 1240 \) eV·nm:
+        </p>
+        <div class="viz-box">
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">from n</span>
+              <button class="pill-btn" data-hsh="2">2</button>
+              <button class="pill-btn active" data-hsh="3">3</button>
+              <button class="pill-btn" data-hsh="4">4</button>
+              <button class="pill-btn" data-hsh="5">5</button>
+              <button class="pill-btn" data-hsh="6">6</button></span>
+            <span class="pill-group"><span class="lbl">to n</span>
+              <button class="pill-btn" data-hsl="1">1</button>
+              <button class="pill-btn active" data-hsl="2">2</button>
+              <button class="pill-btn" data-hsl="3">3</button></span>
+            <span class="swatch" id="hsSw"></span>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="hsOut"></span></p>
+        </div>
         <div class="viz-box">
           <p class="viz-caption">
             Each dot is a possible position of the electron, drawn at random
@@ -499,6 +639,30 @@
           construction. The Equivariant Networks chapter builds this up step by
           step.
         </p>
+        <p class="lead">
+          A small example. A bond points along \( \hat{\mathbf{r}} = (0, 0, 1) \).
+          Its \( l = 1 \) features are \( \sqrt{3/4\pi}\,(x, y, z) = (0, 0, 0.489) \),
+          and its \( l = 2 \) features include
+          \( \sqrt{5/16\pi}\,(3z^2 - 1) = 0.631 \). Turn the molecule 90° about
+          the \( y \) axis: the bond now points along \( x \), the \( l = 1 \) features
+          become \( (0.489, 0, 0) \), mixed by the rotation matrix, and the
+          lengths of each group, 0.489 for \( l = 1 \), are unchanged. A quantity
+          built only from such lengths, like the energy, is automatically the
+          same in every orientation.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>How many real spherical harmonics are there with l ≤ 3?</summary>
+            <p>\( 1 + 3 + 5 + 7 = 16 = (3 + 1)^2 \). In general \( (L + 1)^2 \) for \( l \le L \).</p></details>
+          <details><summary>Use the recurrence to find the odd Legendre solution for l = 3.</summary>
+            <p>Start \( a_1 = 1 \): \( a_3 = (1 \cdot 2 - 12)/(2 \cdot 3) = -5/3 \), and \( a_5 = (3 \cdot 4 - 12)/(4 \cdot 5) \cdot a_3 = 0 \). So \( y = x - \tfrac53 x^3 \), which is \( -\tfrac23 \) times \( P_3 = \tfrac12(5x^3 - 3x) \).</p></details>
+          <details><summary>Check that \( P_1 \) and \( P_2 \) are orthogonal on \( [-1, 1] \).</summary>
+            <p>\( \int_{-1}^{1} x \cdot \tfrac12(3x^2 - 1)\,dx \) integrates an odd function over a symmetric interval: 0.</p></details>
+          <details><summary>How many states share the energy of hydrogen's n = 3 shell?</summary>
+            <p>3s (1) + 3p (3) + 3d (5) = 9 = \( 3^2 \), all at \( -13.6/9 = -1.51 \) eV.</p></details>
+          <details><summary>How many radial and angular nodes does the 4d orbital have?</summary>
+            <p>\( n = 4, l = 2 \): \( n - l - 1 = 1 \) radial node and \( l = 2 \) angular nodes, 3 in all.</p></details>
+        </div>
         <p class="takeaway">
           Separating Laplace's equation in spherical coordinates gives the
           spherical harmonics Y<sub>l</sub><sup>m</sup>, eigenfunctions of the
@@ -517,7 +681,10 @@
         <p class="refs">
           <b>References:</b> Griffiths &amp; Schroeter, <i>Introduction to
           Quantum Mechanics</i>, 3rd edition (2018), chapter 4 (spherical
-          coordinates, angular momentum and the hydrogen atom); Arfken, Weber
+          coordinates, the series solutions for the angular and radial equations,
+          and the hydrogen atom); Zwiebach, MIT 8.04 Quantum Physics I lecture
+          notes (Spring 2016), notes 20–22 (three dimensions, central potentials,
+          and the hydrogen spectrum); Arfken, Weber
           &amp; Harris, <i>Mathematical Methods for Physicists</i>, 7th edition
           (2013), chapters 15–16 (Legendre functions, spherical harmonics and
           rotations); Jackson, <i>Classical Electrodynamics</i>, 3rd edition
@@ -546,5 +713,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="spherical-harmonics.js?v=20270101f"></script>
+    <script src="spherical-harmonics-hand.js?v=20270101f"></script>
   </body>
 </html>

@@ -45,6 +45,14 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+    </style>
   </head>
 
   <body>
@@ -183,6 +191,12 @@
           one way to reach 7 out of six, the same 1/6 chance as before. Change
           A to "sum ≥ 10" and the first die suddenly matters a lot.
         </p>
+      
+        <div class="worked">
+          <p class="wt">By hand: counting outcomes</p>
+          <p class="lead">Two fair dice have \( 6 \times 6 = 36 \) equally likely outcomes. The sum is 7 for \( (1,6), (2,5), (3,4), (4,3), (5,2), (6,1) \): \( P = 6/36 = 1/6 \). The sum is 12 only for \( (6, 6) \): \( 1/36 \).</p>
+          <p class="lead">At least one six: the complement, no six on either die, has \( 5 \times 5 = 25 \) outcomes, so \( P = 1 - 25/36 = 11/36 = 0.306 \), not \( 2/6 \), because \( (6, 6) \) would be counted twice.</p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -331,6 +345,12 @@
           exactly the assumption behind <b>Naive Bayes</b> (features independent
           given the class) and behind the arrows of causal graphs.
         </p>
+      
+        <div class="worked">
+          <p class="wt">By hand: independent, though it doesn't look it</p>
+          <p class="lead">Roll two dice. Let \( A \) = the first die is even (\( P = 1/2 \)) and \( B \) = the sum is 7 (\( P = 1/6 \)). Together: \( (2, 5), (4, 3), (6, 1) \), so \( P(A \cap B) = 3/36 = 1/12 = \tfrac12 \times \tfrac16 \): independent.</p>
+          <p class="lead">Now let \( C \) = the sum is 8 (\( P = 5/36 \)). \( A \cap C = \{(2, 6), (4, 4), (6, 2)\} \), \( P = 3/36 = 0.083 \), but \( P(A)P(C) = 5/72 = 0.069 \): dependent. Knowing the first die is even makes a sum of 8 more likely.</p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -418,6 +438,12 @@
           binomial, Poisson, Gaussian, Beta, Gamma and more), along with how they
           relate to one another, is on the <a href="../distributions/distributions.html"><b>Distributions</b></a> page.
         </p>
+      
+        <div class="worked">
+          <p class="wt">By hand: a PMF and its CDF</p>
+          <p class="lead">Let \( X \) be the number of sixes in two rolls. \( P(X = 0) = 25/36 = 0.694 \), \( P(X = 1) = 2 \times \tfrac16 \times \tfrac56 = 10/36 = 0.278 \), \( P(X = 2) = 1/36 = 0.028 \); they add to 1.</p>
+          <p class="lead">The CDF adds them up: \( F(0) = 0.694 \), \( F(1) = 0.972 \), \( F(2) = 1 \), and it is flat in between: \( F(1.5) = F(1) \).</p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -477,6 +503,12 @@
           a^2\,\mathrm{Var}(X) \). This is why standardizing, \( Z = (X -
           \mu)/\sigma \), always gives mean 0 and variance 1.
         </p>
+      
+        <div class="worked">
+          <p class="wt">By hand: mean and variance of a die</p>
+          <p class="lead">\( E[X] = (1 + 2 + \dots + 6)/6 = 21/6 = 3.5 \). \( E[X^2] = (1 + 4 + 9 + 16 + 25 + 36)/6 = 91/6 = 15.17 \), so \( \mathrm{Var}(X) = 15.17 - 3.5^2 = 35/12 = 2.92 \), and the standard deviation is 1.71.</p>
+          <p class="lead">For the sum of two dice, means add: \( 7 \); and because the dice are independent, variances add: \( 35/6 = 5.83 \). Doubling one die instead, \( 2X \), has the same mean but variance \( 4 \times 2.92 = 11.67 \): twice the variance of the sum.</p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -601,6 +633,12 @@
           narrower slices: knowing \( X \) explains more of \( Y \), exactly as
           the law of conditional variances says.
         </p>
+      
+        <div class="worked">
+          <p class="wt">By hand: covariance from a 2 × 2 table</p>
+          <p class="lead">On 5% of mornings there is fog (\( X = 1 \)). Delays (\( Y = 1 \)): \( P(X = 1, Y = 1) = 0.04 \), \( P(1, 0) = 0.01 \), \( P(0, 1) = 0.19 \), \( P(0, 0) = 0.76 \). Marginals: \( E[X] = 0.05 \), \( E[Y] = 0.04 + 0.19 = 0.23 \).</p>
+          <p class="lead">\( E[XY] = 0.04 \) (only the (1, 1) cell counts), so \( \mathrm{Cov}(X, Y) = 0.04 - 0.05 \times 0.23 = 0.0285 \). With \( \mathrm{Var}(X) = 0.05 \times 0.95 = 0.0475 \) and \( \mathrm{Var}(Y) = 0.23 \times 0.77 = 0.177 \), the correlation is \( 0.0285/\sqrt{0.0475 \times 0.177} = 0.31 \). Conditioning: \( P(Y = 1 \mid X = 1) = 0.04/0.05 = 0.8 \) against \( 0.19/0.95 = 0.2 \) without fog.</p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -713,6 +751,17 @@
           more slowly. A common rule of thumb such as "n ≥ 30" is only a
           rough guide.
         </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>On 5% of mornings there is fog; with fog 80% of flights are delayed, without it 20%. A flight was delayed. What is the chance it was foggy?</summary>
+            <p>\( P(\text{delay}) = 0.05 \times 0.8 + 0.95 \times 0.2 = 0.23 \), and \( P(\text{fog} \mid \text{delay}) = 0.04/0.23 = 0.17 \).</p></details>
+          <details><summary>What is \( E[X] \) and \( \mathrm{Var}(X) \) for a coin that lands heads (X = 1) with probability 0.3?</summary>
+            <p>\( E[X] = 0.3 \), \( \mathrm{Var}(X) = 0.3 \times 0.7 = 0.21 \).</p></details>
+          <details><summary>If \( \mathrm{Var}(X) = 4 \), what is \( \mathrm{Var}(3X + 7) \)?</summary>
+            <p>\( 9 \times 4 = 36 \): shifting by 7 changes nothing.</p></details>
+          <details><summary>How many dice must be averaged to bring the standard deviation of the average below 0.1?</summary>
+            <p>\( \sqrt{2.92/n} < 0.1 \) needs \( n > 292 \).</p></details>
+        </div>
         <p class="takeaway">
           Probability is a handful of axioms plus two ideas, conditioning and
           averaging. Conditioning gives Bayes' rule and the best predictor E[Y |
@@ -729,6 +778,12 @@
           <a href="../index.html#math">← Math Refreshers</a>
           <a href="../distributions/distributions.html">Next: Distributions →</a>
         </nav>
+      
+        <div class="worked">
+          <p class="wt">By hand: how far an average strays</p>
+          <p class="lead">The average of 100 dice has mean 3.5 and standard deviation \( \sqrt{2.92/100} = 0.171 \). Chebyshev's inequality guarantees \( P(|\bar{X} - 3.5| \ge 0.5) \le 0.171^2/0.5^2 = 0.117 \), for any distribution with that variance.</p>
+          <p class="lead">The central limit theorem is much sharper: \( \bar{X} \) is nearly Gaussian, and 0.5 is \( 0.5/0.171 = 2.92 \) standard deviations, so the probability is about 0.0035. Chebyshev is always true; the CLT is far more accurate once \( n \) is large.</p>
+        </div>
       </section>
 
       <footer class="site-footer">

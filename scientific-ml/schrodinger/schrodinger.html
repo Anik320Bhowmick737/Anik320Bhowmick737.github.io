@@ -36,6 +36,14 @@
       canvas.scene { width: 100%; height: 110px; display: block; margin-top: 18px; }
       @media (max-width: 700px) { canvas.scene { height: 96px; } }
       .pill-group.wrap { flex-wrap: wrap; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.data-table tr.best td { background: rgba(74, 222, 128, 0.18); }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(320px, 70vw); }
+      .swatch { width: 64px; height: 34px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; border: 1px solid rgba(148, 163, 184, 0.4); vertical-align: middle; }
     </style>
   </head>
 
@@ -107,6 +115,37 @@
           numbers simple we use units where \( \hbar = m = 1 \).
         </p>
         <p class="lead">
+          <b>Where the equation comes from.</b> It cannot be derived from
+          classical physics, but it can be guessed the way Schrödinger did, from
+          two experimental facts. Light of frequency \( \omega \) comes in packets
+          of energy \( E = \hbar\omega \) (Planck and Einstein), and a particle of
+          momentum \( p \) behaves like a wave with wavenumber \( k = p/\hbar \)
+          (de Broglie, confirmed when electrons were diffracted by crystals).
+          So describe a free particle by the wave
+          \( \psi = e^{\mathrm{i}(kx - \omega t)} \) and ask which derivatives
+          pull out its energy and momentum:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{i}\hbar\,\frac{\partial \psi}{\partial t} = \mathrm{i}\hbar\,(-\mathrm{i}\omega)\,\psi = \hbar\omega\,\psi = E\,\psi, \qquad -\frac{\hbar^2}{2m}\,\frac{\partial^2 \psi}{\partial x^2} = -\frac{\hbar^2}{2m}\,(\mathrm{i}k)^2\,\psi = \frac{(\hbar k)^2}{2m}\,\psi = \frac{p^2}{2m}\,\psi . $$
+        </div>
+        <p class="lead">
+          Energy is kinetic plus potential, \( E = p^2/2m + V \). Replacing each
+          side by the derivative that produces it gives exactly the equation
+          above. Its predictions, from the spectrum of hydrogen onward, are what
+          justify it.
+        </p>
+        <p class="lead">
+          <b>The sizes involved.</b> An electron with 1 eV of kinetic energy
+          (1 electronvolt, \( 1.602 \times 10^{-19} \) J, the energy an electron
+          gains across 1 volt) has momentum
+          \( p = \sqrt{2mE} = \sqrt{2 \times 9.109 \times 10^{-31} \times 1.602 \times 10^{-19}} = 5.40 \times 10^{-25} \) kg·m/s,
+          so its wavelength is
+          \( \lambda = 2\pi\hbar/p = 6.626 \times 10^{-34} / 5.40 \times 10^{-25} = 1.23 \) nm,
+          about ten atoms across. Electrons in atoms and chips are waves on
+          the scale that matters; a thrown ball, with a wavelength around
+          \( 10^{-34} \) m, is not.
+        </p>
+        <p class="lead">
           It looks like the heat equation with an \( \mathrm{i} \) in front, and
           that \( \mathrm{i} \) changes everything. The heat equation smooths
           and forgets; the Schrödinger equation keeps every detail and
@@ -159,6 +198,24 @@
           of the position and momentum spreads can never drop below
           \( \hbar / 2 \), the <b>Heisenberg uncertainty principle</b>, and a
           Gaussian is the shape that reaches it exactly.
+        </p>
+        <p class="lead">
+          The width grows by a factor \( \sqrt{2} \) at the time
+          \( \tau = 2m\sigma_0^2/\hbar \), where the bracket in the formula equals 1.
+          Putting in real masses shows why quantum spreading matters for
+          electrons and never for dust:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>object</th><th>mass m</th><th>start width σ₀</th><th>τ = 2mσ₀²/ħ</th><th>time to spread by √2</th></tr></thead>
+            <tbody id="spTab"></tbody>
+          </table>
+        </div>
+        <p class="lead">
+          An electron pinned to the size of an atom spreads within about
+          \( 10^{-16} \) s; a microgram of dust would take hundreds of thousands
+          of years. The time scales with \( m\sigma_0^2 \): a 1000 times heavier
+          particle, or a 30 times wider start, is 1000 times slower.
         </p>
         <div class="viz-box">
           <p class="viz-caption">
@@ -223,6 +280,35 @@
           energies, so the figure compares the simulation with \( T \) averaged
           over the packet's momenta.
         </p>
+        <p class="lead">
+          <b>Why exponentials inside.</b> Inside the wall, the stationary
+          equation reads \( -\frac{\hbar^2}{2m}\frac{d^2\varphi}{dx^2} + V_0\varphi = E\varphi \).
+          Moving terms across,
+          \( \frac{d^2\varphi}{dx^2} = \frac{2m(V_0 - E)}{\hbar^2}\,\varphi = \kappa^2\varphi \),
+          and because \( V_0 - E > 0 \), the function whose second derivative is a
+          positive multiple of itself is \( e^{\pm\kappa x} \), not a sine. Outside
+          the sign is reversed, \( d^2\varphi/dx^2 = -k^2\varphi \), and the
+          solutions are waves. Requiring \( \varphi \) and \( d\varphi/dx \) to
+          join smoothly at the two edges gives four equations for the wave's
+          amplitudes, and solving them gives \( T \).
+        </p>
+        <p class="lead">
+          <b>Real numbers.</b> An electron with \( E = 1 \) eV meets a 2 eV
+          barrier, like the thin insulating layer in a transistor. Then
+          \( \kappa = \sqrt{2m(V_0 - E)}/\hbar = \) <span id="tnKap"></span>.
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>thickness a (nm)</th><th>κa</th><th>sinh(κa)</th><th>exact T</th><th>thick-wall 4e<sup>−2κa</sup></th><th>gets through</th></tr></thead>
+            <tbody id="tnTab"></tbody>
+          </table>
+        </div>
+        <p class="lead">
+          With \( E/V_0 = \tfrac12 \), the formula simplifies to
+          \( T = 1/(1 + \sinh^2\kappa a) \). Doubling the barrier from 1 nm to
+          2 nm cuts the current about 7,000 times, which is why chip makers
+          moved away from insulating layers only a few atoms thick.
+        </p>
         <div class="viz-box">
           <p class="viz-caption">
             Top: a classical ball and the electron's cloud, with the same energy
@@ -279,6 +365,69 @@
           uncertainty principle again.
         </p>
         <p class="lead">
+          <b>The box, step by step.</b> Inside the box \( V = 0 \), so
+          \( d^2\varphi/dx^2 = -k^2\varphi \) with \( k = \sqrt{2mE}/\hbar \). The
+          general solution is \( \varphi = A\sin kx + B\cos kx \).
+        </p>
+        <ol class="lead">
+          <li>At the left wall, \( \varphi(0) = B = 0 \): only the sine survives.</li>
+          <li>At the right wall, \( \varphi(L) = A\sin kL = 0 \). \( A = 0 \) would mean no particle, so \( \sin kL = 0 \), which forces \( kL = n\pi \) with \( n = 1, 2, 3, \dots \) (\( n = 0 \) gives \( \varphi = 0 \) again, and negative \( n \) gives the same states).</li>
+          <li>Energy: \( E_n = \hbar^2 k^2/2m = n^2\pi^2\hbar^2/(2mL^2) \).</li>
+          <li>Normalization: \( \int_0^L A^2 \sin^2(n\pi x/L)\,dx = A^2 L/2 = 1 \) (the average of \( \sin^2 \) is \( \tfrac12 \)), so \( A = \sqrt{2/L} \).</li>
+        </ol>
+        <p class="lead">
+          What the Born rule says about it: in the ground state, the chance of
+          finding the particle in the middle third of the box is
+          \( \int_{L/3}^{2L/3} \tfrac{2}{L}\sin^2(\pi x/L)\,dx = \tfrac13 + \tfrac{\sqrt{3}}{2\pi} \approx 0.609 \),
+          almost twice the \( \tfrac13 \) a classical particle bouncing at
+          constant speed would give.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            An electron in a box of width \( L \) (a crude model of a
+            <b>quantum dot</b>, a nanocrystal whose size sets its color). The
+            three lowest levels with their wavefunctions, and the color of the
+            photon emitted when the electron drops from level 2 to level 1.
+          </p>
+          <div class="slider-row"><label for="qdL">box width L = <b id="qdLv"></b> nm</label><input type="range" id="qdL" min="0.3" max="3" step="0.01" value="0.7" /> <span class="swatch" id="qdSw"></span></div>
+          <div class="viz-row one"><div id="qdPlot" style="min-height: 320px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="qdOut"></span></p>
+        </div>
+        <p class="lead">
+          At \( L = 1 \) nm, \( E_1 = \pi^2 \hbar^2/(2mL^2) = 9.87 \times (1.055 \times 10^{-34})^2 / (2 \times 9.109 \times 10^{-31} \times 10^{-18}) = 6.03 \times 10^{-20} \) J
+          \( = 0.376 \) eV. Shrinking the box raises every level as \( 1/L^2 \)
+          and moves the light toward blue. (Real quantum dots are larger,
+          2–10 nm, because the electron there behaves as if lighter and the
+          walls are not infinitely high; the trend is the same.)
+        </p>
+        <p class="lead">
+          <b>A well that is not infinitely deep.</b> Let the potential be
+          \( -V_0 \) inside \( |x| < a \) and 0 outside. Outside, a bound state
+          decays as \( e^{-\kappa|x|} \); inside, it is \( \cos \) (even) or
+          \( \sin \) (odd). Matching \( \varphi \) and its slope at \( x = a \), and
+          writing \( z = a\sqrt{2m(E + V_0)}/\hbar \) and
+          \( z_0 = a\sqrt{2mV_0}/\hbar \) (which measures the well's depth and
+          width together), reduces everything to one equation per parity:
+        </p>
+        <div class="math-center">
+          $$ \tan z = \sqrt{\frac{z_0^2}{z^2} - 1} \;\;\text{(even)}, \qquad -\cot z = \sqrt{\frac{z_0^2}{z^2} - 1} \;\;\text{(odd)} . $$
+        </div>
+        <p class="lead">
+          These cannot be solved with algebra, but a picture solves them: each
+          crossing of the curves is a bound state.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The graphical solution. Make the well deeper or wider (larger
+            \( z_0 \)): the orange curve reaches further right and crosses more
+            branches, so more bound states appear, one each time \( z_0 \) passes a
+            multiple of \( \pi/2 \). There is always at least one.
+          </p>
+          <div class="slider-row"><label for="fwZ">z₀ = <b id="fwZv"></b></label><input type="range" id="fwZ" min="0.3" max="12" step="0.1" value="8" /></div>
+          <div class="viz-row one"><div id="fwPlot" style="min-height: 340px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="fwOut"></span></p>
+        </div>
+        <p class="lead">
           On a grid, \( H \) becomes a matrix: \( V(x_i) \) on the diagonal
           plus the finite-difference second derivative. Its eigenvectors are the
           stationary states and its eigenvalues their energies. The figure finds
@@ -290,6 +439,38 @@
           double well, the lowest two states are nearly equal in energy, and
           their superposition is a particle that tunnels from one well to the
           other and back.
+        </p>
+        <p class="lead">
+          <b>The matrix by hand.</b> Put the box \( [0, 1] \) (with
+          \( \hbar = m = 1 \)) on a grid with \( N = 4 \) intervals, so
+          \( h = \tfrac14 \) and three interior points. The second difference
+          \( (\varphi_{i+1} - 2\varphi_i + \varphi_{i-1})/h^2 \), with the walls at 0,
+          makes \( H = -\tfrac12\,d^2/dx^2 \) the 3 × 3 matrix
+        </p>
+        <div class="math-center">
+          $$ H = \frac{1}{2h^2}\begin{pmatrix} 2 & -1 & 0 \\ -1 & 2 & -1 \\ 0 & -1 & 2 \end{pmatrix} = 8\begin{pmatrix} 2 & -1 & 0 \\ -1 & 2 & -1 \\ 0 & -1 & 2 \end{pmatrix} . $$
+        </div>
+        <p class="lead">
+          Try the vector \( (1, \sqrt{2}, 1) \), which is \( \sin(\pi x) \) sampled
+          at \( x = \tfrac14, \tfrac12, \tfrac34 \) (times \( \sqrt{2} \)). The
+          middle matrix times it gives
+          \( (2 - \sqrt2,\; -1 + 2\sqrt2 - 1,\; -\sqrt2 + 2) = (2 - \sqrt2)(1, \sqrt2, 1) \),
+          so it is an eigenvector, with energy \( 8(2 - \sqrt2) = 4.686 \). The
+          exact ground state is \( \pi^2/2 = 4.935 \): three points already get
+          within 5%. The other two eigenvalues are \( 8 \cdot 2 = 16 \) and
+          \( 8(2 + \sqrt2) = 27.3 \) (exact: 19.7 and 44.4; the coarse grid does
+          worse on wigglier states). In general the \( n \)th eigenvalue is
+          \( N^2(1 - \cos(n\pi/N)) \), and refining the grid:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>intervals N</th><th>h</th><th>matrix size</th><th>E₁ on the grid</th><th>error</th><th>error shrink</th><th>E₃ on the grid</th></tr></thead>
+            <tbody id="hmTab"></tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Each halving of \( h \) cuts the error by 4, the \( h^2 \) accuracy of the
+          second difference from PDEs in Pictures.
         </p>
         <div class="viz-box">
           <p class="viz-caption">
@@ -351,6 +532,34 @@
           small molecules. That is the subject of the Neural Wavefunctions
           chapter.
         </p>
+        <p class="lead">
+          <b>The Gaussian guess, solved by hand.</b> Take the oscillator
+          \( H = -\tfrac12\,d^2/dx^2 + \tfrac12 x^2 \) and the trial function
+          \( \psi = e^{-\alpha x^2} \). Two Gaussian integrals do all the work:
+          \( \int e^{-2\alpha x^2}dx = \sqrt{\pi/2\alpha} \), and the average of
+          \( x^2 \) under \( \psi^2 = e^{-2\alpha x^2} \) is its variance,
+          \( \langle x^2 \rangle = 1/(4\alpha) \).
+        </p>
+        <ol class="lead">
+          <li>Potential energy: \( \langle V \rangle = \tfrac12\langle x^2\rangle = 1/(8\alpha) \).</li>
+          <li>Kinetic energy: differentiating twice, \( \psi'' = (4\alpha^2x^2 - 2\alpha)\,\psi \), so \( \langle T \rangle = -\tfrac12\langle 4\alpha^2x^2 - 2\alpha \rangle = -\tfrac12\,(\alpha - 2\alpha) = \alpha/2 \).</li>
+          <li>Total: \( E(\alpha) = \alpha/2 + 1/(8\alpha) \). A narrow guess (large \( \alpha \)) costs kinetic energy, a wide one potential energy.</li>
+          <li>Minimize: \( dE/d\alpha = \tfrac12 - 1/(8\alpha^2) = 0 \) gives \( \alpha = \tfrac12 \) and \( E = \tfrac14 + \tfrac14 = \tfrac12 \), the exact ground-state energy, because the true ground state is this Gaussian.</li>
+        </ol>
+        <p class="lead">
+          For the quartic well \( V = x^4 \), the Gaussian is only a guess.
+          With \( \langle x^4 \rangle = 3\langle x^2\rangle^2 = 3/(16\alpha^2) \),
+          \( E(\alpha) = \alpha/2 + 3/(16\alpha^2) \); setting
+          \( dE/d\alpha = \tfrac12 - 3/(8\alpha^3) = 0 \) gives
+          \( \alpha = \sqrt[3]{3/4} = 0.9086 \) and \( E = 0.6814 \), just above
+          the true value 0.6680: 2% too high, and never too low.
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>α</th><th>⟨T⟩ = α/2</th><th>oscillator ⟨V⟩ = 1/(8α)</th><th>oscillator E(α)</th><th>quartic ⟨V⟩ = 3/(16α²)</th><th>quartic E(α)</th></tr></thead>
+            <tbody id="vaTab"></tbody>
+          </table>
+        </div>
         <div class="viz-box">
           <p class="viz-caption">
             A Gaussian guess e<sup>−αx²</sup> for the ground state. Move α and
@@ -387,12 +596,32 @@
           When the potential depends only on the distance from a center, as the
           attraction of a nucleus does, the stationary states separate into a
           radial part times a spherical harmonic, and hydrogen's orbitals follow.
-          The Spherical Harmonics &amp; Orbitals chapter builds them in 3D. With
+          The Spherical Harmonics &amp; Orbitals chapter builds them in 3D. The
+          energies are \( E_n = -13.6\text{ eV}/n^2 \): an electron dropping
+          from \( n = 3 \) to \( n = 2 \) gives off
+          \( 13.6\,(1/4 - 1/9) = 1.89 \) eV, light of wavelength
+          \( 1240/1.89 = 656 \) nm, the red line that colors hydrogen nebulae. With
           several electrons, \( \psi \) depends on all their positions at once,
           and it must change sign when any two electrons are swapped (the Pauli
           principle); that antisymmetry is the hardest part to build into a
-          neural network, and FermiNet's main idea.
+          neural network, and FermiNet's main idea. For scale: benzene has 42
+          electrons, so \( \psi \) has 126 coordinates, and a grid of 10 points per
+          coordinate would need \( 10^{126} \) numbers, against roughly
+          \( 10^{80} \) atoms in the observable universe.
         </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>A proton (1,836 times heavier than an electron) has 1 eV of energy. What is its wavelength?</summary>
+            <p>\( \lambda \propto 1/p = 1/\sqrt{2mE} \), so it is \( \sqrt{1836} \approx 42.8 \) times shorter than the electron's 1.23 nm: about 0.029 nm.</p></details>
+          <details><summary>In a 1 nm box, what is the electron's third energy level?</summary>
+            <p>\( E_3 = 9E_1 = 9 \times 0.376 = 3.38 \) eV.</p></details>
+          <details><summary>If the box doubles in width, what happens to the 2 → 1 photon's wavelength?</summary>
+            <p>Energies scale as \( 1/L^2 \), so the photon's energy drops by 4 and its wavelength grows by 4.</p></details>
+          <details><summary>Why can a trial wavefunction never give an energy below the true ground state?</summary>
+            <p>Its energy is a weighted average \( \sum_n |c_n|^2 E_n / \sum_n |c_n|^2 \) of the true energies, with non-negative weights, and no \( E_n \) is below \( E_0 \).</p></details>
+          <details><summary>For the 1 eV electron and the 2 eV barrier, about how much thicker must the barrier be to cut tunneling another 10 times?</summary>
+            <p>\( T \approx 4e^{-2\kappa a} \) drops 10 times when \( 2\kappa\,\Delta a = \ln 10 \), so \( \Delta a = 2.303/(2 \times 5.12\text{ nm}^{-1}) \approx 0.22 \) nm, about one atom.</p></details>
+        </div>
         <p class="takeaway">
           A quantum particle is a complex wavefunction whose square is a
           probability density, evolving by iħ ∂ψ/∂t = Hψ. Plane waves carry
@@ -411,7 +640,9 @@
           Quantum Mechanics</i>, 3rd edition (2018), chapters 1–2 (wavefunctions,
           the free particle, the box, the oscillator, the finite well, barriers)
           and 8 (the variational principle); Schrödinger, "Quantisierung als
-          Eigenwertproblem", <i>Annalen der Physik</i> 79, 361–376 (1926);
+          Eigenwertproblem", <i>Annalen der Physik</i> 79, 361–376 (1926); Zwiebach, MIT 8.04 Quantum Physics I lecture notes (Spring
+          2016), notes 7 (wave packets and how fast they spread), 11 (infinite
+          and finite square wells) and 16 (scattering and the step potential);
           Crank &amp; Nicolson, "A practical method for numerical evaluation of
           solutions of partial differential equations of the heat-conduction
           type", <i>Proceedings of the Cambridge Philosophical Society</i> 43,
@@ -441,5 +672,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="schrodinger.js?v=20270101f"></script>
+    <script src="schrodinger-hand.js?v=20270101f"></script>
   </body>
 </html>

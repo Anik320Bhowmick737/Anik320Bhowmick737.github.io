@@ -112,14 +112,19 @@
     pos = startPos - dx / (view.clientWidth * 0.55);
     target = pos; render();
   });
-  window.addEventListener("pointerup", () => {
+  // a phone cancels the pointer (pointercancel, no pointerup) once it decides the
+  // finger is scrolling the page: snap in every case so no slide is left halfway
+  function endDrag() {
     if (!dragging) return;
     dragging = false; root.classList.remove("dragging");
-    if (locked !== "x") { settle(); return; }
+    if (locked !== "x") { target = Math.round(pos); settle(); return; }
     const flick = pos - startPos;
     target = Math.abs(flick) > 0.12 && Math.abs(flick) < 0.5 ? startPos + Math.sign(flick) : Math.round(pos);
     settle();
-  });
+  }
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+  window.addEventListener("blur", endDrag);
   view.addEventListener("click", (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
   view.addEventListener("dragstart", (e) => e.preventDefault());
 

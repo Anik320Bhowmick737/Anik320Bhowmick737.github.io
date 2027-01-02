@@ -45,6 +45,11 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+    </style>
   </head>
 
   <body>
@@ -267,6 +272,19 @@
         <p class="lead">
           the error is just the eigenvalues you threw away.
         </p>
+        <p class="lead"><b>PCA by hand, on 4 flights.</b> Departure and arrival delays, in minutes.</p>
+        <div class="viz-box reveal-steps">
+          <div class="rv"><p class="lead"><b>The data.</b> \( (7, 11), (9, 9), (11, 15), (13, 13) \): (departure delay, arrival delay) for four flights.</p></div>
+          <div class="rv"><p class="lead"><b>1. Center.</b> The mean is \( ((7 + 9 + 11 + 13)/4, (11 + 9 + 15 + 13)/4) = (10, 12) \). Subtracting it: \( (-3, -1), (-1, -3), (1, 3), (3, 1) \).</p></div>
+          <div class="rv"><p class="lead"><b>2. Covariance.</b> Sum of squares of the first coordinates: \( 9 + 1 + 1 + 9 = 20 \); of the second: \( 1 + 9 + 9 + 1 = 20 \); of the products: \( 3 + 3 + 3 + 3 = 12 \). Divide by \( n - 1 = 3 \):</p>
+            <div class="math-center">$$ S = \frac{1}{3}\begin{pmatrix} 20 & 12 \\ 12 & 20 \end{pmatrix} = \begin{pmatrix} 6.667 & 4 \\ 4 & 6.667 \end{pmatrix} . $$</div></div>
+          <div class="rv"><p class="lead"><b>3. Eigenvalues.</b> Solve \( \det(S - \lambda I) = (6.667 - \lambda)^2 - 4^2 = 0 \), so \( 6.667 - \lambda = \pm 4 \): \( \lambda_1 = 10.667 \) and \( \lambda_2 = 2.667 \). They add up to \( \mathrm{tr}(S) = 6.667 + 6.667 = 13.333 \), the total variance.</p></div>
+          <div class="rv"><p class="lead"><b>4. Eigenvectors.</b> For \( \lambda_1 \): \( (S - 10.667 I)\mathbf{u} = \begin{pmatrix} -4 & 4 \\ 4 & -4 \end{pmatrix}\mathbf{u} = \mathbf{0} \) gives \( u_1 = u_2 \), so \( \mathbf{u}_1 = (1, 1)/\sqrt{2} \), "both delays together". The second is at right angles, \( \mathbf{u}_2 = (1, -1)/\sqrt{2} \), "arrival delay caught up or lost relative to departure".</p></div>
+          <div class="rv"><p class="lead"><b>5. Scores.</b> \( z_1 = \mathbf{u}_1 \cdot (\text{centered point}) \): \( (-3 - 1)/\sqrt2 = -2.83 \), and likewise \( -2.83, 2.83, 2.83 \). On PC2: \( (-3 + 1)/\sqrt2 = -1.41 \), then \( 1.41, -1.41, 1.41 \). Check: the variance of the PC1 scores is \( 4 \times 8 / 3 = 10.667 = \lambda_1 \).</p></div>
+          <div class="rv"><p class="lead"><b>6. Keep one component.</b> The first flight is rebuilt as \( (10, 12) + (-2.83)(0.707, 0.707) = (8, 10) \) instead of \( (7, 11) \): squared error \( 1 + 1 = 2 \). Every flight loses exactly 2, total 8, which is \( (n - 1)\lambda_2 = 3 \times 2.667 = 8 \), as the formula above says. The first component keeps \( 10.667/13.333 = 80\% \) of the variance.</p></div>
+          <div class="rv"><p class="lead"><b>7. The same from the SVD.</b> The centered \( 4 \times 2 \) matrix has singular values \( \sigma_j = \sqrt{(n - 1)\lambda_j} = \sqrt{32} = 5.66 \) and \( \sqrt{8} = 2.83 \), with right singular vectors \( \mathbf{u}_1, \mathbf{u}_2 \). Software computes PCA this way, without ever forming \( S \).</p></div>
+          <div class="rv-bar"><button class="pill-btn rv-next">Next step ▶</button><button class="pill-btn rv-all">Show all</button></div>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -522,6 +540,17 @@
           layers let it learn curved structure: deep autoencoders are a
           nonlinear generalization of PCA, covered in the Deep Learning section.
         </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>A covariance matrix has eigenvalues 6, 3, 0.6, 0.3, 0.1. How many components keep at least 90% of the variance?</summary>
+            <p>Total 10. One keeps 60%, two keep 90%. So <b>2</b>.</p></details>
+          <details><summary>\( S = \begin{pmatrix} 4 & 0 \\ 0 & 1 \end{pmatrix} \). What are the principal components?</summary>
+            <p>The axes themselves: \( (1, 0) \) with variance 4 and \( (0, 1) \) with variance 1. Uncorrelated features are already principal components.</p></details>
+          <details><summary>Distance is in km (standard deviation 800) and delay in minutes (standard deviation 17). Without standardizing, what will PC1 be?</summary>
+            <p>Almost exactly the distance axis, because its variance (640,000) dwarfs the delay's (289). Standardize first if the units are arbitrary.</p></details>
+          <details><summary>In the 4-flight example, what is the reconstruction error if you keep both components?</summary>
+            <p>Zero: two components span the whole plane, and the lost eigenvalues sum to nothing.</p></details>
+        </div>
         <p class="takeaway">
           PCA finds orthogonal directions, ordered by how much of the data's
           variance they capture. Two goals, keeping the most variance and losing
@@ -564,5 +593,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="pca.js?v=20270101f"></script>
+    <script src="../../js/reveal.js?v=20270101f"></script>
   </body>
 </html>

@@ -45,6 +45,11 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+    </style>
   </head>
 
   <body>
@@ -574,6 +579,14 @@
           0 \); (3) it touches the data only through \( x_i^T x_j \), which
           lets us swap in kernels.
         </p>
+        <p class="lead"><b>A whole SVM by hand, on three points.</b> Positive: \( x_1 = (3, 3) \), \( x_2 = (4, 3) \); negative: \( x_3 = (1, 1) \).</p>
+        <div class="viz-box reveal-steps">
+          <div class="rv"><p class="lead"><b>1. Guess the support vectors.</b> The closest opposite pair is \( x_1 \) and \( x_3 \); \( x_2 \) sits further back. If only they are support vectors, \( \alpha_2 = 0 \), and the equality constraint \( \sum_i \alpha_i y_i = \alpha_1 - \alpha_3 = 0 \) forces \( \alpha_1 = \alpha_3 = \alpha \).</p></div>
+          <div class="rv"><p class="lead"><b>2. Solve the dual.</b> The dual objective \( \sum_i \alpha_i - \tfrac12\sum_{i,j}\alpha_i\alpha_j y_i y_j x_i^T x_j \) needs \( x_1^T x_1 = 18 \), \( x_3^T x_3 = 2 \) and \( x_1^T x_3 = 6 \): it becomes \( 2\alpha - \tfrac12\alpha^2(18 - 2 \cdot 6 + 2) = 2\alpha - 4\alpha^2 \), maximized at \( \alpha = 0.25 \).</p></div>
+          <div class="rv"><p class="lead"><b>3. Recover the weights.</b> \( \boldsymbol{\beta} = \sum_i \alpha_i y_i x_i = 0.25(3, 3) - 0.25(1, 1) = (0.5, 0.5) \). On a support vector \( y_i(\boldsymbol{\beta}^T x_i + \beta_0) = 1 \); at \( x_1 \): \( 3 + \beta_0 = 1 \), so \( \beta_0 = -2 \). (At \( x_3 \): \( -(1 - 2) = 1 \), consistent.)</p></div>
+          <div class="rv"><p class="lead"><b>4. Check everything.</b> The boundary is \( 0.5x_1 + 0.5x_2 - 2 = 0 \), i.e. \( x_1 + x_2 = 4 \). The point \( x_2 \) has \( y(\boldsymbol{\beta}^Tx + \beta_0) = 3.5 - 2 = 1.5 \ge 1 \): outside the margin, so \( \alpha_2 = 0 \) was right. The margin width is \( 2/\|\boldsymbol{\beta}\| = 2/0.707 = 2.83 \), exactly the distance from \( (1, 1) \) to \( (3, 3) \). The primal \( \tfrac12\|\boldsymbol{\beta}\|^2 = 0.25 \) equals the dual value \( 2(0.25) - 4(0.25)^2 = 0.25 \): no duality gap.</p></div>
+          <div class="rv-bar"><button class="pill-btn rv-next">Next step ▶</button><button class="pill-btn rv-all">Show all</button></div>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -1034,6 +1047,19 @@
           scaled features dilute the distances and hurt badly, so feature
           scaling and selection still matter.
         </div>
+        <p class="lead">
+          <b>The kernel trick by hand.</b> Take \( K(x, z) = (1 + x^T z)^2 \) with
+          \( x = (1, 2) \) and \( z = (3, 1) \): \( x^T z = 5 \), so
+          \( K = 36 \), in two multiplications and a square. The same number
+          comes from the explicit 6-dimensional features
+          \( \phi(x) = (1, \sqrt2 x_1, \sqrt2 x_2, x_1^2, x_2^2, \sqrt2 x_1x_2) \):
+          \( \phi(x) = (1, 1.414, 2.828, 1, 4, 2.828) \),
+          \( \phi(z) = (1, 4.243, 1.414, 9, 1, 4.243) \), and their dot product is
+          \( 1 + 6 + 4 + 9 + 4 + 12 = 36 \). For degree \( d \) in \( p \)
+          dimensions the explicit map has \( \binom{p + d}{d} \) coordinates
+          (over 176,000 for \( p = 100, d = 3 \)), while the kernel still costs
+          one dot product.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -1191,6 +1217,17 @@
             </tbody>
           </table>
         </div>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>With the three-point SVM, what is the hinge loss of a new positive point at (2, 2)? At (2.5, 2.5)? At (1, 2)?</summary>
+            <p>\( f = 0.5x_1 + 0.5x_2 - 2 \). At (2, 2): \( f = 0 \), hinge \( \max(0, 1 - 0) = 1 \). At (2.5, 2.5): \( f = 0.5 \), hinge 0.5 (correct but inside the margin). At (1, 2): \( f = -0.5 \), hinge 1.5 (wrong side).</p></details>
+          <details><summary>Add a fourth point, a negative at (0, 0). Does the SVM change?</summary>
+            <p>No: \( y f = -(0 + 0 - 2) = 2 \ge 1 \), so it is outside the margin and gets \( \alpha = 0 \). Only support vectors matter.</p></details>
+          <details><summary>An RBF kernel with γ = 1: what is K(x, z) for two points at distance 1? At distance 3?</summary>
+            <p>\( e^{-1} = 0.368 \) and \( e^{-9} = 0.0001 \): far-apart points barely interact.</p></details>
+          <details><summary>A point has α = C in a soft-margin SVM. What do you know about it?</summary>
+            <p>It is on or past the margin on the wrong side (\( \xi_i \ge 0 \), \( y_i f(x_i) \le 1 \)): a margin violator or a misclassified point.</p></details>
+        </div>
         <p class="takeaway">
           One thread runs through the whole page: maximize the margin, write
           the Lagrangian, and let the KKT conditions do the work. They show
@@ -1224,5 +1261,6 @@
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="svm-engine.js?v=20270101f"></script>
     <script src="svm.js?v=20270101f"></script>
+    <script src="../../js/reveal.js?v=20270101f"></script>
   </body>
 </html>

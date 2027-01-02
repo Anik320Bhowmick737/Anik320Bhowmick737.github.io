@@ -485,9 +485,11 @@
           <div class="key-note-title">📌 Key points</div>
           <ul>
             <li>Segmentation from a prompt: a click, a box, a rough mask</li>
-            <li>Heavy ViT image encoder, run once per image</li>
-            <li>Light prompt encoder and mask decoder, ~50 ms per prompt</li>
-            <li>Several masks per click to handle ambiguity</li>
+            <li>Heavy ViT-H image encoder, run once per image</li>
+            <li>Prompts become 256-number tokens</li>
+            <li>Two-way decoder: tokens and image attend to each other</li>
+            <li>Each output token becomes a per-pixel classifier</li>
+            <li>Three masks per click, ranked by predicted IoU</li>
           </ul>
         </aside>
         <p class="lead">
@@ -502,19 +504,148 @@
             autoencoder (the image is partly hidden and the model learns to fill
             it in), which turns a 1024×1024 image into a 64×64 grid of 256-number
             embeddings. It is the expensive part and runs once per image.</li>
-          <li>A <b>prompt encoder</b> that turns clicks and boxes into tokens (with
-            positional encodings of their coordinates).</li>
+          <li>A <b>prompt encoder</b> that turns clicks and boxes into tokens,
+            and a rough mask into a grid added to the image embedding.</li>
           <li>A light <b>mask decoder</b>: a small transformer in which the prompt
             tokens and the image embedding attend to each other, then upsampling
-            to a full-resolution mask. It takes about 50 milliseconds, even in a
-            web browser, so a person can click and see masks interactively.</li>
+            and a per-pixel classifier. It takes about 50 milliseconds, even in a
+            web browser on a CPU, so a person can click and see masks at once.</li>
         </ul>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The whole of SAM, with the shape of the data at every stage. Step
+            through what happens between a click and its masks: the gray parts
+            ran already, once, when the image was loaded.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="saPrev">◀ Back</button>
+            <button class="pill-btn" id="saNext">Next step ▶</button>
+            <button class="pill-btn" id="saAll">Show all</button>
+          </div>
+          <svg class="svgfig" id="saSvg" viewBox="0 0 900 520" style="max-width: 940px"></svg>
+          <div class="steppanel" id="saTxt"></div>
+        </div>
         <p class="lead">
-          One click is often <b>ambiguous</b>: a point on a window could mean the
-          pane, the window or the whole house. Instead of averaging the
-          possibilities into a blurry mask, SAM outputs three masks (for a
-          subpart, a part and a whole object) together with its own estimate of
-          each mask's quality, and the user, or the program, picks.
+          <b>The image encoder.</b> It is a ViT-H/16 (the Huge ViT of the table
+          above: 32 blocks, width 1,280) pretrained as a masked autoencoder. A
+          1024 × 1024 image cut into 16 × 16 patches gives
+          \( 64 \times 64 = 4{,}096 \) tokens, far more than the 196 of
+          classification. Full self-attention over them would cost
+          \( 4{,}096^2 \approx 16.8 \) million scores per head per block, so, as in
+          Swin, most blocks attend only inside 14 × 14 windows (the 64 × 64 grid
+          is padded to 70 × 70, giving 25 windows of 196 patches:
+          \( 25 \times 196^2 = 960{,}400 \) scores, 17 times fewer), and four evenly
+          spaced blocks attend globally so information still crosses the whole
+          image. A small "neck" (a 1 × 1 convolution, then a 3 × 3 one) brings
+          the 1,280 channels down to 256. The result, the <b>image embedding</b>,
+          is a 64 × 64 grid of 256-number vectors: one vector for each 16 × 16
+          pixel patch. Almost all of SAM's 636 million parameters are here.
+        </p>
+        <p class="lead">
+          <b>The prompt encoder.</b> A click at position \( \mathbf{p} = (x, y) \)
+          (scaled to \( [0, 1] \)) becomes a 256-number token: a <b>positional
+          encoding</b> of \( \mathbf{p} \) plus one of two learned vectors saying
+          "foreground" (the object I mean) or "background" (not this). The
+          positional encoding uses random Fourier features: a fixed random
+          2 × 128 matrix \( B \) and
+          \( \text{PE}(\mathbf{p}) = \big(\sin(2\pi \mathbf{p}B),\; \cos(2\pi \mathbf{p}B)\big) \).
+          By hand with only two frequencies, \( B = \begin{pmatrix} 1 & 0 \\ 0 & 2 \end{pmatrix} \),
+          the click \( (0.25, 0.5) \) gives \( 2\pi\mathbf{p}B = (\pi/2,\; 2\pi) \) and
+          \( \text{PE} = (\sin\tfrac{\pi}{2}, \sin 2\pi, \cos\tfrac{\pi}{2}, \cos 2\pi) = (1, 0, 0, 1) \).
+          A nearby click \( (0.3, 0.5) \) gives \( (0.951, 0, -0.309, 1) \), with dot
+          product 1.951 against the first (the largest possible is 2), while
+          the far corner \( (0.75, 0) \) gives \( (-1, 0, 0, 1) \), dot product 0:
+          nearby clicks get similar tokens. A box becomes two tokens, its
+          top-left and bottom-right corners, each with its own learned "corner"
+          vector. A rough mask from a previous round is shrunk 4 × by two
+          stride-2 convolutions, mapped to 256 channels, and simply added to the
+          image embedding, pixel for pixel.
+        </p>
+        <p class="lead">
+          <b>The mask decoder.</b> Four learned <b>output tokens</b>, one per
+          possible mask, plus one for predicting mask quality, are put in front
+          of the prompt tokens, like ViT's class token. With one click that is 6
+          tokens of 256 numbers, facing 4,096 image vectors. Each of the two
+          decoder layers runs four steps:
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            One decoder layer, step by step. Left: the 6 tokens. Right: the
+            64 × 64 image embedding (drawn 8 × 8). Each attention and MLP has a
+            residual connection and a layer norm, and positional encodings are
+            re-added whenever the image takes part in attention.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="sdNext">Next step ▶</button>
+          </div>
+          <svg class="svgfig" id="sdSvg" viewBox="0 0 860 330" style="max-width: 900px"></svg>
+          <div class="steppanel" id="sdTxt"></div>
+        </div>
+        <p class="lead">
+          The second direction, image attending to tokens, is what makes the
+          decoder "two-way": the click changes the image features too, so after
+          two layers every image vector knows what is being asked about. The
+          costs are tiny next to the encoder. Tokens attending to the image
+          compute \( 6 \times 4{,}096 = 24{,}576 \) scores, and there is no
+          image-to-image attention at all; the MLP (width 2,048) runs only on the
+          6 tokens. That is why the decoder needs under 1% of the encoder's
+          compute.
+        </p>
+        <p class="lead">
+          <b>From tokens to masks.</b> After the decoder, two transposed
+          convolutions (the Convolution Variants chapter) upsample the image
+          embedding 4 ×, to 256 × 256 with 32 channels. Each mask token goes
+          through a small 3-layer MLP that outputs 32 numbers \( \mathbf{w} \): the
+          weights of a <b>linear classifier built on the fly</b>. The mask's
+          logit at a pixel with feature vector \( \mathbf{e} \) is the dot product
+          \( \mathbf{w} \cdot \mathbf{e} \), and a sigmoid turns it into a
+          probability. Different output tokens give different classifiers over
+          the same pixel features, which is how one click yields a subpart, a
+          part and a whole. By hand, with 4 numbers per pixel instead of 32:
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A 6 × 6 toy image around a click on a window pane. Each pixel's
+            feature vector is \( (\text{pane}, \text{window}, \text{house}, 1) \),
+            with 1 where the pixel is that thing (real features are learned, not
+            labels, but they end up carrying this kind of information). Pick an
+            output token: its MLP gives \( \mathbf{w} \), and every pixel computes
+            \( \mathbf{w} \cdot \mathbf{e} \) and \( \sigma(\mathbf{w} \cdot \mathbf{e}) \).
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">output token</span>
+              <button class="pill-btn active" data-dmh="0">mask 1</button>
+              <button class="pill-btn" data-dmh="1">mask 2</button>
+              <button class="pill-btn" data-dmh="2">mask 3</button></span>
+          </div>
+          <div id="dmGrid"></div>
+          <p class="viz-caption below"><span class="readout" id="dmOut"></span></p>
+        </div>
+        <p class="lead">
+          <b>Training.</b> Each predicted mask is compared with the true one by
+          a mix of <b>focal loss</b> (a per-pixel cross-entropy that down-weights
+          easy pixels) and <b>dice loss</b>, in a 20 : 1 ratio. Dice measures
+          overlap: with \( P \) the predicted pixels and \( G \) the true ones,
+          \( \text{Dice} = 2|P \cap G| / (|P| + |G|) \) and the loss is
+          \( 1 - \text{Dice} \). By hand: a predicted mask of 10 pixels and a true
+          one of 8, sharing 6, give \( \text{Dice} = 12/18 = 0.667 \) and loss 0.333.
+          Their <b>IoU</b> (intersection over union) is \( 6 / (10 + 8 - 6) = 0.5 \),
+          and the fifth output token is trained (with a squared error) to
+          predict exactly that number, so at test time SAM can rank its own
+          masks. For an ambiguous click, the three masks might score losses of
+          0.9, 0.2 and 0.7 against the one true mask an annotator drew; only
+          the best, mask 2, receives a gradient. The others are free to
+          specialize on other readings of the click, which is what makes them
+          become subpart, part and whole.
+        </p>
+        <p class="lead">
+          Training also imitates a person clicking. After the first prompt
+          (a point or a noisy box), the next click is placed at random in the
+          error region, foreground where the mask missed the object, background
+          where it spilled over, and the previous mask is fed back as a dense
+          prompt: 11 rounds per mask. This is affordable only because the
+          decoder is so cheap. The ViT-H model trained on 256 A100 GPUs for
+          68 hours.
         </p>
         <div class="viz-box">
           <p class="viz-caption">
@@ -533,8 +664,21 @@
           corrected SAM's masks, then SAM proposed masks that annotators only
           completed, and finally SAM labeled images fully automatically. The
           result, SA-1B, has 1.1 billion masks on 11 million images, about 400
-          times more masks than any earlier segmentation dataset.
+          times more masks than any earlier segmentation dataset. In the fully
+          automatic stage, SAM was prompted with a 32 × 32 grid of points on
+          each image (1,024 clicks, cheap because the image embedding is reused),
+          and the masks were kept only if their predicted IoU was high and they
+          stayed stable when the probability threshold changed: about 100 masks
+          per image on average.
         </p>
+        <div class="exercises">
+          <details><summary>A user clicks twice and draws a box. How many tokens enter the mask decoder?</summary>
+            <p>Two point tokens + two box-corner tokens + five output tokens (four masks, one IoU) = <b>9</b>. With more than one prompt, SAM returns only the fourth mask, since ambiguity is rare.</p></details>
+          <details><summary>How many image embedding vectors does a 1024×1024 image give, and how many numbers is that?</summary>
+            <p>\( 64 \times 64 = 4{,}096 \) vectors of 256 numbers: about 1.05 million numbers, computed once and reused for every click.</p></details>
+          <details><summary>Prediction: 20 pixels, truth: 20 pixels, overlap: 15. Dice and IoU?</summary>
+            <p>Dice \( = 30/40 = 0.75 \); IoU \( = 15/25 = 0.6 \).</p></details>
+        </div>
         <p class="takeaway">
           A vision transformer treats an image as a sentence of patches. Cutting
           a 224×224 image into 16×16 patches gives 196 tokens instead of 50,176

@@ -45,6 +45,12 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    </style>
   </head>
 
   <body>
@@ -162,6 +168,43 @@
           count (Laplace smoothing, explained in the text section). Training
           is a single pass over the data.
         </p>
+        <p class="lead"><b>The whole method by hand, on 10 flights.</b></p>
+        <div class="viz-box reveal-steps">
+          <div class="rv">
+            <p class="lead"><b>The data.</b> Ten past flights, two features each. Predict a new flight in a <b>storm</b> in the <b>evening</b>.</p>
+            <div class="table-wrap"><table class="data-table">
+              <thead><tr><th>flight</th><th>weather</th><th>time</th><th>delayed?</th></tr></thead>
+              <tbody><tr><td>1</td><td>clear</td><td>morning</td><td>no</td></tr><tr><td>2</td><td>clear</td><td>evening</td><td>no</td></tr><tr><td>3</td><td>clear</td><td>morning</td><td>no</td></tr><tr><td>4</td><td>storm</td><td>evening</td><td><b>yes</b></td></tr><tr><td>5</td><td>clear</td><td>evening</td><td><b>yes</b></td></tr><tr><td>6</td><td>storm</td><td>morning</td><td><b>yes</b></td></tr><tr><td>7</td><td>clear</td><td>morning</td><td>no</td></tr><tr><td>8</td><td>storm</td><td>evening</td><td><b>yes</b></td></tr><tr><td>9</td><td>clear</td><td>evening</td><td>no</td></tr><tr><td>10</td><td>storm</td><td>morning</td><td>no</td></tr>
+              </tbody></table></div>
+          </div>
+          <div class="rv">
+            <p class="lead"><b>1. Priors.</b> 4 of the 10 flights were delayed: \( P(\text{delayed}) = 0.4 \), \( P(\text{on time}) = 0.6 \).</p>
+          </div>
+          <div class="rv">
+            <p class="lead"><b>2. Count each feature within each class</b>, and add 1 to every count (Laplace smoothing; each feature has 2 values, so each denominator grows by 2).</p>
+            <div class="table-wrap"><table class="data-table">
+              <thead><tr><th></th><th>delayed (4 flights)</th><th>on time (6 flights)</th></tr></thead>
+              <tbody>
+                <tr><td>storm</td><td class="mono">3 → (3 + 1)/(4 + 2) = 0.667</td><td class="mono">1 → (1 + 1)/(6 + 2) = 0.250</td></tr>
+                <tr><td>clear</td><td class="mono">1 → (1 + 1)/6 = 0.333</td><td class="mono">5 → (5 + 1)/8 = 0.750</td></tr>
+                <tr><td>evening</td><td class="mono">3 → (3 + 1)/6 = 0.667</td><td class="mono">2 → (2 + 1)/8 = 0.375</td></tr>
+                <tr><td>morning</td><td class="mono">1 → (1 + 1)/6 = 0.333</td><td class="mono">4 → (4 + 1)/8 = 0.625</td></tr>
+              </tbody></table></div>
+          </div>
+          <div class="rv">
+            <p class="lead"><b>3. Multiply, assuming independence given the class.</b></p>
+            <div class="math-center">
+              $$ \text{delayed: } 0.4 \times 0.667 \times 0.667 = 0.1778, \qquad \text{on time: } 0.6 \times 0.250 \times 0.375 = 0.0563 $$
+            </div>
+          </div>
+          <div class="rv">
+            <p class="lead"><b>4. Normalize.</b> \( P(\text{delayed} \mid \text{storm, evening}) = 0.1778 / (0.1778 + 0.0563) = \mathbf{0.760} \).</p>
+          </div>
+          <div class="rv">
+            <p class="lead"><b>5. The same in log-odds, as votes.</b> Prior \( \log(0.4/0.6) = -0.405 \); storm \( \log(0.667/0.250) = +0.981 \); evening \( \log(0.667/0.375) = +0.575 \). Total \( +1.151 \), and \( 1/(1 + e^{-1.151}) = 0.760 \). Without smoothing the counts would give \( 0.4 \cdot \tfrac34 \cdot \tfrac34 = 0.225 \) against \( 0.6 \cdot \tfrac16 \cdot \tfrac26 = 0.033 \), a probability of 0.87: with only 10 flights, the pseudo-counts noticeably pull the answer toward ½.</p>
+          </div>
+          <div class="rv-bar"><button class="pill-btn rv-next">Next step ▶</button><button class="pill-btn rv-all">Show all</button></div>
+        </div>
         <h2>Generative vs discriminative</h2>
         <p class="lead">
           Naive Bayes is a <b>generative</b> classifier: it models how each class
@@ -296,6 +339,17 @@
           dimensions often the most reliable, because a full covariance matrix
           needs about \( d^2/2 \) numbers per class.
         </p>
+        <p class="lead">
+          <b>By hand, one continuous feature.</b> Wind speeds (km/h) were 30, 40
+          and 50 for three delayed flights and 10, 20 and 30 for three on-time
+          ones. Means: 40 and 20. Variances:
+          \( ((-10)^2 + 0^2 + 10^2)/3 = 66.7 \) in both classes, so the curves
+          share a spread. For a new flight at 32 km/h, with equal priors, the
+          log-odds is
+          \( \dfrac{(32 - 20)^2 - (32 - 40)^2}{2 \times 66.7} = \dfrac{144 - 64}{133.3} = 0.60 \),
+          so \( P(\text{delayed}) = 1/(1 + e^{-0.6}) = 0.65 \). The boundary is where
+          both squared distances match, halfway at 30 km/h.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -331,6 +385,25 @@
           every count is <b>Laplace smoothing</b>, the same "pseudo-count" idea
           as the Beta and Dirichlet priors on the Distributions page. It is the
           posterior mean under a flat Dirichlet prior.
+        </p>
+        <p class="lead">
+          <b>By hand.</b> Train on four reports: maintenance, "engine vibration
+          engine" and "hydraulic leak engine"; weather, "rain crosswind" and
+          "crosswind gust rain". The vocabulary has \( |V| = 7 \) words. The
+          maintenance reports hold 6 words (engine 3, vibration 1, hydraulic 1,
+          leak 1), the weather reports 5 (rain 2, crosswind 2, gust 1). Classify
+          the new report "engine rain", with equal priors and \( \alpha = 1 \):
+        </p>
+        <div class="math-center">
+          $$ \text{maint.: } \tfrac12 \cdot \frac{3 + 1}{6 + 7} \cdot \frac{0 + 1}{6 + 7} = \tfrac12 \cdot \frac{4}{13} \cdot \frac{1}{13} = 0.01183, \qquad \text{weather: } \tfrac12 \cdot \frac{0 + 1}{5 + 7} \cdot \frac{2 + 1}{5 + 7} = \tfrac12 \cdot \frac{1}{12} \cdot \frac{3}{12} = 0.01042 $$
+        </div>
+        <p class="lead">
+          So \( P(\text{maintenance}) = 0.01183 / (0.01183 + 0.01042) = 0.53 \): a
+          near tie, which is right for a report mentioning one word of each.
+          Now set \( \alpha = 0 \). "Rain" never appeared in a maintenance report
+          and "engine" never in a weather report, so <i>both</i> classes get
+          probability 0 and the classifier cannot decide at all. One unseen word
+          is enough to veto a class.
         </p>
         <div class="viz-box">
           <p class="viz-caption">
@@ -442,6 +515,17 @@
           <li><b>Be careful</b> with strongly correlated features (they get double-counted) and with its probabilities (calibrate them).</li>
           <li><b>Tune</b> the smoothing α (and <code>var_smoothing</code> for GaussianNB) by cross-validation.</li>
         </ul>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>With the 10 flights, what is P(delayed) for a clear morning flight?</summary>
+            <p>Delayed: \( 0.4 \times 0.333 \times 0.333 = 0.0444 \). On time: \( 0.6 \times 0.750 \times 0.625 = 0.2813 \). So \( P = 0.0444/0.3257 = 0.14 \).</p></details>
+          <details><summary>A table of 30 yes/no features, 2 classes. How many probabilities does the full joint model need, and how many does naive Bayes need?</summary>
+            <p>Full: \( 2 \times (2^{30} - 1) \approx 2.1 \) billion. Naive Bayes: \( 2 \times 30 = 60 \) (plus one prior).</p></details>
+          <details><summary>In the report example with α = 1, what is P(maintenance) for "engine engine"?</summary>
+            <p>Maintenance: \( \tfrac12 (4/13)^2 = 0.0473 \); weather: \( \tfrac12 (1/12)^2 = 0.00347 \). \( P = 0.0473/0.0508 = 0.93 \). Each repeat of a word counts again.</p></details>
+          <details><summary>A document has 500 words, each with probability about 0.001. Why compute in logs?</summary>
+            <p>The product is about \( 10^{-1500} \), far below the smallest double-precision number (about \( 10^{-308} \)), so it underflows to 0. The sum of logs, about \( -3454 \), is easy to store.</p></details>
+        </div>
         <p class="takeaway">
           Naive Bayes is Bayes' rule plus one bold shortcut: features are
           independent given the class. That turns an impossible density
@@ -475,5 +559,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="nb.js?v=20270101f"></script>
+    <script src="../../js/reveal.js?v=20270101f"></script>
   </body>
 </html>

@@ -33,6 +33,14 @@
       canvas.field { width: 100%; max-width: 480px; aspect-ratio: 1 / 1; border-radius: 12px; display: block; cursor: crosshair; touch-action: none; }
       .legend-bar { display: flex; align-items: center; gap: 8px; justify-content: center; font-size: 0.85rem; opacity: 0.85; margin-top: 8px; }
       .legend-bar .bar { width: 160px; height: 10px; border-radius: 5px; }
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      table.wg { border-collapse: separate; border-spacing: 5px; margin: 10px auto 0; font: 1rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.wg td { width: 3.6em; height: 2.6em; text-align: center; border-radius: 6px; background: rgba(148, 163, 184, 0.12); }
+      table.wg td.nb { background: rgba(56, 189, 248, 0.35); } table.wg td.ctr { background: rgba(245, 158, 11, 0.4); font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     </style>
   </head>
 
@@ -174,6 +182,41 @@
           <div class="legend-bar" id="sfLegend"></div>
           <p class="viz-caption below"><span class="readout" id="sfOut"></span></p>
         </div>
+        <p class="lead">
+          <b>A gradient by hand.</b> Take \( f(x, y) = x^2 y \) at the point
+          \( (1, 2) \). Treating \( y \) as a constant, \( \partial f/\partial x = 2xy \);
+          treating \( x \) as a constant, \( \partial f/\partial y = x^2 \). At
+          \( (1, 2) \):
+        </p>
+        <div class="math-center">
+          $$ \nabla f(1, 2) = \big(2 \cdot 1 \cdot 2,\; 1^2\big) = (4, 1), \qquad \lVert \nabla f \rVert = \sqrt{4^2 + 1^2} = \sqrt{17} \approx 4.12 . $$
+        </div>
+        <p class="lead">
+          Moving in the direction \( \mathbf{u} = (0.6, 0.8) \) (a unit vector,
+          since \( 0.6^2 + 0.8^2 = 1 \)), \( f \) changes at the rate
+          \( \nabla f \cdot \mathbf{u} = 4 \cdot 0.6 + 1 \cdot 0.8 = 3.2 \) per unit
+          distance. Check directly with a small step \( h = 0.001 \):
+          \( f(1.0006, 2.0008) = 1.0006^2 \times 2.0008 = 2.0032 \), so the change
+          divided by \( h \) is \( 0.0032 / 0.001 = 3.2 \). The contour through
+          \( (1, 2) \) is \( x^2 y = 2 \), that is \( y = 2/x^2 \), with slope
+          \( dy/dx = -4/x^3 = -4 \); its direction \( (1, -4) \) has dot product
+          \( 4 \cdot 1 + 1 \cdot (-4) = 0 \) with the gradient: perpendicular, as
+          promised.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Turn the direction \( \mathbf{u} \) (blue) around the point
+            \( (1, 2) \). Left: the gradient (orange) and the contour line
+            (purple). Right: the rate of change \( D_{\mathbf{u}} f = \nabla f \cdot \mathbf{u} \)
+            for every direction, a cosine wave that peaks when \( \mathbf{u} \)
+            lines up with the gradient and is zero along the contour.
+          </p>
+          <div class="ctrl-row">
+            <label style="min-width: 240px">direction of u <span class="readout" id="ddAngV"></span><input type="range" id="ddAng" min="0" max="359" step="1" value="53" /></label>
+          </div>
+          <svg class="svgfig" id="ddSvg" viewBox="0 0 760 340" style="max-width: 800px"></svg>
+          <p class="viz-caption below"><span class="readout" id="ddOut"></span></p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -216,6 +259,37 @@
           electric field is the charge density divided by the permittivity,
           \( \nabla \cdot \mathbf{E} = \rho / \varepsilon_0 \): charges are where
           field lines begin and end.
+        </p>
+        <p class="lead">
+          <b>Flux through a real square, by hand.</b> The limit is easy to check
+          with numbers. Take the field \( \mathbf{v} = (x^2, xy) \) and a square of
+          side 0.2 around \( (1, 1) \). On the right side (\( x = 1.1 \)) the
+          outward component is \( v_x = 1.1^2 = 1.21 \) all along it, so
+          \( 1.21 \times 0.2 = 0.242 \) flows out; on the left side
+          \( 0.81 \times 0.2 = 0.162 \) flows in. Step through all four sides
+          (and, for the next section, the circulation around the same square):
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Divergence: the outward flow through each side (green out, red in).
+            Curl: the flow along each side, counterclockwise. Each total is
+            divided by the area and compared with the formula.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">add up</span>
+              <button class="pill-btn active" data-bxm="div">outflow (divergence)</button>
+              <button class="pill-btn" data-bxm="curl">circulation (curl)</button></span>
+            <button class="pill-btn" id="bxStep">Next side ▶</button>
+          </div>
+          <svg class="svgfig" id="bxSvg" viewBox="0 0 760 340" style="max-width: 800px"></svg>
+        </div>
+        <p class="lead">
+          The box gives exactly 3, the same as the formula
+          \( \partial v_x/\partial x + \partial v_y/\partial y = 2x + x = 3 \) at
+          \( (1, 1) \). (For this field the box is exact at any size; for
+          general fields it is exact only in the limit of a tiny box.) The
+          point is a source: 3 units of fluid per unit area per unit time appear
+          there.
         </p>
       </section>
 
@@ -280,14 +354,28 @@
               <button class="pill-btn" data-vf="cylinder">flow past a cylinder</button></span>
           </div>
           <div class="ctrl-row">
-            <span class="pill-group"><span class="lbl">color</span>
-              <button class="pill-btn" data-vc="div">divergence</button>
-              <button class="pill-btn active" data-vc="curl">curl</button>
-              <button class="pill-btn" data-vc="none">none</button></span>
+            <span class="pill-group"><span class="lbl">background shading shows</span>
+              <button class="pill-btn" data-vc="div">divergence (outflow)</button>
+              <button class="pill-btn active" data-vc="curl">curl (spin)</button>
+              <button class="pill-btn" data-vc="none">nothing (arrows only)</button></span>
           </div>
           <div class="field-wrap"><canvas class="field" id="vfCanvas" width="480" height="480"></canvas></div>
           <p class="viz-caption below"><span class="readout" id="vfOut"></span></p>
         </div>
+        <p class="lead">
+          <b>Circulation by hand.</b> Switch the square figure in the previous
+          section to "circulation". For the same field
+          \( \mathbf{v} = (x^2, xy) \), the four sides give
+          \( 0.22 - 0.2007 - 0.18 + 0.2007 = 0.04 \), and dividing by the area
+          0.04 gives 1, matching
+          \( \partial v_y/\partial x - \partial v_x/\partial y = y - 0 = 1 \) at
+          \( (1, 1) \). Two simple fields to keep in mind: rigid rotation
+          \( \mathbf{v} = (-y, x) \) has curl \( 1 - (-1) = 2 \) everywhere (a
+          paddlewheel spins at 1 radian per unit time, the same rate as the
+          flow), and the shear flow \( \mathbf{v} = (y, 0) \) has curl
+          \( 0 - 1 = -1 \): it spins clockwise although every streamline is
+          straight.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -332,6 +420,30 @@
           Navier–Stokes. Switch the gradient figure above to "Laplacian" to see
           it: red in the valleys, blue on the hills.
         </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The five-point Laplacian by hand, with spacing \( h = 1 \): values at
+            the center (orange) and its four neighbors (blue). Pick a field.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group">
+              <button class="pill-btn active" data-ls="bowl">bowl</button>
+              <button class="pill-btn" data-ls="hill">hill</button>
+              <button class="pill-btn" data-ls="saddle">saddle</button>
+              <button class="pill-btn" data-ls="hot">hot spot</button></span>
+          </div>
+          <div id="lsGrid"></div>
+          <p class="viz-caption below"><span class="readout" id="lsOut"></span></p>
+        </div>
+        <p class="lead">
+          The saddle is worth a second look: it curves up in \( x \)
+          (\( \partial^2 f/\partial x^2 = 2 \)) and down in \( y \)
+          (\( \partial^2 f/\partial y^2 = -2 \)), the two cancel, and its
+          Laplacian is 0. Every point is the average of its neighbors, yet the
+          surface is far from flat. Functions with \( \nabla^2 f = 0 \) are called
+          <b>harmonic</b>; they can have saddles but never a peak or a pit
+          inside the region.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -375,6 +487,33 @@
           region, into the heat equation. Stokes' theorem gives aerodynamics its
           link between circulation and lift (the Kutta–Joukowski theorem: lift
           per unit span = air density × speed × circulation).
+        </p>
+        <p class="lead">
+          <b>Both theorems by hand, on a circle.</b> Take the expansion field
+          \( \mathbf{v} = (x, y) \), which points straight out, and a circle of
+          radius \( R \) around the origin. On the circle \( \mathbf{v} \) is the
+          radius vector, so \( \mathbf{v} \cdot \mathbf{n} = R \), and the
+          boundary's length is \( 2\pi R \): the outflow is \( 2\pi R^2 \).
+          Inside, \( \nabla \cdot \mathbf{v} = 1 + 1 = 2 \) everywhere, times the
+          area \( \pi R^2 \): also \( 2\pi R^2 \). For \( R = 1 \), both sides are
+          6.283. For rigid rotation \( \mathbf{v} = (-y, x) \), the flow runs
+          along the circle at speed \( R \), so the circulation is
+          \( R \cdot 2\pi R = 2\pi R^2 \), and inside, curl 2 times area
+          \( \pi R^2 \) gives the same.
+        </p>
+        <p class="lead">
+          The gradient has a theorem of the same kind, the <b>fundamental
+          theorem for gradients</b>: adding up \( \nabla f \cdot d\mathbf{l} \)
+          along any path from \( \mathbf{a} \) to \( \mathbf{b} \) gives
+          \( f(\mathbf{b}) - f(\mathbf{a}) \), whatever the path. For
+          \( T = xy^2 \) from \( (0, 0) \) to \( (2, 1) \), with
+          \( \nabla T = (y^2, 2xy) \): going along the \( x \) axis first
+          (\( y = 0 \), so \( \nabla T \cdot d\mathbf{l} = y^2\,dx = 0 \)) and then
+          straight up at \( x = 2 \) (\( \nabla T \cdot d\mathbf{l} = 2xy\,dy = 4y\,dy \),
+          which adds up to \( 2y^2 \) from 0 to 1, that is 2) gives 2. Along the
+          straight line \( x = 2t, y = t \) for \( t \) from 0 to 1,
+          \( T = 2t^3 \) grows from 0 to 2: also 2, equal to
+          \( T(2, 1) - T(0, 0) = 2 \cdot 1 - 0 \).
         </p>
         <p class="lead">
           The point source and the free vortex need care. Their divergence or
@@ -438,6 +577,10 @@
           $$ \nabla \times \nabla \varphi = \frac{\partial}{\partial x}\frac{\partial \varphi}{\partial y} - \frac{\partial}{\partial y}\frac{\partial \varphi}{\partial x} = 0 . $$
         </div>
         <p class="lead">
+          Check it on \( \varphi = x^2 y \): \( \nabla \varphi = (2xy, x^2) \), and
+          its curl is \( \partial (x^2)/\partial x - \partial (2xy)/\partial y = 2x - 2x = 0 \).
+        </p>
+        <p class="lead">
           Second, in three dimensions, the divergence of a curl is zero,
           \( \nabla \cdot (\nabla \times \mathbf{A}) = 0 \), by the same
           cancellation of mixed derivatives in pairs. The first identity has a
@@ -472,6 +615,19 @@
             </tbody>
           </table>
         </div>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>Find the gradient of \( f = e^x \sin y \) at \( (0, \pi/2) \), and the steepest slope there.</summary>
+            <p>\( \nabla f = (e^x \sin y,\; e^x \cos y) = (1 \cdot 1,\; 1 \cdot 0) = (1, 0) \). The steepest slope is \( \lVert \nabla f \rVert = 1 \), straight in the \( +x \) direction.</p></details>
+          <details><summary>What is the divergence of \( \mathbf{v} = (xy, y^2) \) at \( (2, 1) \)? Source or sink?</summary>
+            <p>\( \partial (xy)/\partial x + \partial (y^2)/\partial y = y + 2y = 3y = 3 \) at \( y = 1 \): positive, a source.</p></details>
+          <details><summary>Does the flow \( \mathbf{v} = (y, x) \) have divergence or curl? Is it a potential flow?</summary>
+            <p>Divergence \( \partial y/\partial x + \partial x/\partial y = 0 \); curl \( \partial x/\partial x - \partial y/\partial y = 1 - 1 = 0 \). Both zero, so it is a potential flow: \( \varphi = xy \) works, since \( \nabla(xy) = (y, x) \), and \( \nabla^2(xy) = 0 \). It is the flow into a corner.</p></details>
+          <details><summary>Is \( f = x^3 - 3xy^2 \) harmonic?</summary>
+            <p>\( \partial^2 f/\partial x^2 = 6x \) and \( \partial^2 f/\partial y^2 = -6x \): they add to 0, so yes.</p></details>
+          <details><summary>A grid point has value 50 and neighbors 40, 44, 56, 60 (spacing 1). Estimate the Laplacian.</summary>
+            <p>Average of the neighbors \( (40 + 44 + 56 + 60)/4 = 50 \), equal to the center: \( \nabla^2 f \approx 4 \times (50 - 50) = 0 \).</p></details>
+        </div>
         <p class="takeaway">
           The del operator ∇ collects partial derivatives. On a scalar field it
           gives the gradient, the direction and rate of steepest increase,
@@ -488,7 +644,8 @@
         <p class="refs">
           <b>References:</b> Schey, <i>Div, Grad, Curl, and All That: An
           Informal Text on Vector Calculus</i>, 4th edition (2005); Griffiths,
-          <i>Introduction to Electrodynamics</i>, 5th edition (2023), chapter 1;
+          <i>Introduction to Electrodynamics</i>, 5th edition (2023), chapter 1
+          (including Example 1.9, the fundamental theorem for gradients with \( T = xy^2 \));
           Anderson, <i>Fundamentals of Aerodynamics</i>, 6th edition (2017),
           chapters 2–3 (circulation, vorticity, potential flow and the
           Kutta–Joukowski theorem); Marsden &amp; Tromba, <i>Vector Calculus</i>,
@@ -511,5 +668,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="grad-div-curl.js?v=20270101f"></script>
+    <script src="grad-div-curl-hand.js?v=20270101f"></script>
   </body>
 </html>

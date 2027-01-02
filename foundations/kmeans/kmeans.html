@@ -45,6 +45,13 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .steppanel { font-size: 0.95rem; line-height: 1.6; padding: 12px 16px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); min-height: 5em; margin-top: 10px; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+    </style>
   </head>
 
   <body>
@@ -235,6 +242,19 @@
           </div>
           <p class="viz-caption below"><span class="readout" id="llOut"></span></p>
         </div>
+        <p class="lead"><b>By hand, on 7 points.</b> Every number of Lloyd's algorithm, until it stops:</p>
+        <div class="viz-box">
+          <div class="ctrl-row"><button class="pill-btn" id="lhStep">Next step ▶</button></div>
+          <svg class="svgfig" id="lhSvg" viewBox="0 0 340 370" style="max-width: 400px"></svg>
+          <div class="steppanel" id="lhTxt"></div>
+        </div>
+        <p class="lead">
+          \( W \) goes 32.66 → 11.88 → 11.40 → 8.75 and then stays: point C
+          started in the lower cluster, but once the upper centroid moved down
+          to (4.125, 5.375), C became closer to it (3.44 against 3.92) and
+          switched. The dashed purple line is the halfway boundary between the
+          two centroids.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -284,6 +304,14 @@
           a guarantee that random starting points cannot give (their ratio to the
           best can be unbounded). Lloyd's iterations afterwards can only improve
           on it.
+        </p>
+        <p class="lead">
+          <b>By hand.</b> On the 7 points above, suppose the first center is A.
+          The squared distances to it are B 1.25, C 12.41, D 52, E 22.25,
+          F 28.25 and G 18.5 (A itself 0), summing to 134.66. So the second center
+          is D with probability \( 52/134.66 = 0.39 \), F with 0.21, E with 0.17,
+          and B, right next to A, with only \( 1.25/134.66 = 0.009 \). A uniform
+          pick would choose B as often as D, one time in six.
         </p>
         <div class="viz-box">
           <p class="viz-caption">
@@ -624,6 +652,17 @@
           <div id="vqPal" style="text-align: center; margin-top: 6px"></div>
           <p class="viz-caption below"><span class="readout" id="vqOut"></span></p>
         </div>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>Points 1, 2, 4, 9 and 10 on a line, K = 2, centroids start at 1 and 2. Where does Lloyd's algorithm end?</summary>
+            <p>Assign: {1} to 1 and {2, 4, 9, 10} to 2. Update: 1 and 6.25. Assign: {1, 2} and {4, 9, 10} (4 is 3 from 1 but 2.25 from 6.25). Update: 1.5 and 7.67. Assign: 4 is 2.5 from 1.5 and 3.67 from 7.67, so {1, 2, 4} and {9, 10}. Update: 2.33 and 9.5. Nothing changes: stop, with W = 1.78 + 0.11 + 2.78 + 0.25 + 0.25 = 5.17.</p></details>
+          <details><summary>Why can W never go up in the update step?</summary>
+            <p>For a fixed group, the mean is the point that minimizes the sum of squared distances to its members; any other center gives a larger sum.</p></details>
+          <details><summary>An image uses 24-bit colors. With K = 256 clusters of colors, how many bits per pixel does vector quantization need?</summary>
+            <p>\( \log_2 256 = 8 \) bits per pixel (plus the small 256-color codebook): a third of the size.</p></details>
+          <details><summary>Does doubling every feature's scale change the clustering? Doubling only one feature?</summary>
+            <p>Scaling all features equally leaves every comparison of distances the same, so no. Scaling one feature makes it dominate the distances, and the clusters can change completely.</p></details>
+        </div>
         <p class="takeaway">
           K-means splits unlabeled data into K groups by minimizing the total
           squared distance from each point to its cluster's centroid. Lloyd's
@@ -664,5 +703,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="kmeans.js?v=20270101f"></script>
+    <script src="kmeans-hand.js?v=20270101f"></script>
   </body>
 </html>

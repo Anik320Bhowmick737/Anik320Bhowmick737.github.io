@@ -160,19 +160,28 @@ window.addEventListener("load", () => {
   });
   window.addEventListener("pointermove", (e) => {
     if (!dragging) return;
+    if (e.pointerType !== "mouse" && e.buttons === 0) { endDrag(); return; }
     const dx = e.clientX - startX;
     if (Math.abs(dx) > 5) { moved = true; root.classList.add("dragging"); }
     pos = startPos - dx / (track.offsetWidth * 0.85);
     target = pos;
     render();
   });
-  window.addEventListener("pointerup", () => {
+  // end of a drag: snap to the nearest card. On phones the browser cancels the
+  // pointer (pointercancel, no pointerup) as soon as it decides the finger is
+  // scrolling the page, which used to leave the cards stuck halfway; every way a
+  // drag can end now snaps.
+  function endDrag() {
     if (!dragging) return;
     dragging = false; root.classList.remove("dragging");
     const flick = pos - startPos;
     target = Math.abs(flick) > 0.15 && Math.abs(flick) < 0.5 ? startPos + Math.sign(flick) : Math.round(pos);
     settle();
-  });
+  }
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+  window.addEventListener("blur", endDrag);
+  document.addEventListener("visibilitychange", endDrag);
   // a drag must not open the card's link
   track.addEventListener("click", (e) => { if (moved) { e.preventDefault(); moved = false; } }, true);
   track.addEventListener("dragstart", (e) => e.preventDefault());

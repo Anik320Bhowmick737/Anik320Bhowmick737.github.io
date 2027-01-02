@@ -45,6 +45,14 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .steppanel { font-size: 0.95rem; line-height: 1.6; padding: 12px 16px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); min-height: 5em; margin-top: 10px; }
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+    </style>
   </head>
 
   <body>
@@ -140,6 +148,22 @@
           straight line in \( x \); otherwise it is a parabola, which can cross zero
           twice. Moving the prior shifts the boundary toward the rarer class.
         </p>
+        <p class="lead">
+          <b>By hand, one feature.</b> Let on-time flights have a mean of
+          \( \mu_0 = 0 \) and delayed ones \( \mu_1 = 3 \), both with \( \sigma = 1 \),
+          and let only 20% of flights be delayed (\( \pi_1 = 0.2 \)). The
+          boundary is where \( \pi_0 f_0(x) = \pi_1 f_1(x) \). Taking logs, the
+          \( \tfrac{1}{\sqrt{2\pi}\sigma} \) factors cancel:
+        </p>
+        <div class="math-center">
+          $$ \log 0.8 - \frac{x^2}{2} = \log 0.2 - \frac{(x - 3)^2}{2} \;\Longrightarrow\; \frac{(x-3)^2 - x^2}{2} = \log\frac{0.2}{0.8} \;\Longrightarrow\; \frac{9 - 6x}{2} = -1.386 \;\Longrightarrow\; x = 1.962 . $$
+        </div>
+        <p class="lead">
+          With equal priors the threshold would sit halfway, at 1.5; making
+          delays rarer pushes it 0.46 toward the delayed class. A flight at
+          \( x = 2 \) is just past it:
+          \( P(\text{delayed} \mid x = 2) = \dfrac{0.2\,e^{-1/2}}{0.2\,e^{-1/2} + 0.8\,e^{-2}} = \dfrac{0.1213}{0.1213 + 0.1083} = 0.53 \).
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -195,6 +219,19 @@
           </div>
           <div id="ldaPlot" style="min-height: 520px"></div>
           <p class="viz-caption below" id="ldaOut"></p>
+        </div>
+        <p class="lead">
+          <b>LDA by hand.</b> Eight flights are enough to do every step of the
+          fit with a pencil, and to see Mahalanobis distance overrule ordinary
+          distance:
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Fitting LDA to 8 flights and classifying a ninth, one step at a time.
+          </p>
+          <div class="ctrl-row"><button class="pill-btn" id="ldhStep">Next step ▶</button></div>
+          <svg class="svgfig" id="ldhSvg" viewBox="0 0 400 380" style="max-width: 460px"></svg>
+          <div class="steppanel" id="ldhTxt"></div>
         </div>
       </section>
 
@@ -296,6 +333,22 @@
           within-class spread is tilted, the best direction is <i>not</i> the
           line joining the means: it turns away from directions where the classes
           are spread out.
+        </p>
+        <p class="lead">
+          <b>Checking it on the 8 flights.</b> There, \( S_W \) is the sum of the
+          two scatter matrices, \( \begin{pmatrix} 4 & 2 \\ 2 & 4 \end{pmatrix} \),
+          and \( \boldsymbol{\mu}_1 - \boldsymbol{\mu}_0 = (1, 4) \). For two
+          classes the between-class part is
+          \( \mathbf{a}^\top S_B \mathbf{a} = (\mathbf{a}^\top(\boldsymbol{\mu}_1 - \boldsymbol{\mu}_0))^2 \),
+          so the criterion is \( J(\mathbf{a}) = (\mathbf{a} \cdot (1, 4))^2 / \mathbf{a}^\top S_W \mathbf{a} \).
+          Along the line joining the means, \( \mathbf{a} = (1, 4) \):
+          \( J = 17^2 / 84 = 3.44 \) (since \( S_W(1, 4) = (12, 18) \) and
+          \( (1, 4) \cdot (12, 18) = 84 \)). Along LDA's normal,
+          \( \mathbf{a} = (-2, 7) \): \( \mathbf{a} \cdot (1, 4) = 26 \),
+          \( S_W\mathbf{a} = (6, 24) \), \( \mathbf{a}^\top S_W \mathbf{a} = 156 \), so
+          \( J = 676 / 156 = 4.33 \). Fisher's direction separates the classes
+          26% better, and it is the same direction as LDA's \( \mathbf{w} \), as
+          promised.
         </p>
         <div class="viz-box">
           <p class="viz-caption">
@@ -404,6 +457,17 @@
           <li><b>As dimension reduction:</b> <code>LinearDiscriminantAnalysis(n_components=K-1).transform(X)</code> gives Fisher's discriminant coordinates, a supervised alternative to PCA before plotting or clustering.</li>
           <li><b>Use it</b> as a fast, stable baseline, with few samples per class, or when you want class-separating projections. Prefer logistic regression with outliers, mixed feature types or clearly non-Gaussian data.</li>
         </ul>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>In the one-feature example, where is the boundary if delays are as common as on-time flights?</summary>
+            <p>\( \log(\pi_1/\pi_0) = 0 \), so \( (9 - 6x)/2 = 0 \) and \( x = 1.5 \), halfway between the means.</p></details>
+          <details><summary>For the 8 flights, classify a flight with wind 2 and queue 4.</summary>
+            <p>\( -2 \cdot 2 + 7 \cdot 4 - 21 = 3 \): \( P(\text{delayed}) = 1/(1 + e^{-3}) = 0.95 \). Delayed, although in plain distance it is nearer the on-time mean (2.24 against 2.83). In Mahalanobis distance it is 14 from on-time and 8 from delayed: a long queue with little wind is unusual for an on-time flight.</p></details>
+          <details><summary>How many covariance numbers must LDA and QDA estimate with 10 features and 3 classes?</summary>
+            <p>One symmetric 10 × 10 matrix has \( 10 \cdot 11/2 = 55 \) numbers. LDA shares one: 55. QDA needs one per class: 165.</p></details>
+          <details><summary>With 5 classes and 100 features, how many discriminant coordinates can reduced-rank LDA give?</summary>
+            <p>At most \( K - 1 = 4 \), however many features there are.</p></details>
+        </div>
         <p class="takeaway">
           Discriminant analysis models each class as a Gaussian and applies
           Bayes' rule. With a shared covariance (LDA) the boundaries are linear,
@@ -439,5 +503,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="da.js?v=20270101f"></script>
+    <script src="da-hand.js?v=20270101f"></script>
   </body>
 </html>

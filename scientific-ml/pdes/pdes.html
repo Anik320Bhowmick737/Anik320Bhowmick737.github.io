@@ -36,6 +36,18 @@
       canvas.rod { width: 100%; height: 118px; display: block; margin-top: 18px; }
       @media (max-width: 700px) { canvas.rod { height: 96px; } }
       @media (max-width: 700px) { .viz-row.one > div { min-height: 320px; } }
+      td.mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.wg { border-collapse: separate; border-spacing: 4px; margin: 10px auto 0; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.wg td { width: 4.4em; height: 2.6em; text-align: center; border-radius: 6px; background: rgba(148, 163, 184, 0.14); }
+      table.wg td.edge { background: rgba(148, 163, 184, 0.3); font-weight: 700; }
+      table.wg td.ctr { outline: 2px solid #f59e0b; }
+      @media (max-width: 700px) { table.wg td { width: 3.4em; font-size: 0.8rem; } }
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(320px, 70vw); }
     </style>
   </head>
 
@@ -137,8 +149,10 @@
           \( i \) and time step \( n \). Derivatives become differences of
           neighboring values, and Taylor's theorem tells us how accurate they
           are. Expanding one step either side,
-          \( u(x \pm h) = u \pm h u_x + \tfrac{h^2}{2} u_{xx} \pm \tfrac{h^3}{6} u_{xxx} + O(h^4) \);
-          subtracting and adding the two expansions gives
+          \( u(x \pm h) = u \pm h u_x + \tfrac{h^2}{2} u_{xx} \pm \tfrac{h^3}{6} u_{xxx} + O(h^4) \),
+          where \( O(h^4) \) ("order \( h^4 \)") means terms that shrink at least as
+          fast as \( h^4 \). Subtracting and adding the two expansions, as worked
+          out step by step below, gives
         </p>
         <div class="math-center">
           $$ \frac{\partial u}{\partial x} \approx \frac{u_{i+1} - u_{i-1}}{2h}, \qquad \frac{\partial^2 u}{\partial x^2} \approx \frac{u_{i+1} - 2u_i + u_{i-1}}{h^2}, $$
@@ -150,6 +164,65 @@
           each grid value to its neighbors. That rule is the solver. The rest of
           this chapter is about the two things that can go wrong: the rule may
           converge slowly, and, for time-dependent problems, it may blow up.
+        </p>
+        <p class="lead">
+          <b>Where the formulas come from, step by step.</b> Taylor's theorem
+          writes the value one step away in terms of the value and the
+          derivatives here (all derivatives taken at \( x_i \)):
+        </p>
+        <div class="math-center">
+          $$ u_{i+1} = u_i + h\,\frac{\partial u}{\partial x} + \frac{h^2}{2}\,\frac{\partial^2 u}{\partial x^2} + \frac{h^3}{6}\,\frac{\partial^3 u}{\partial x^3} + \frac{h^4}{24}\,\frac{\partial^4 u}{\partial x^4} + \dots $$
+          $$ u_{i-1} = u_i - h\,\frac{\partial u}{\partial x} + \frac{h^2}{2}\,\frac{\partial^2 u}{\partial x^2} - \frac{h^3}{6}\,\frac{\partial^3 u}{\partial x^3} + \frac{h^4}{24}\,\frac{\partial^4 u}{\partial x^4} - \dots $$
+        </div>
+        <p class="lead">
+          The odd powers of \( h \) change sign between the two lines. So
+          <b>subtracting</b> the second from the first cancels every even term,
+          and <b>adding</b> them cancels every odd term:
+        </p>
+        <div class="math-center">
+          $$ u_{i+1} - u_{i-1} = 2h\,\frac{\partial u}{\partial x} + \frac{h^3}{3}\,\frac{\partial^3 u}{\partial x^3} + \dots \;\;\Longrightarrow\;\; \frac{u_{i+1} - u_{i-1}}{2h} = \frac{\partial u}{\partial x} + \underbrace{\frac{h^2}{6}\,\frac{\partial^3 u}{\partial x^3}}_{\text{error}} + \dots $$
+          $$ u_{i+1} + u_{i-1} = 2u_i + h^2\,\frac{\partial^2 u}{\partial x^2} + \frac{h^4}{12}\,\frac{\partial^4 u}{\partial x^4} + \dots \;\;\Longrightarrow\;\; \frac{u_{i+1} - 2u_i + u_{i-1}}{h^2} = \frac{\partial^2 u}{\partial x^2} + \underbrace{\frac{h^2}{12}\,\frac{\partial^4 u}{\partial x^4}}_{\text{error}} + \dots $$
+        </div>
+        <p class="lead">
+          (Dividing by \( 2h \) in the first line and by \( h^2 \) in the second
+          is what turns the leftover terms into errors proportional to
+          \( h^2 \).) Using only the first line, the one-sided <b>forward
+          difference</b> \( D_+ = (u_{i+1} - u_i)/h \) has error
+          \( \tfrac{h}{2}\,\partial^2 u/\partial x^2 \), only proportional to
+          \( h \): it is first-order accurate, while the central
+          difference \( D_0 = (u_{i+1} - u_{i-1})/(2h) \) is second-order. The
+          standard test is \( u = \sin x \) at \( x = 1 \), where the true slope is
+          \( \cos 1 = 0.5403023 \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The curve \( u = \sin x \), the true tangent at \( x = 1 \) (green), the
+            forward chord through \( x \) and \( x + h \) (red) and the central chord
+            through \( x - h \) and \( x + h \) (blue). Shrink \( h \): the blue chord
+            becomes parallel to the tangent much faster than the red one.
+          </p>
+          <div class="slider-row"><label for="fdH">spacing h = <b id="fdHv"></b></label><input type="range" id="fdH" min="0.05" max="0.9" step="0.01" value="0.6" /></div>
+          <div class="viz-row one"><div id="fdPlot" style="min-height: 340px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="fdOut"></span></p>
+        </div>
+        <p class="lead">
+          The errors for four spacings. Each time \( h \) shrinks by a factor,
+          the forward error shrinks by the same factor and the central error
+          by its square; the "predicted" column is the leading error term
+          \( \tfrac{h^2}{6}\,\partial^3 u/\partial x^3 = -\tfrac{h^2}{6}\cos 1 \) from
+          the derivation, which matches almost exactly.
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>h</th><th>error of D₊</th><th>shrink factor</th><th>error of D₀</th><th>predicted −h²cos(1)/6</th><th>shrink factor</th><th>error of 2nd difference</th></tr></thead>
+            <tbody id="fdTab"></tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Going from \( h = 0.1 \) to \( 0.05 \) halves the forward error but cuts
+          the central error by 4; from \( 0.01 \) to \( 0.001 \), by 10 and 100.
+          (Much smaller \( h \) eventually loses to rounding: subtracting two
+          nearly equal numbers throws away digits.)
         </p>
       </section>
 
@@ -244,6 +317,44 @@
           <p class="viz-caption below"><span class="readout" id="lpOut"></span></p>
           <div class="viz-row one" style="margin-top: 6px"><div id="lpConv" style="min-height: 280px"></div></div>
         </div>
+        <p class="lead">
+          <b>Jacobi by hand.</b> Shrink the box to a 5 × 5 grid: the top edge is
+          held at 100 V, the other three edges at 0 V, and the 3 × 3 points
+          inside are unknown. In the first Jacobi sweep, every interior point
+          takes the average of its four neighbors' old values. Only the three
+          top-row points touch the hot edge, so each becomes
+          \( (100 + 0 + 0 + 0)/4 = 25 \) and everything else stays 0. In the
+          second sweep, the middle of the top row sees
+          \( (100 + 0 + 25 + 25)/4 = 37.5 \), and the center sees
+          \( (25 + 0 + 0 + 0)/4 = 6.25 \). Step through it yourself:
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Edges in gray are fixed. Each press of Next sweep updates the nine
+            interior values; the readout shows the arithmetic for the center
+            (outlined). Gauss–Seidel updates the points in reading order and
+            uses each new value immediately.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">solver</span>
+              <button class="pill-btn active" data-jbm="jacobi">Jacobi</button>
+              <button class="pill-btn" data-jbm="gs">Gauss–Seidel</button></span>
+            <button class="pill-btn" id="jbStep">Next sweep ▶</button>
+            <button class="pill-btn" id="jbRun">▶ Run to the end</button>
+            <button class="pill-btn" id="jbReset">↺ Reset</button>
+          </div>
+          <div id="jbGrid"></div>
+          <p class="viz-caption below"><span class="readout" id="jbOut"></span><br /><span class="readout" id="jbHist" style="font-size: 0.85rem"></span></p>
+        </div>
+        <p class="lead">
+          Jacobi settles (no value changes by more than 0.01) after 22 sweeps,
+          Gauss–Seidel after 12. The center ends at exactly 25, and there is a
+          neat reason. Imagine four copies of the problem, each with a different
+          edge at 100 V. Laplace's equation is linear, so adding the four
+          solutions solves the problem with <i>all</i> edges at 100 V, whose answer
+          is 100 everywhere. By symmetry, the four copies contribute equally
+          to the center, so each gives \( 100/4 = 25 \).
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -298,6 +409,17 @@
           $$ G = 1 - 4r \sin^2\!\left(\frac{k h}{2}\right) . $$
         </div>
         <p class="lead">
+          Step by step: put \( u_i^n = G^n e^{\mathrm{i}kx_i} \) into the update
+          (so \( u_{i\pm1}^n = G^n e^{\mathrm{i}kx_i} e^{\pm \mathrm{i}kh} \), since
+          \( x_{i\pm1} = x_i \pm h \)), and divide every term by
+          \( G^n e^{\mathrm{i}kx_i} \):
+        </p>
+        <div class="math-center">
+          $$ G = 1 + r\,\big(e^{\mathrm{i}kh} - 2 + e^{-\mathrm{i}kh}\big) = 1 + r\,\big(2\cos kh - 2\big) = 1 - 4r\sin^2\!\left(\frac{kh}{2}\right), $$
+        </div>
+        <p class="lead">
+          using \( e^{\mathrm{i}\theta} + e^{-\mathrm{i}\theta} = 2\cos\theta \) and
+          \( \cos\theta = 1 - 2\sin^2(\theta/2) \).
           The wiggle stays bounded only if \( |G| \le 1 \) for every \( k \). The
           worst case, the fastest zigzag with \( \sin^2 = 1 \), needs
           \( 1 - 4r \ge -1 \), so \( r \le \tfrac{1}{2} \). This is <b>von
@@ -330,6 +452,31 @@
           <div class="viz-row one" style="margin-top: 4px"><div id="hPlot"></div></div>
           <p class="viz-caption below"><span class="readout" id="hOut"></span></p>
         </div>
+      <p class="lead">
+          <b>The update by hand.</b> Seven points on a rod, ends held at 0, one
+          hot point of 100 in the middle. Each step applies
+          \( u_i^{n+1} = u_i^n + r\,(u_{i+1}^n - 2u_i^n + u_{i-1}^n) \) to the five
+          inside points. Pick \( r \):
+        </p>
+        <div class="viz-box">
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">r = αΔt/h²</span>
+              <button class="pill-btn active" data-htr="0.25">0.25</button>
+              <button class="pill-btn" data-htr="0.5">0.5</button>
+              <button class="pill-btn" data-htr="0.6">0.6 (too big)</button></span>
+          </div>
+          <div class="table-wrap"><table class="data-table" id="htTab"></table></div>
+          <p class="viz-caption below"><span class="readout" id="htOut"></span></p>
+        </div>
+        <p class="lead">
+          What the limit means in practice: copper has \( \alpha \approx 1.1 \times 10^{-4} \)
+          m²/s. With grid points every millimeter (\( h = 10^{-3} \) m),
+          \( r \le \tfrac12 \) requires
+          \( \Delta t \le h^2 / (2\alpha) = 10^{-6} / (2.2 \times 10^{-4}) \approx 4.5 \) ms,
+          so simulating one minute takes over 13,000 steps. Halve the spacing to
+          half a millimeter and the step must fall to 1.1 ms: four times as many
+          steps, each over twice as many points.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -378,6 +525,26 @@
           Neumann analysis gives the same limit. At exactly \( C = 1 \) this
           scheme happens to be exact.
         </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The domain of dependence. To compute the orange point, the scheme
+            uses three points one step earlier, those use three more, and so on:
+            the blue triangle. The true solution gets its information along the
+            two characteristics \( x \pm ct \), which move \( C \) grid cells per step.
+            Move \( C \) past 1.
+          </p>
+          <div class="slider-row"><label for="cflC">Courant number C = <b id="cflCv"></b></label><input type="range" id="cflC" min="0.3" max="1.6" step="0.05" value="0.8" /></div>
+          <svg class="svgfig" id="cflSvg" viewBox="0 0 760 340" style="max-width: 800px"></svg>
+        </div>
+        <p class="lead">
+          <b>Why \( C = 1 \) is exact, by hand.</b> With \( C = 1 \) the update
+          simplifies to \( u_i^{n+1} = u_{i+1}^n + u_{i-1}^n - u_i^{n-1} \). Take a
+          pulse \( (1, 2, 1) \) moving right one cell per step (that is what
+          \( c\,\Delta t = h \) means). For the outlined cell \( i = 4 \):
+          \( u_4^{n+1} = u_5^n + u_3^n - u_4^{n-1} = 1 + 1 - 1 = 1 \), exactly what the
+          pulse shifted once more puts there. Every cell works the same way:
+        </p>
+        <div class="table-wrap" id="w1Tab"></div>
         <div class="viz-box">
           <p class="viz-caption">
             A string of length 1 with wave speed c = 1. Top: the string itself,
@@ -439,6 +606,39 @@
           point. Physically, a <b>shock</b> forms instead: a jump.
         </p>
         <p class="lead">
+          <b>Why the first crossing is at \( t = 1 \).</b> Two floats start at
+          \( a \) and \( b > a \) and keep their speeds \( u_0(a) \) and
+          \( u_0(b) \). Their gap \( (b - a) \) closes at the rate
+          \( u_0(a) - u_0(b) \), so they meet at
+          \( t = (b - a) / (u_0(a) - u_0(b)) \). For \( u_0 = \sin x \), the fastest
+          closing happens around \( x = \pi \), where the slope
+          \( u_0' = \cos x \) is most negative (\( -1 \)). Pairs of floats
+          placed symmetrically around \( \pi \) at distance \( d \) apart:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>distance d</th><th>u₀ left float</th><th>u₀ right float</th><th>closing speed</th><th>meeting time d / speed</th></tr></thead>
+            <tbody id="chTab"></tbody>
+          </table>
+        </div>
+        <p class="lead">
+          As the pair gets closer, the meeting time approaches
+          \( 1 / \max(-u_0') = 1 \): the first two floats to collide are
+          neighbors at \( x = \pi \), at \( t = 1 \). The figure draws every
+          float's path in the \( (x, t) \) plane.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Characteristics of Burgers' equation for \( u_0 = \sin x \): each
+            line is one float's path, starting at \( x_0 \) and moving
+            \( u_0(x_0) \) in \( x \) per unit time. The red ones start near
+            \( x = \pi \). Drag the time line up.
+          </p>
+          <div class="slider-row"><label for="chT">time t = <b id="chTv"></b></label><input type="range" id="chT" min="0" max="1.5" step="0.01" value="0.5" /></div>
+          <div class="viz-row one"><div id="chPlot" style="min-height: 340px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="chOut"></span></p>
+        </div>
+        <p class="lead">
           How fast does the jump move? Write the equation as a conservation law,
           \( u_t + (u^2/2)_x = 0 \), so that \( u^2/2 \) is the <b>flux</b> of
           \( u \). Around a shock moving at speed \( s \) with value \( u_L \)
@@ -450,6 +650,10 @@
           $$ s\,(u_L - u_R) = \frac{u_L^2}{2} - \frac{u_R^2}{2} \quad\Longrightarrow\quad s = \frac{u_L + u_R}{2} . $$
         </div>
         <p class="lead">
+          For the raised block in the figure, \( u_L = 1 \) behind the front and
+          \( u_R = 0 \) ahead of it: the shock moves at \( s = (1 + 0)/2 = 0.5 \),
+          half the speed of the fluid behind it, just as a traffic jam's tail
+          moves slower than the cars joining it.
           Viscosity smooths the jump into a steep ramp of width about
           \( 4\nu / (u_L - u_R) \), which is why real shocks (in front of a
           supersonic aircraft, for example) are thin but not infinitely thin. A
@@ -521,6 +725,19 @@
             </tbody>
           </table>
         </div>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>Classify \( \frac{\partial^2 u}{\partial x^2} + 4\frac{\partial^2 u}{\partial x \partial y} + 4\frac{\partial^2 u}{\partial y^2} = 0 \).</summary>
+            <p>\( A = 1, B = 4, C = 4 \): \( B^2 - 4AC = 16 - 16 = 0 \), so it is <b>parabolic</b>.</p></details>
+          <details><summary>The Tricomi equation \( y\,\frac{\partial^2 u}{\partial x^2} + \frac{\partial^2 u}{\partial y^2} = 0 \) models air flow near the speed of sound. What type is it?</summary>
+            <p>\( A = y, B = 0, C = 1 \): \( B^2 - 4AC = -4y \). It is <b>elliptic</b> where \( y > 0 \) and <b>hyperbolic</b> where \( y < 0 \): the type changes inside the domain, like flow that is subsonic in one region and supersonic in another.</p></details>
+          <details><summary>Sound in air (c = 340 m/s) on a grid with h = 1 cm: what is the largest stable time step for the explicit wave scheme?</summary>
+            <p>\( C = c\,\Delta t/h \le 1 \) gives \( \Delta t \le h/c = 0.01/340 \approx 29 \) microseconds.</p></details>
+          <details><summary>Heat with α = 1, h = 0.01 and Δt = 0.00004. Stable?</summary>
+            <p>\( r = \alpha \Delta t / h^2 = 0.00004 / 0.0001 = 0.4 \le 0.5 \): stable. With Δt = 0.00006, r = 0.6 and it blows up.</p></details>
+          <details><summary>A shock in Burgers' equation has u = 3 behind it and u = 1 ahead. How fast does it move?</summary>
+            <p>\( s = (u_L + u_R)/2 = (3 + 1)/2 = 2 \).</p></details>
+        </div>
         <p class="takeaway">
           A PDE ties a field's rates of change together and needs initial and
           boundary conditions to pin down one solution. Finite differences from
@@ -538,7 +755,8 @@
           <b>References:</b> Strauss, <i>Partial Differential Equations: An
           Introduction</i>, 2nd edition (2008), chapters 1–2 and 6; LeVeque,
           <i>Finite Difference Methods for Ordinary and Partial Differential
-          Equations</i> (2007), chapters 2–4 and 9–10; LeVeque, <i>Finite Volume
+          Equations</i> (2007), chapters 1–4 (including Example 1.1,
+          the difference quotients of sin x at x = 1) and 9–10; LeVeque, <i>Finite Volume
           Methods for Hyperbolic Problems</i> (2002), chapters 11–12 (Burgers'
           equation, shocks and Godunov's method); Courant, Friedrichs &amp; Lewy,
           "Über die partiellen Differenzengleichungen der mathematischen
@@ -564,5 +782,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="pdes.js?v=20270101f"></script>
+    <script src="pdes-hand.js?v=20270101f"></script>
   </body>
 </html>

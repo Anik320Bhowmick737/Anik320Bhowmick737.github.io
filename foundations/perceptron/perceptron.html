@@ -45,6 +45,13 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      tr.upd td { background: rgba(245, 158, 11, 0.16); }
+    </style>
   </head>
 
   <body>
@@ -243,6 +250,23 @@
           + b \), and the update \( \tilde{\mathbf{w}} \leftarrow \tilde{\mathbf{w}} +
           y\tilde{\mathbf{x}} \) is exactly the same picture one dimension up: it
           also gives \( b \leftarrow b + y \).
+        </p>
+        <p class="lead">
+          <b>By hand.</b> Four points, with the bias folded in as a leading 1,
+          so \( \tilde{\mathbf{w}} = (b, w_1, w_2) \) starts at \( (0, 0, 0) \). Visit
+          the points in order; a point is a mistake when
+          \( y\,\tilde{\mathbf{w}}^\top\tilde{\mathbf{x}} \le 0 \) (a score of exactly 0
+          counts as a mistake, or nothing would ever start).
+        </p>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>pass</th><th>point</th><th>x</th><th>y</th><th>score w̃ · (1, x)</th><th>mistake?</th><th>w̃ after</th></tr></thead>
+          <tbody><tr class="upd"><td>1</td><td>1</td><td class="mono">(1, 2)</td><td>+1</td><td class="mono">0</td><td>yes</td><td class="mono">(1, 1, 2)</td></tr><tr class="upd"><td>1</td><td>2</td><td class="mono">(2, −1)</td><td>−1</td><td class="mono">1·1 + 1·2 + 2·(−1) = 1</td><td>yes</td><td class="mono">(1, 1, 2) − (1, 2, −1) = (0, −1, 3)</td></tr><tr class=""><td>1</td><td>3</td><td class="mono">(−1, 1)</td><td>+1</td><td class="mono">0 + 1 + 3 = 4</td><td>no</td><td class="mono">(0, −1, 3)</td></tr><tr class=""><td>1</td><td>4</td><td class="mono">(0, −2)</td><td>−1</td><td class="mono">0 + 0 − 6 = −6</td><td>no</td><td class="mono">(0, −1, 3)</td></tr><tr class=""><td>2</td><td>1</td><td class="mono">(1, 2)</td><td>+1</td><td class="mono">0 − 1 + 6 = 5</td><td>no</td><td class="mono">(0, −1, 3)</td></tr><tr class=""><td>2</td><td>2</td><td class="mono">(2, −1)</td><td>−1</td><td class="mono">0 − 2 − 3 = −5</td><td>no</td><td class="mono">(0, −1, 3)</td></tr><tr class=""><td>2</td><td>3</td><td class="mono">(−1, 1)</td><td>+1</td><td class="mono">4</td><td>no</td><td class="mono">(0, −1, 3)</td></tr><tr class=""><td>2</td><td>4</td><td class="mono">(0, −2)</td><td>−1</td><td class="mono">−6</td><td>no</td><td class="mono">(0, −1, 3)</td></tr></tbody></table></div>
+        <p class="lead">
+          Two updates, then a full pass with no mistakes: the perceptron stops
+          at \( b = 0, \mathbf{w} = (-1, 3) \), the line \( -x_1 + 3x_2 = 0 \). Every
+          +1 point has a positive score (5 and 4) and every −1 point a negative
+          one (−5 and −6). The line it found depends on the order of the
+          points; start with point 3 and it may stop somewhere else.
         </p>
       </section>
 
@@ -673,6 +697,15 @@
           represent are worked out in
           <a href="../../deep-learning/mlp/mlp.html">From Perceptron to MLP</a>.
         </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>In the table, the first update turned (0, 0, 0) into (1, 1, 2). What score did point 1 have just after?</summary>
+            <p>\( 1 + 1 + 4 = 6 = 0 + \|\tilde{\mathbf{x}}\|^2 = 1 + 1 + 4 \): the score rises by exactly the squared length of the point.</p></details>
+          <details><summary>Show that no line classifies XOR: (0,0) and (1,1) are −1, (1,0) and (0,1) are +1.</summary>
+            <p>We would need \( b < 0 \), \( w_1 + w_2 + b < 0 \), \( w_1 + b > 0 \) and \( w_2 + b > 0 \). Adding the last two: \( w_1 + w_2 + 2b > 0 \), so \( w_1 + w_2 + b > -b > 0 \), contradicting the second. No weights exist, and the perceptron never stops.</p></details>
+          <details><summary>What happens to the perceptron's line if every weight is multiplied by 10?</summary>
+            <p>Nothing: \( 10\,\mathbf{w}^\top\mathbf{x} + 10b = 0 \) is the same line. That is why the learning rate can be set to 1.</p></details>
+        </div>
         <p class="takeaway">
           The perceptron is a linear classifier that learns from its mistakes:
           for every misclassified point, add y·x to the weights. It is stochastic
