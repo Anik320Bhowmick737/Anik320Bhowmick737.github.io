@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Normalization | AI Notes</title>
+    <meta name="description" content="Normalization layers from first principles: why input scale slows gradient descent, BatchNorm's computation at training and test time, its batch noise and small-batch problems, LayerNorm, RMSNorm, InstanceNorm and GroupNorm and which values each averages, scale invariance and the smoother loss landscape, with a live deep-network training lab." />
+    <meta property="og:title" content="Normalization: BatchNorm, LayerNorm, RMSNorm &amp; GroupNorm | AI Beyond the Surface" />
+    <meta property="og:description" content="Why deep networks normalize their activations, exactly what each normalization layer computes, and a deep network you can train with and without it." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Normalization</h2>
+      <a href="#why" class="nav">Why Normalize</a>
+      <a href="#batchnorm" class="nav">BatchNorm</a>
+      <a href="#testtime" class="nav">Training vs Inference</a>
+      <a href="#others" class="nav">LayerNorm, RMSNorm &amp; Friends</a>
+      <a href="#why-works" class="nav">Why It Works</a>
+      <a href="#lab" class="nav">The Lab</a>
+      <a href="#placement" class="nav">Where the Norm Goes</a>
+      <a href="../index.html#training" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#training">Training</a>
+        <span>›</span>
+        <span>Normalization</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>Normalization: Why Scale Matters</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Features on different scales make the loss a long, thin valley</li>
+            <li>Gradient descent zigzags across it and crawls along it</li>
+            <li>Standardizing the inputs rounds the valley</li>
+            <li>Normalization layers do the same inside the network</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Start with the simplest model there is. A linear regression predicts a house's price from two features: its size in square meters (around 100) and its number of rooms (around 3). The squared-error loss is a bowl in the two weights, and its shape is set by the features: its curvature along each weight is the average of that feature squared, about \( 100^2 = 10{,}000 \) for size and \( 3^2 = 9 \) for rooms. The bowl is a thousand times steeper in one direction than the other.
+        </p>
+        <p class="lead">
+          That is bad news for gradient descent. As the Optimization page showed, a step size \( \eta \) is stable only below \( 2/\lambda_{\max} \), where \( \lambda_{\max} \) is the largest curvature, and progress along the flattest direction, of curvature \( \lambda_{\min} \), shrinks by a factor \( 1 - \eta\lambda_{\min} \) per step. With \( \eta \) near \( 2/\lambda_{\max} \), that factor is about \( 1 - 2/\kappa \), where \( \kappa = \lambda_{\max}/\lambda_{\min} \) is the <b>condition number</b>. A condition number of 1,000 means thousands of steps. <b>Standardizing</b> each feature, subtracting its mean and dividing by its standard deviation, makes both curvatures close to 1 and the bowl round.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Gradient descent on the regression loss, 100 steps at the largest stable learning rate. Contours are of the log loss; the green cross is the minimum.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">inputs</span><button class="pill-btn active" data-fsm="raw">raw (m², rooms)</button><button class="pill-btn" data-fsm="std">standardized</button></span><button class="pill-btn" id="fsRun">▶ Run gradient descent</button></div>
+          <div class="viz-row one"><div id="fsPlot" style="min-height:380px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="fsOut"></span></p>
+        </div>
+        <p class="lead">
+          A deep network has the same problem at every layer. Each layer's inputs are the previous layer's outputs, whose scale and offset depend on all the weights below and change as they train. Ioffe and Szegedy called this drift <b>internal covariate shift</b> and proposed normalizing the inputs of every layer, during training, with statistics of the current minibatch. Their batch normalization made networks train much faster and at higher learning rates, and some form of normalization layer is now in nearly every deep network.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="batchnorm" class="section has-note">
+        <h1>Batch Normalization</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Per channel: subtract the batch mean, divide by the batch SD</li>
+            <li>Then scale by a learned γ and shift by a learned β</li>
+            <li>For convolutions: statistics over the batch and all positions</li>
+            <li>Gradients flow through the mean and SD too</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          BatchNorm works on one unit (one channel, in a convolutional layer) at a time. For that unit's values \( z_1, \ldots, z_B \) across a minibatch of \( B \) examples it computes the batch mean and variance, standardizes, and then applies a learned scale \( \gamma \) and shift \( \beta \):
+        </p>
+        <div class="math-center">
+          $$ \mu = \frac{1}{B}\sum_{i=1}^{B} z_i, \qquad \sigma^2 = \frac{1}{B}\sum_{i=1}^{B}(z_i - \mu)^2, \qquad \hat z_i = \frac{z_i - \mu}{\sqrt{\sigma^2 + \epsilon}}, \qquad y_i = \gamma\,\hat z_i + \beta . $$
+        </div>
+        <p class="lead">
+          The small constant \( \epsilon \) (typically \( 10^{-5} \)) avoids division by zero. Without \( \gamma \) and \( \beta \) every unit would be forced to mean 0 and variance 1, which can hurt: a sigmoid would be stuck in its linear middle. With them the layer can represent any mean and scale, including undoing the normalization (\( \gamma = \sigma \), \( \beta = \mu \)), but the scale is now one explicit parameter instead of an accident of all the weights below. In a convolutional layer the statistics are taken over the batch and all \( H \times W \) positions of a channel, so each channel has one \( \mu \), one \( \sigma \), one \( \gamma \) and one \( \beta \). BatchNorm usually sits between a convolution (or linear layer) and its activation, and since it subtracts the mean, the layer's own bias becomes redundant and is usually dropped.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: BatchNorm on a batch of four</p>
+          <p class="lead">One unit's values across a batch: \( z = (1, 3, 5, 11) \). Mean \( \mu = 20/4 = 5 \). Deviations \( (-4, -2, 0, 6) \), squared \( (16, 4, 0, 36) \), variance \( \sigma^2 = 56/4 = 14 \), \( \sigma = 3.742 \). Standardized: \( \hat z = (-1.069, -0.535, 0, 1.604) \), which has mean 0 and variance 1. With learned \( \gamma = 0.5 \), \( \beta = 2 \): \( y = (1.466, 1.733, 2, 2.802) \).</p>
+          <p class="lead">Now replace the 11 by 31, an outlier: \( \mu = 10 \), \( \sigma = 11.87 \), and the first example becomes \( (1 - 10)/11.87 = -0.758 \) instead of \( -1.069 \). The same input got a different output because of what else was in its batch. That dependence is BatchNorm's defining quirk: it adds noise, which regularizes a little, and it couples the examples of a batch.</p>
+        </div>
+        <p class="lead">
+          Backpropagation must take into account that \( \mu \) and \( \sigma \) depend on every \( z_i \). Writing \( g_i = \partial\mathcal{L}/\partial \hat z_i \) for the gradient arriving at the normalized values, the chain rule through the three formulas above gives
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial \mathcal{L}}{\partial z_i} = \frac{1}{\sigma}\Big(g_i - \frac{1}{B}\sum_{j} g_j - \hat z_i\,\frac{1}{B}\sum_{j} g_j\,\hat z_j\Big), $$
+        </div>
+        <p class="lead">
+          the incoming gradient with its mean removed and its component along \( \hat z \) removed, then divided by \( \sigma \). The two subtractions mean that no gradient can change the batch's mean or variance of \( z \): those are the job of \( \beta \) and \( \gamma \).
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="testtime" class="section has-note">
+        <h1>Training versus Inference</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>At test time there may be one image: no batch to average</li>
+            <li>Use running averages of μ and σ² collected in training</li>
+            <li>Train and test then compute slightly different functions</li>
+            <li>Small batches make the statistics noisy</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          At inference a model may see a single image, and its output should not depend on what else happens to be processed with it. So BatchNorm keeps <b>running averages</b> of each unit's mean and variance during training, typically \( \mu_{\text{run}} \leftarrow 0.9\,\mu_{\text{run}} + 0.1\,\mu \) after every batch (PyTorch's momentum 0.1), and at test time uses those fixed values: the layer becomes a fixed affine map, \( y \) \( = \gamma (z - \mu_{\text{run}})/\sqrt{\sigma^2_{\text{run}} + \epsilon} \) \( + \beta \), which can even be folded into the preceding convolution's weights.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: a running average</p>
+          <p class="lead">Starting from \( \mu_{\text{run}} = 0 \), with batch means 5, 4 and 6 in the first three steps: \( 0.9 \times 0 + 0.1 \times 5 = 0.5 \), then \( 0.45 + 0.4 = 0.85 \), then \( 0.765 + 0.6 = 1.365 \). The running mean is still far from the true mean of about 5 after three steps; it takes a few dozen steps to forget its starting value (\( 0.9^{30} = 0.04 \)). A model evaluated after very few steps, or whose statistics drifted, behaves worse at test time than in training.</p>
+        </div>
+        <p class="lead">
+          The training-time statistics are estimates from \( B \) examples, and their noise depends on \( B \). The figure normalizes one fixed example, of value 5 from a population with mean 3 and standard deviation 2 (so its "true" normalized value is \( (5 - 3)/2 = 1 \)), inside 2,000 random batches:
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">The normalized value of one example depends on the batch it lands in. Change the batch size.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">batch size</span><button class="pill-btn" data-bnb="2">2</button><button class="pill-btn" data-bnb="4">4</button><button class="pill-btn active" data-bnb="8">8</button><button class="pill-btn" data-bnb="32">32</button><button class="pill-btn" data-bnb="128">128</button></span></div>
+          <div class="viz-row one"><div id="bnPlot" style="min-height:320px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="bnOut"></span></p>
+        </div>
+        <p class="lead">
+          With batches of 2 the value jumps around wildly (with exactly two examples, BatchNorm outputs only \( \pm 1 \)), and the network is trained on statistics very different from the running averages it is tested with. This is BatchNorm's main practical limitation: detection, segmentation and video models, whose large inputs leave room for only a few images per GPU, lose accuracy with it, as do recurrent networks, where the statistics would differ at every time step. The fixes are to synchronize statistics across GPUs, or to normalize along axes that do not involve the batch at all.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="others" class="section has-note">
+        <h1>LayerNorm, RMSNorm, InstanceNorm and GroupNorm</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Same formula, different set of values averaged</li>
+            <li>LayerNorm: each example over its own features</li>
+            <li>RMSNorm: LayerNorm without the mean; used in most LLMs</li>
+            <li>GroupNorm: groups of channels; works at batch size 1</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          All normalization layers apply the same standardize-then-scale formula; they differ only in which values share a mean and variance. Think of a convolutional layer's activations as a block of shape \( N \times C \times (H \cdot W) \): batch, channels, positions. Click through the figure to see what each method averages over.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">The activation block of a batch of 4 examples, 6 channels and 5 positions. Orange cells share one mean and variance. Next moves the highlighted value.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">method</span><button class="pill-btn active" data-axm="bn">BatchNorm</button><button class="pill-btn" data-axm="ln">LayerNorm</button><button class="pill-btn" data-axm="in">InstanceNorm</button><button class="pill-btn" data-axm="gn">GroupNorm</button></span><button class="pill-btn" id="axNext">Next value ▶</button></div>
+          <svg class="svgfig" id="axSvg" viewBox="0 0 420 250" style="max-width: 520px"></svg>
+          <p class="viz-caption below"><span class="readout" id="axOut"></span></p>
+        </div>
+        <p class="lead">
+          <b>LayerNorm</b> (Ba, Kiros and Hinton, 2016) normalizes each example over all its features, so it behaves identically in training and inference, at any batch size, and for sequences of any length. It is the normalization of transformers, where each token's vector of \( d \) features is normalized on its own. <b>RMSNorm</b> (Zhang and Sennrich, 2019) drops the mean subtraction and divides by the root mean square only:
+        </p>
+        <div class="math-center">
+          $$ \text{LN}(x)_j = \gamma_j\,\frac{x_j - \bar x}{\sqrt{\frac{1}{d}\sum_k (x_k - \bar x)^2 + \epsilon}} + \beta_j, \qquad \text{RMSNorm}(x)_j = \gamma_j\,\frac{x_j}{\sqrt{\frac{1}{d}\sum_k x_k^2 + \epsilon}} . $$
+        </div>
+        <p class="lead">
+          Its authors found the re-centering dispensable: accuracy comparable to LayerNorm with 7% to 64% less running time for the normalization, and it is the choice in most recent large language models (LLaMA, Mistral, Gemma). <b>InstanceNorm</b> normalizes each channel of each image over its positions alone, removing per-image contrast, which is what style-transfer networks want. <b>GroupNorm</b> (Wu and He, 2018) splits the channels into groups (32 by default) and normalizes each group of each example; it is LayerNorm with one group and InstanceNorm with one group per channel. On ImageNet with ResNet-50 at a batch of 2 images per GPU it had 10.6% lower error than BatchNorm, while matching it at normal batch sizes.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: LayerNorm and RMSNorm on one vector</p>
+          <p class="lead">For \( x = (2, -1, 4, 3) \): the mean is \( 8/4 = 2 \), deviations \( (0, -3, 2, 1) \), variance \( (0 + 9 + 4 + 1)/4 = 3.5 \), \( \sigma = 1.871 \), so LayerNorm gives \( (0, -1.604, 1.069, 0.535) \) (with \( \gamma = 1 \), \( \beta = 0 \)). RMSNorm uses \( \sqrt{(4 + 1 + 16 + 9)/4} = \sqrt{7.5} = 2.739 \) and gives \( (0.730, -0.365, 1.461, 1.095) \): the same shape but not centered. Both outputs have the same value if \( x \) is multiplied by 10; LayerNorm's also stays the same if 100 is added to every entry, RMSNorm's does not.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="why-works" class="section has-note">
+        <h1>Why It Works</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Normalization makes a layer invariant to the scale of its weights</li>
+            <li>Then the weight scale sets an effective learning rate</li>
+            <li>The loss surface becomes smoother: larger stable steps</li>
+            <li>Internal covariate shift turned out not to be the reason</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The original explanation, reducing internal covariate shift, did not survive testing. Santurkar and colleagues (2018) deliberately injected random noise, with a changing mean and variance, right after every BatchNorm layer, making the layer inputs shift far more than without normalization, and the networks trained about as well as with plain BatchNorm. Their measurements pointed elsewhere: with BatchNorm, the loss and its gradient change more smoothly as the weights move, so the gradient stays predictive over larger steps and larger learning rates are safe. (Compare the shattered gradients of plain deep networks in the ResNets chapter.)
+        </p>
+        <p class="lead">
+          A second effect is exact. If a linear or convolutional layer with weights \( W \) is followed by a normalization, then scaling the weights by any \( c > 0 \) changes nothing: \( \text{BN}(cWx) = \text{BN}(Wx) \), because the mean and standard deviation scale by \( c \) too. The loss is therefore scale-invariant in \( W \), which has two consequences, provable by differentiating \( \mathcal{L}(cW) = \mathcal{L}(W) \):
+        </p>
+        <div class="math-center">
+          $$ \nabla_W \mathcal{L}(cW) = \frac{1}{c}\,\nabla_W \mathcal{L}(W), \qquad W^\top\,\nabla_W \mathcal{L}(W) = 0 . $$
+        </div>
+        <p class="lead">
+          The gradient is always orthogonal to the weights, and it shrinks as the weights grow. A gradient step of size \( \eta \) on weights of norm \( \|W\| \) changes their direction, the only thing that matters, by about \( \eta\|\nabla\|/\|W\| \propto \eta/\|W\|^2 \). So the weight norm acts as an automatic learning-rate control: large weights mean effectively small steps. It also explains why weight decay still matters in normalized networks, though it cannot reduce capacity here: by shrinking \( \|W\| \) it keeps the effective learning rate up.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: scale invariance in numbers</p>
+          <p class="lead">Take a unit \( z = w^\top x \) with \( w = (1, 2) \) and a batch \( x_1 = (1, 0) \), \( x_2 = (0, 1) \), \( x_3 = (1, 1) \): \( z = (1, 2, 3) \), mean 2, standard deviation 0.816, normalized \( (-1.225, 0, 1.225) \). With \( w = (10, 20) \): \( z = (10, 20, 30) \), mean 20, standard deviation 8.16, normalized \( (-1.225, 0, 1.225) \) again. Any loss computed after the normalization is identical, and by the formula above its gradient with respect to \( w = (10, 20) \) is ten times smaller than with respect to \( (1, 2) \).</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="lab" class="section has-note">
+        <h1>The Lab: A Deep Network With and Without Normalization</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>An MLP with 8 hidden layers of 32 ReLU units</li>
+            <li>Plain SGD, batch 32, 1,200 steps, same start for every run</li>
+            <li>Compare no normalization, BatchNorm, LayerNorm, RMSNorm</li>
+            <li>Vary the learning rate</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The spiral problem of the Learning-Rate Schedules lab, now with a deeper network: eight hidden layers, each followed by the chosen normalization (with learned \( \gamma \), \( \beta \)) and a ReLU, trained with plain SGD. All runs with the same initialization start from the same weights and see the same minibatches. He initialization (Initialization page) keeps the signal's scale steady on its own; the other two choices scale every weight by 2 or by 0.5, the kind of mistake normalization is supposed to forgive. The first chart shows the activations at initialization, the second the training loss as you train.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Root-mean-square activation of each hidden layer at initialization, on 128 training points. The initialization choice applies to both charts.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">initialization</span><button class="pill-btn active" data-nli="1">He (correct)</button><button class="pill-btn" data-nli="2">weights ×2</button><button class="pill-btn" data-nli="0.5">weights ×0.5</button></span></div>
+          <div class="viz-row one"><div id="nsPlot" style="min-height:300px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="nsOut"></span></p>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">Train the deep network. Solid lines: η = 0.1; dashed: 0.03; dotted: 0.3. Test accuracy is on 900 new points.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">normalization</span><button class="pill-btn" data-nlk="none">none</button><button class="pill-btn active" data-nlk="bn">BatchNorm</button><button class="pill-btn" data-nlk="ln">LayerNorm</button><button class="pill-btn" data-nlk="rms">RMSNorm</button></span><span class="pill-group"><span class="lbl">learning rate</span><button class="pill-btn" data-nle="0.03">0.03</button><button class="pill-btn active" data-nle="0.1">0.1</button><button class="pill-btn" data-nle="0.3">0.3</button></span></div>
+          <div class="ctrl-row"><button class="pill-btn" id="nlRun">▶ Train</button><button class="pill-btn" id="nlClear">Clear chart</button></div>
+          <div class="viz-row one"><div id="nlPlot" style="min-height:420px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="nlOut"></span></p>
+        </div>
+        <p class="lead">
+          Runs we made in Chrome with this setup, at \( \eta = 0.1 \): with He initialization every variant reaches 98 to 99% test accuracy; He initialization already keeps the scale right, and at this depth normalization adds little. Multiply every weight by 2 and, without normalization, each layer doubles the signal, \( 2^8 = 256 \) times over eight layers; the first updates wreck the network and it ends up predicting a single class (33.3%). BatchNorm, LayerNorm and RMSNorm train as if nothing had happened (98.7%, 97.2% and 98.7%), because scaled weights change nothing after a normalization. Multiply them by 0.5 instead and the signal shrinks 256 times; the plain network trains, slowly, to 77.6%, while BatchNorm and LayerNorm reach 98.8% and 98.7% and RMSNorm 95.4%. One more thing to notice: BatchNorm's training loss stays around 0.19 even when its test accuracy is near 99%. The training loss is measured in training mode, with the noisy statistics of each 32-example batch, while the test uses the running averages; the noise is the regularizing side effect described above.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="placement" class="section has-note">
+        <h1>Where the Normalization Goes</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>CNNs: conv → BN → ReLU</li>
+            <li>Transformers: pre-norm (normalize inside the residual branch)</li>
+            <li>Post-norm needs warmup and is fragile when deep</li>
+            <li>Normalization-free nets use careful init and clipping instead</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In convolutional networks the standard order is convolution, BatchNorm, ReLU, as in ResNet. In a residual block the placement decides what the skip path carries, as the ResNets chapter discussed: pre-activation blocks normalize at the start of each branch and leave the skip untouched. Transformers went through the same shift. The original placed LayerNorm after each residual addition (<b>post-norm</b>), which normalizes the skip path too; deep post-norm transformers are fragile and need learning-rate warmup. Almost all modern ones use <b>pre-norm</b>, \( x + F(\text{LN}(x)) \), which keeps an identity path from input to output and trains stably without much tuning, at the cost of a final normalization layer at the very end.
+        </p>
+        <p class="lead">
+          Normalization is not the only way to get its benefits. Weight normalization reparametrizes each weight vector as a direction times a learned length; Fixup and SkipInit initialize residual branches to zero; and the normalizer-free ResNets (NFNets) of Brock and colleagues matched BatchNorm networks on ImageNet using scaled weight standardization and adaptive gradient clipping. These make the point of the Why It Works section from the other side: what matters is controlling the scale of signals and the smoothness of the loss, whichever mechanism provides it.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>Inputs have standard deviations 50 and 0.5. Roughly what is the condition number of the least-squares loss (uncorrelated, centered features)?</summary>
+            <p>The curvatures are the variances, 2,500 and 0.25: \( \kappa = 10{,}000 \).</p></details>
+          <details><summary>A convolutional layer has 64 output channels. How many parameters does the BatchNorm after it have, and how many buffers?</summary>
+            <p>64 \( \gamma \) and 64 \( \beta \): 128 parameters; plus 64 running means and 64 running variances, not trained by gradient descent.</p></details>
+          <details><summary>BatchNorm over a batch of exactly two values \( a \ne b \): what are the outputs (with \( \gamma = 1 \), \( \beta = 0 \), \( \epsilon = 0 \))?</summary>
+            <p>Mean \( (a + b)/2 \), standard deviation \( |a - b|/2 \): the outputs are \( -1 \) and \( +1 \) whatever \( a \) and \( b \) are.</p></details>
+          <details><summary>Why does a linear layer followed by BatchNorm not need a bias?</summary>
+            <p>BatchNorm subtracts the batch mean, which removes any constant added by the bias; \( \beta \) plays its role.</p></details>
+          <details><summary>For \( x = (1, 1, 1, 5) \), compute LayerNorm and RMSNorm (\( \gamma = 1 \), \( \beta = 0 \), \( \epsilon = 0 \)).</summary>
+            <p>LayerNorm: mean 2, variance \( (1 + 1 + 1 + 9)/4 = 3 \), output \( (-0.577, -0.577, -0.577, 1.732) \). RMSNorm: RMS \( \sqrt{28/4} = 2.646 \), output \( (0.378, 0.378, 0.378, 1.890) \).</p></details>
+          <details><summary>A network trains well with BatchNorm at batch 256 but badly at batch 4 per GPU on a detection task. Two fixes?</summary>
+            <p>Synchronized BatchNorm across GPUs (statistics over the global batch), or GroupNorm or LayerNorm, which do not depend on the batch. Freezing pretrained BN statistics is a third, common for fine-tuning.</p></details>
+        </div>
+        <p class="takeaway">
+          Features on very different scales make the loss an ill-conditioned valley
+          that gradient descent crosses slowly; standardizing them fixes it, and
+          normalization layers do the same inside the network. BatchNorm standardizes
+          each channel over the batch (and positions), then applies a learned scale and
+          shift; it uses running averages at test time, and its batch statistics add
+          noise that becomes harmful at small batch sizes. LayerNorm normalizes each
+          example over its features and RMSNorm drops the mean, the choices of
+          transformers and language models; InstanceNorm and GroupNorm sit in between.
+          Normalization works less by removing covariate shift than by making the
+          network invariant to weight scale and the loss smoother, so larger learning
+          rates are stable. Where it is placed matters: pre-norm residual blocks keep a
+          clean identity path.
+        </p>
+        <p class="refs">
+          <b>References:</b> Ioffe &amp; Szegedy, "Batch normalization: Accelerating deep
+          network training by reducing internal covariate shift", ICML (2015),
+          arXiv:1502.03167; Santurkar, Tsipras, Ilyas &amp; Madry, "How does batch
+          normalization help optimization?", NeurIPS (2018), arXiv:1805.11604; Ba, Kiros
+          &amp; Hinton, "Layer normalization", arXiv:1607.06450 (2016); Zhang &amp;
+          Sennrich, "Root mean square layer normalization", NeurIPS (2019),
+          arXiv:1910.07467; Ulyanov, Vedaldi &amp; Lempitsky, "Instance normalization: The
+          missing ingredient for fast stylization", arXiv:1607.08022 (2016); Wu &amp; He,
+          "Group normalization", ECCV (2018), arXiv:1803.08494; Salimans &amp; Kingma,
+          "Weight normalization", NeurIPS (2016); Arora, Li &amp; Lyu, "Theoretical
+          analysis of auto rate-tuning by batch normalization", ICLR (2019); van Laarhoven,
+          "L2 regularization versus batch and weight normalization", arXiv:1706.05350
+          (2017); Xiong et al., "On layer normalization in the transformer architecture",
+          ICML (2020); Brock, De, Smith &amp; Simonyan, "High-performance large-scale image
+          recognition without normalization" (NFNets), ICML (2021); LeCun, Bottou, Orr
+          &amp; Müller, "Efficient backprop", in <i>Neural Networks: Tricks of the Trade</i>
+          (1998); Prince, <i>Understanding Deep Learning</i>, MIT Press (2023), sections
+          11.4 and 12.
+        </p>
+        <nav class="page-nav">
+          <a href="../lr-schedules/lr-schedules.html">← Learning-Rate Schedules</a>
+          <a href="../regularization/regularization.html">Next: Regularization →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="normalization.js?v=20270102a"></script>
+  </body>
+</html>

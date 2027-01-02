@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Causal Representation Learning | AI Notes</title>
+    <meta name="description" content="Causal representation learning from first principles: why i.i.d. learning fails out of distribution, independent causal mechanisms and sparse mechanism shifts, faster adaptation with the right factorization, why latent causal variables cannot be recovered without assumptions, identifiability through non-Gaussianity, multiple environments, interventions and multiple views, invariance and shortcut learning." />
+    <meta property="og:title" content="Causal Representation Learning: From Pixels to Causal Variables | AI Beyond the Surface" />
+    <meta property="og:description" content="Causal inference assumes the variables are given. From pixels, they are not: learning them, and the mechanisms between them, is what causal representation learning is about." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+      .codebox { margin: 18px 0 22px; border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 10px; background: rgba(2, 6, 23, 0.55); overflow: hidden; }
+      .codebox .cb-title { font-size: 0.85rem; font-weight: 600; padding: 8px 14px; color: #93c5fd; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
+      .codebox pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 0.84rem; line-height: 1.55; color: #e2e8f0; }
+      .codebox pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+      .codebox .c { color: #94a3b8; }
+      [data-theme="light"] .codebox { background: #f8fafc; border-color: #cbd5e1; }
+      [data-theme="light"] .codebox .cb-title { color: #1d4ed8; border-color: #e2e8f0; }
+      [data-theme="light"] .codebox pre { color: #0f172a; }
+      [data-theme="light"] .codebox .c { color: #64748b; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Causal Representation Learning</h2>
+      <a href="#beyond" class="nav">Beyond the Training Distribution</a>
+      <a href="#mechanisms" class="nav">Independent Mechanisms</a>
+      <a href="#identify" class="nav">Can the Variables Be Recovered?</a>
+      <a href="#invariance" class="nav">Invariance and Shortcuts</a>
+      <a href="#frontier" class="nav">Where the Field Is</a>
+      <a href="#practice" class="nav">In Practice</a>
+      <a href="../index.html#causalml" class="nav back-link">← All Causal Inference</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Causal Inference</a>
+        <span>›</span>
+        <a href="../index.html#causalml">Causal ML</a>
+        <span>›</span>
+        <span>Causal Representation Learning</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="beyond" class="section has-note">
+        <h1>Beyond the Training Distribution</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Learning theory promises generalization only on the training distribution</li>
+            <li>Real deployment brings new places, sensors, users, interventions</li>
+            <li>Causal inference assumes well-defined variables; raw data (pixels, text) have none</li>
+            <li>Goal: learn high-level causal variables and the mechanisms between them</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Statistical learning theory guarantees that a model fitted to examples drawn independently from one distribution will do well on new examples from <i>the same</i> distribution (the i.i.d. assumption: independent and identically distributed). Deployment rarely keeps that promise. A wildlife classifier trained on camera traps at some sites fails at new sites, because it partly learned the backgrounds (Beery, Van Horn and Perona, 2018); chest X-ray models pick up hospital-specific markers; self-driving systems meet weather, cities and other drivers they have not seen. Without some assumption about <i>how</i> distributions change, there is no reason to expect a model to generalize to new ones.
+        </p>
+        <p class="lead">
+          Causality supplies such an assumption. Changes in the world are usually the result of interventions on a few variables or mechanisms (someone moved the camera, a new sensor was installed, a policy changed prices), while the rest of the causal machinery stays the same. Earlier chapters exploited this, but always with the variables given: treatment, outcome, age, income. A network that sees pixels has no such variables. <b>Causal representation learning</b> (Schölkopf and coauthors, 2021) asks how to learn, from low-level observations, a small set of high-level variables that behave like causal variables (objects, their positions, their properties, agents and their intentions), together with the causal graph and mechanisms that connect them. In Bengio's framing, these are the variables we reason about consciously and name with words, and the hope is that models built on them generalize the way people do: by recombining known pieces in new situations.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="mechanisms" class="section has-note">
+        <h1>Independent Mechanisms</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A causal model factorizes into one mechanism per variable, p(xᵢ | parents)</li>
+            <li>Independent mechanisms: changing one leaves the others unchanged</li>
+            <li>Sparse mechanism shift: real changes touch few mechanisms</li>
+            <li>Right factorization ⇒ few parameters to relearn ⇒ fast adaptation</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A causal graph with variables \( x_1, \dots, x_n \) factorizes their joint distribution into one conditional distribution per variable, its <b>mechanism</b>, given its direct causes (parents) \( \mathrm{pa}_i \):
+        </p>
+        <div class="math-center">
+          $$ p(x_1, \dots, x_n) = \prod_{i=1}^{n} p\big(x_i \mid \mathrm{pa}_i\big) . $$
+        </div>
+        <p class="lead">
+          Any joint distribution can be factorized in many ways by the chain rule, but the causal factorization is special. The principle of <b>independent causal mechanisms</b> (Schölkopf and coauthors, 2012) states that the mechanisms are autonomous modules: changing one (an intervention) does not change the others, and they carry no information about each other. The <b>sparse mechanism shift</b> hypothesis adds that natural distribution changes alter only a few mechanisms at a time. In a non-causal factorization, by contrast, a single intervention generally changes every factor.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: counting what must change</p>
+          <p class="lead">Let \( A \) cause \( B \), each with 10 categories. The causal model stores \( p(A) \) (9 free numbers, since probabilities sum to 1) and \( p(B \mid A) \) (10 rows of 9, so 90). The reverse factorization stores \( p(B) \) and \( p(A \mid B) \), also 99 numbers, and describes the same joint distribution exactly. Now an intervention changes how common each value of \( A \) is. In the causal model, 9 numbers change and 90 stay fixed. In the reverse model, \( p(B) \) changes and so, by Bayes' rule \( p(a \mid b) \propto p(b \mid a)\,p(a) \), does every row of \( p(A \mid B) \): all 99 numbers.</p>
+        </div>
+        <p class="lead">
+          Bengio and coauthors (2020) turned this into a learning signal. Train both factorizations on data from one distribution, then expose them to a few examples from a changed one. The model with the causal factorization adapts faster, because fewer of its parameters are wrong; the speed of adaptation (the log-likelihood accumulated on the new examples) can therefore be used as an objective to discover the causal direction, and even to learn an encoder that maps raw observations to variables for which this holds.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Both models are exact on the training distribution; then p(A) changes. Each model takes one gradient step per new example (learning rate 0.3). Curves average 200 random changes.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">categories</span><button class="pill-btn" data-mtn="5">5</button><button class="pill-btn active" data-mtn="10">10</button><button class="pill-btn" data-mtn="20">20</button></span></div>
+          <div class="viz-row one"><div id="mtPlot" style="min-height:340px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="mtOut"></span></p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="identify" class="section has-note">
+        <h1>Can the Variables Be Recovered?</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Observed x = f(z): a mixing of latent causal variables z</li>
+            <li>From i.i.d. data alone, z is generally not identifiable</li>
+            <li>Linear case: independent non-Gaussian sources are (ICA)</li>
+            <li>Nonlinear case needs more: environments, interventions, time, multiple views</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Suppose the observations (images, say) are generated from latent variables \( z = (z_1, \dots, z_k) \) by an unknown function, \( x = f(z) \). Learning a representation means finding an encoder \( g \) with \( g(x) \approx z \), up to harmless changes such as reordering and rescaling. The sobering first result is that this is impossible in general from i.i.d. data: many different latent variables and mixing functions produce exactly the same distribution of \( x \), so no amount of data distinguishes them. Locatello and coauthors (2019) proved this for disentanglement (unsupervised recovery of independent factors) and confirmed it in a large-scale study: without inductive biases, which methods recovered the true factors depended on random seeds and hyperparameters, not on the method.
+        </p>
+        <p class="lead">
+          The linear case shows both the problem and a way out. Let \( x = A z \) with two independent sources of unit variance, mixed by a rotation \( A \). An unmixing \( y = R(\theta)\,x \) is a rotation by some angle \( \theta \). If the sources are Gaussian, every rotation of a round Gaussian cloud is the same round cloud: the data are identical for every \( \theta \), and the sources cannot be recovered. If the sources are <b>non-Gaussian</b>, the sum of two independent sources is more Gaussian than either one (a form of the central limit theorem), so the rotation that makes the recovered components as non-Gaussian as possible recovers the sources. That is <b>independent component analysis</b> (ICA; Hyvärinen and Oja, 2000). A simple measure of non-Gaussianity is the excess kurtosis, \( \kappa(y) = E[y^4]/E[y^2]^2 - 3 \), which is zero for a Gaussian.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Two independent sources mixed by a 35° rotation. Rotate the unmixing and watch the recovered components (left) and their non-Gaussianity (right).</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">sources</span><button class="pill-btn active" data-ics="uniform">uniform (non-Gaussian)</button><button class="pill-btn" data-ics="gauss">Gaussian</button></span></div>
+          <div class="slider-row"><label for="icA">unmixing angle: <b id="icAv"></b></label><input type="range" id="icA" min="-90" max="90" step="1" value="0" /></div>
+          <div class="viz-row one"><div id="icPlot" style="min-height:360px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="icOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: kurtosis of a mixture</p>
+          <p class="lead">A uniform variable with unit variance has excess kurtosis \( -1.2 \). Mix two independent ones equally: \( y = (z_1 + z_2)/\sqrt 2 \), still unit variance. Fourth cumulants of independent variables add and scale with the fourth power of the coefficient, so \( \kappa(y) \) \( = (1/\sqrt 2)^4 (-1.2) + (1/\sqrt 2)^4 (-1.2) \) \( = \tfrac14(-1.2) + \tfrac14(-1.2) \) \( = -0.6 \): half as far from Gaussian. For Gaussian sources every mixture has \( \kappa = 0 \), so the measure cannot point anywhere.</p>
+        </div>
+        <p class="lead">
+          For nonlinear mixing, even independence and non-Gaussianity are not enough (Hyvärinen and Pajunen, 1999). Identifiability returns when the data carry extra structure, and each kind of structure is a causal assumption in disguise:
+        </p>
+        <ul>
+          <li><b>Multiple environments or an auxiliary variable</b>: if the latent distribution changes across environments (or over time, or with an observed label) while the mixing \( f \) stays fixed, the latents become identifiable (Hyvärinen and Morioka, 2016; Khemakhem and coauthors, 2020, the identifiable VAE).</li>
+          <li><b>Interventions</b>: observing data before and after interventions on individual latent variables, even without knowing which, identifies them and their causal graph under suitable conditions (Lippe and coauthors, 2022; Brehmer and coauthors, 2022).</li>
+          <li><b>Multiple views and augmentations</b>: pairs of observations that share some latent variables and differ in others (two photographs of the same object, an image and its augmented copy) identify the shared part; this explains part of the success of contrastive self-supervised learning (von Kügelgen and coauthors, 2021).</li>
+          <li><b>Sparsity</b>: if each change or action affects only a few latents, the representation in which changes are sparse is singled out (the sparse mechanism shift hypothesis used as a training signal).</li>
+        </ul>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="invariance" class="section has-note">
+        <h1>Invariance and Shortcuts</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Shortcuts: features that predict in training for non-causal reasons</li>
+            <li>Invariant risk minimization: one classifier optimal in every environment</li>
+            <li>Colored MNIST: color predicts the label in training, not at test</li>
+            <li>Careful benchmarks: plain training is hard to beat; diversity of environments matters</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The Transportability chapter showed that predictors built on causes of the target stay accurate when other mechanisms change, while those built on effects or spurious correlates do not. Deep networks readily learn <b>shortcuts</b> (Geirhos and coauthors, 2020): features that predict the label in the training data for reasons unrelated to the task, such as backgrounds, textures, hospital markers or the length of an answer. A shortcut is a spurious correlate, and it breaks exactly when the environment changes.
+        </p>
+        <p class="lead">
+          <b>Invariant risk minimization</b> (IRM; Arjovsky, Bottou, Gulrajani and Lopez-Paz, 2019) trains on several environments and looks for a representation \( \Phi(x) \) on top of which the same classifier \( w \) is optimal in every environment: the features whose relation to the label is stable. Its demonstration, <b>Colored MNIST</b>, labels handwritten digits as small or large with some label noise, and colors each digit so that color agrees with the label 90% and 80% of the time in two training environments but only 10% of the time at test. Ordinary training learns color (it predicts better than shape in training) and fails at test; IRM, which sees that the color-label relation differs between environments, relies on shape.
+        </p>
+        <p class="lead">
+          Later work tempered the early optimism. In large controlled comparisons across many domain-generalization datasets, ordinary training with careful model selection matched most specialized methods (Gulrajani and Lopez-Paz, 2021), and IRM can fail when there are few environments or the relations are nonlinear (Rosenfeld, Ravikumar and Risteski, 2021). The lasting lesson is causal rather than algorithmic: invariance can only be learned from variation. A method can tell stable from unstable features only if the training environments actually differ in the unstable ones, which is why collecting diverse environments (sites, devices, time periods) and evaluating on held-out ones, as benchmarks such as WILDS do (Koh and coauthors, 2021), matters more than the choice of loss.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="frontier" class="section has-note">
+        <h1>Where the Field Is</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Object-centric representations: slots for objects and their properties</li>
+            <li>Causal world models: latent dynamics where actions are interventions</li>
+            <li>Agency: variables that an agent can control independently</li>
+            <li>Open problem at scale; theory ahead of practice</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Causal representation learning is a research area rather than a toolbox, and its ambitions run ahead of what current systems reliably do. Several directions are active. <b>Object-centric</b> models decompose a scene into slots, one per object, each with its own latent variables (Locatello and coauthors, 2020), a natural precondition for causal variables. <b>World models</b> for reinforcement learning learn latent dynamics in which an agent's actions act like interventions, so that the effects of untried action sequences can be predicted; here the causal structure can be probed by acting. Bengio's lecture emphasizes <b>agency</b>: variables that an agent can control independently of others (a cup it can move, a door it can open) are natural candidates for causal variables, and interacting with the world reveals them where passive observation cannot.
+        </p>
+        <p class="lead">
+          Methods that discover causal graphs from data with unknown interventions, parametrizing a distribution over graphs and learning it jointly with neural mechanisms (Ke and coauthors, 2019), connect this area to the Causal Discovery chapters. The common thread is that passive, i.i.d. data are too weak; the extra information must come from changes: environments, interventions, time, actions or multiple views.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="practice" class="section has-note">
+        <h1>In Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Evaluate on held-out environments, not random splits</li>
+            <li>Collect data from varied environments on purpose</li>
+            <li>Look for shortcuts: explanations, counterfactual tests, stratified errors</li>
+            <li>Prefer features and architectures that reflect causal structure when known</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Even without new algorithms, the causal view changes how models should be built and tested. Split evaluation data by environment (site, device, period, customer segment) rather than at random, since a random split hides exactly the failures that matter after deployment. Gather training data from deliberately varied environments, because invariance can only be learned from variation. Probe for shortcuts with the tools of the What CNNs Learn chapter (saliency, occlusion) and with counterfactual tests that change one factor, such as the background, while keeping the label fixed. Data augmentation is a form of intervention: random crops, colors and backgrounds tell the model which factors must not matter.
+        </p>
+        <p class="lead">
+          When domain knowledge specifies causal structure (physical laws, known mechanisms, which variables are causes of the target), building it into the model is usually worth more than hoping a generic network will discover it. The open question of the field, whether large models trained on enormous and varied data acquire something like causal variables on their own, remains open, and is best treated as an empirical question to test, environment by environment.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>A and B have 5 categories each, A → B. How many free parameters change in the causal model when p(A) changes? In the reverse model?</summary>
+            <p>Causal: 4 (the marginal of A). Reverse: in general all \( 4 + 5 \times 4 = 24 \).</p></details>
+          <details><summary>Why can ICA not separate two independent Gaussian sources?</summary>
+            <p>Any rotation of independent unit-variance Gaussians gives independent unit-variance Gaussians, so the data are identical for every unmixing rotation.</p></details>
+          <details><summary>Compute the excess kurtosis of (z₁ + z₂)/√2 for independent sources with excess kurtosis 3 each (e.g. Laplace).</summary>
+            <p>\( \tfrac14 \times 3 + \tfrac14 \times 3 = 1.5 \).</p></details>
+          <details><summary>In Colored MNIST, why does ordinary training learn color?</summary>
+            <p>In the training environments color agrees with the label more often (80–90%) than shape does after label noise (75%), so color minimizes training loss.</p></details>
+          <details><summary>What kind of data would let you identify latent factors that a single i.i.d. dataset cannot?</summary>
+            <p>Data with structured variation: several environments or time periods in which latent distributions change, interventions on latents, or paired views sharing some latents.</p></details>
+          <details><summary>A model fine-tuned on one hospital's scans is evaluated on a random split of the same hospital. What does this test, and what does it miss?</summary>
+            <p>In-distribution accuracy; it misses shifts in scanners, protocols and patient mix. Evaluate on held-out hospitals.</p></details>
+        </div>
+        <p class="takeaway">
+          Models trained on independent, identically distributed data carry no guarantee
+          when the distribution changes, and causal inference assumes well-defined
+          variables that raw data such as pixels do not provide. Causal representation
+          learning seeks high-level latent variables and the mechanisms between them. Its
+          central principle is that causal mechanisms are independent modules and that real
+          changes alter only a few of them, so a model with the causal factorization has
+          fewer parameters to relearn after a change and adapts faster, a signal that can
+          reveal causal direction. Latent variables cannot be recovered from i.i.d.
+          observations alone: in the linear case independent non-Gaussian sources can be
+          (ICA), while nonlinear mixing requires extra structure such as multiple
+          environments, interventions, time or paired views. Invariance across environments
+          separates causes from shortcuts, but only if the environments actually differ, so
+          diverse data and evaluation on held-out environments matter more than any single
+          method.
+        </p>
+        <p class="refs">
+          <b>References:</b> Schölkopf, Janzing, Peters, Sgouritsa, Zhang &amp; Mooij, "On
+          causal and anticausal learning", <i>ICML</i> (2012); Peters, Janzing &amp; Schölkopf,
+          <i>Elements of Causal Inference: Foundations and Learning Algorithms</i>, MIT Press
+          (2017); Schölkopf, Locatello, Bauer, Ke, Kalchbrenner, Goyal &amp; Bengio, "Toward
+          causal representation learning", <i>Proceedings of the IEEE</i> 109, 612–634
+          (2021); Bengio, Deleu, Rahaman, Ke, Lachapelle, Bilaniuk, Goyal &amp; Pal, "A
+          meta-transfer objective for learning to disentangle causal mechanisms",
+          <i>ICLR</i> (2020); Bengio, "Towards causal representation learning", guest
+          lecture in Neal's causal inference course (2020); Ke et al., "Learning neural
+          causal models from unknown interventions", arXiv:1910.01075 (2019); Hyvärinen &amp;
+          Oja, "Independent component analysis: algorithms and applications", <i>Neural
+          Networks</i> 13, 411–430 (2000); Hyvärinen &amp; Pajunen, "Nonlinear independent
+          component analysis: Existence and uniqueness results", <i>Neural Networks</i> 12,
+          429–439 (1999); Hyvärinen &amp; Morioka, "Unsupervised feature extraction by
+          time-contrastive learning and nonlinear ICA", <i>NeurIPS</i> (2016); Khemakhem,
+          Kingma, Monti &amp; Hyvärinen, "Variational autoencoders and nonlinear ICA: A
+          unifying framework", <i>AISTATS</i> (2020); Locatello et al., "Challenging common
+          assumptions in the unsupervised learning of disentangled representations",
+          <i>ICML</i> (2019); Locatello et al., "Object-centric learning with slot
+          attention", <i>NeurIPS</i> (2020); von Kügelgen et al., "Self-supervised learning
+          with data augmentations provably isolates content from style", <i>NeurIPS</i>
+          (2021); Lippe et al., "CITRIS: Causal identifiability from temporal intervened
+          sequences", <i>ICML</i> (2022); Brehmer, de Haan, Lippe &amp; Cohen, "Weakly
+          supervised causal representation learning", <i>NeurIPS</i> (2022); Arjovsky,
+          Bottou, Gulrajani &amp; Lopez-Paz, "Invariant risk minimization", arXiv:1907.02893
+          (2019); Rosenfeld, Ravikumar &amp; Risteski, "The risks of invariant risk
+          minimization", <i>ICLR</i> (2021); Gulrajani &amp; Lopez-Paz, "In search of lost
+          domain generalization", <i>ICLR</i> (2021); Beery, Van Horn &amp; Perona,
+          "Recognition in terra incognita", <i>ECCV</i> (2018); Geirhos et al., "Shortcut
+          learning in deep neural networks", <i>Nature Machine Intelligence</i> 2, 665–673
+          (2020); Koh et al., "WILDS: A benchmark of in-the-wild distribution shifts",
+          <i>ICML</i> (2021).
+        </p>
+        <nav class="page-nav">
+          <a href="../transportability/transportability.html">← Transportability</a>
+          <a href="../index.html#causalml">All Causal ML chapters →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="crl.js?v=20270102a"></script>
+  </body>
+</html>

@@ -145,7 +145,7 @@
           an angular part, \( \psi = R(r)\, Y(\theta, \varphi) \) (this is
           <b>separation of variables</b>). Substituting and multiplying by
           \( r^2 / (R Y) \) gives
-          \( \frac{1}{R} \frac{d}{dr}\!\left( r^2 \frac{dR}{dr} \right) = -\frac{1}{Y} \nabla^2_S Y \).
+          \( \tfrac{1}{R} \tfrac{d}{dr}\!\left( r^2 \tfrac{dR}{dr} \right) \) \( = -\tfrac{1}{Y} \nabla^2_S Y \).
           The left side depends only on \( r \) and the right only on the
           direction, so both must equal the same constant, which we call
           \( l(l+1) \) for reasons that appear in a moment:
@@ -175,7 +175,7 @@
         <p class="lead">
           with \( l = 0, 1, 2, \dots \) the <b>degree</b> and
           \( m = -l, \dots, l \) the <b>order</b>, so \( 2l + 1 \) functions for
-          each \( l \). Here \( e^{\mathrm{i} m\varphi} = \cos m\varphi + \mathrm{i} \sin m\varphi \)
+          each \( l \). Here \( e^{\mathrm{i} m\varphi} \) \( = \cos m\varphi + \mathrm{i} \sin m\varphi \)
           (Euler's formula, with \( \mathrm{i} = \sqrt{-1} \)) packs cosine and
           sine into one complex number. Chemists and most of this chapter use
           the <b>real spherical harmonics</b> instead, made by taking the cosine
@@ -209,7 +209,7 @@
         <p class="lead">
           Try a power series \( y = \sum_k a_k x^k \). Substituting and
           collecting the coefficient of \( x^k \) gives
-          \( (k+2)(k+1)\,a_{k+2} - k(k-1)\,a_k - 2k\,a_k + l(l+1)\,a_k = 0 \), that
+          \( (k+2)(k+1)\,a_{k+2} - k(k-1)\,a_k - 2k\,a_k + l(l+1)\,a_k \) \( = 0 \), that
           is, a rule for each coefficient from the one two steps before:
         </p>
         <div class="math-center">
@@ -248,10 +248,10 @@
           <b>A harmonic checked by hand.</b> Take
           \( Y_1^0 = \sqrt{3/4\pi}\,\cos\theta \). It has no \( \varphi \), so only
           the first part of \( \nabla^2_S \) acts:
-          \( \frac{1}{\sin\theta}\frac{d}{d\theta}\big(\sin\theta \cdot (-\sin\theta)\big) = \frac{-2\sin\theta\cos\theta}{\sin\theta} = -2\cos\theta \),
+          \( \tfrac{1}{\sin\theta}\tfrac{d}{d\theta}\big(\sin\theta \cdot (-\sin\theta)\big) \) \( = \tfrac{-2\sin\theta\cos\theta}{\sin\theta} \) \( = -2\cos\theta \),
           which is \( -l(l+1) \) times the function for \( l = 1 \). Its square
           integrates to
-          \( \frac{3}{4\pi}\int_0^{2\pi}\!d\varphi\int_0^{\pi}\cos^2\theta\,\sin\theta\,d\theta = \frac{3}{4\pi} \cdot 2\pi \cdot \frac{2}{3} = 1 \),
+          \( \tfrac{3}{4\pi}\int_0^{2\pi}\!d\varphi\int_0^{\pi}\cos^2\theta\,\sin\theta\,d\theta \) \( = \tfrac{3}{4\pi} \cdot 2\pi \cdot \tfrac{2}{3} \) \( = 1 \),
           which is what the factor \( N_1^0 = \sqrt{3/4\pi} \) is for.
         </p>
       </section>
@@ -373,9 +373,9 @@
           the coefficients are \( a_{00} = \tfrac13\sqrt{4\pi} = 1.1816 \) and
           \( a_{20} = \tfrac23\sqrt{4\pi/5} = 1.0569 \). Check them with the
           integral formula:
-          \( a_{00} = \int \cos^2\theta \cdot \tfrac{1}{\sqrt{4\pi}}\,d\Omega = \tfrac{1}{\sqrt{4\pi}} \cdot 2\pi \cdot \tfrac23 = 1.1816 \). And
+          \( a_{00} \) \( = \int \cos^2\theta \cdot \tfrac{1}{\sqrt{4\pi}}\,d\Omega \) \( = \tfrac{1}{\sqrt{4\pi}} \cdot 2\pi \cdot \tfrac23 \) \( = 1.1816 \). And
           the total power agrees with the pattern's own square:
-          \( a_{00}^2 + a_{20}^2 = 1.3963 + 1.1170 = 2.5133 = \int \cos^4\theta\,d\Omega = 4\pi/5 \),
+          \( a_{00}^2 + a_{20}^2 \) \( = 1.3963 + 1.1170 \) \( = 2.5133 \) \( = \int \cos^4\theta\,d\Omega \) \( = 4\pi/5 \),
           the sphere's version of Parseval's theorem.
         </p>
         <div class="viz-box">
@@ -534,7 +534,7 @@
           How far out is the electron? The chance of finding it in a thin shell
           between \( r \) and \( r + dr \) is \( P(r)\,dr = r^2 R_{nl}^2\, dr \):
           the shell's area grows as \( r^2 \). Its average distance has an exact
-          formula, \( \langle r \rangle = \tfrac{1}{2}\big(3n^2 - l(l+1)\big) \)
+          formula, \( \langle r \rangle \) \( = \tfrac{1}{2}\big(3n^2 - l(l+1)\big) \)
           Bohr radii, which the figure checks: 1.5 for 1s, 6 for 2s, 5 for 2p.
         </p>
         <p class="lead">
@@ -544,7 +544,7 @@
         <ol class="lead">
           <li>It is normalized: \( \int_0^\infty 4r^2e^{-2r}\,dr = 4 \cdot 2!/2^3 = 1 \), using \( \int_0^\infty r^k e^{-ar}\,dr = k!/a^{k+1} \).</li>
           <li>The most likely distance: \( dP/dr = 4e^{-2r}(2r - 2r^2) = 0 \) at \( r = 1 \), exactly one Bohr radius, where Bohr's 1913 model put the electron.</li>
-          <li>The average distance: \( \langle r \rangle = \int_0^\infty 4r^3e^{-2r}\,dr = 4 \cdot 3!/2^4 = 1.5 \), larger than the most likely one because the tail reaches far out.</li>
+          <li>The average distance: \( \langle r \rangle \) \( = \int_0^\infty 4r^3e^{-2r}\,dr \) \( = 4 \cdot 3!/2^4 \) \( = 1.5 \), larger than the most likely one because the tail reaches far out.</li>
           <li>The chance of being closer than one Bohr radius: \( \int_0^1 4r^2e^{-2r}\,dr = 1 - 5e^{-2} \approx 0.323 \). Two times in three, the electron is farther out.</li>
         </ol>
         <p class="lead">

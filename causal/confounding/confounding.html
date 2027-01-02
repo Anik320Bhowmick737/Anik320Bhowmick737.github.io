@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Confounding &amp; Paradoxes | AI Notes</title>
+    <meta name="description" content="Why correlation is not causation, from first principles: Simpson's paradox with the kidney-stone and admissions data, confounders and backdoor paths with the bias formula derived, adjustment by standardization, colliders, Berkson's paradox and selection bias, and why the same numbers can support opposite conclusions, with interactive simulations." />
+    <meta property="og:title" content="Confounding &amp; Paradoxes: Simpson, Berkson and Colliders | AI Beyond the Surface" />
+    <meta property="og:description" content="A treatment that wins in every group and loses overall, a link between talent and beauty that does not exist, and the causal reasoning that sorts them out." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Confounding &amp; Paradoxes</h2>
+      <a href="#why" class="nav">Association vs Causation</a>
+      <a href="#simpson" class="nav">Simpson's Paradox</a>
+      <a href="#continuous" class="nav">A Reversed Slope</a>
+      <a href="#confounding" class="nav">Confounders</a>
+      <a href="#colliders" class="nav">Colliders &amp; Berkson</a>
+      <a href="#stories" class="nav">Same Data, Different Stories</a>
+      <a href="../index.html#why" class="nav back-link">← All Causal Inference</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Causal Inference</a>
+        <span>›</span>
+        <a href="../index.html#why">Pitfalls</a>
+        <span>›</span>
+        <span>Confounding &amp; Paradoxes</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>Confounding &amp; Paradoxes: Association Is Not Causation</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Prediction asks what we will see; causation asks what would happen if we acted</li>
+            <li>An association can come from a cause, a common cause, or selection</li>
+            <li>Confounders and colliders are the two basic traps</li>
+            <li>Data alone cannot say which story is true</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Every machine-learning model on this site learns associations: which features tend to go with which outcomes. That is exactly what prediction needs. But many of the questions people actually ask are different. Will this drug cure the patient? Will a discount make this customer buy? Would a better sales call have won the deal? These ask what would happen if we <i>intervened</i>, changed something in the world, and an association can answer them only if it comes from the right source. Plenty do not: across the years 1999 to 2009, the number of films Nicolas Cage appeared in tracked the number of people who drowned in swimming pools remarkably closely, and nobody believes one caused the other.
+        </p>
+        <p class="lead">
+          Throughout this section, \( T \) is a <b>treatment</b> (a drug, a discount, a policy: anything we could change), \( Y \) is an <b>outcome</b>, and \( Z \) is some other variable. (Textbooks vary: Hernán and Robins write \( A \) for the treatment and \( L \) for covariates; economists often write \( D \).) An association between \( T \) and \( Y \) can arise in three basic ways: \( T \) causes \( Y \); something else causes both (a <b>confounder</b>); or we only look at cases selected by something that \( T \) and \( Y \) both affect (a <b>collider</b>). This chapter meets each through the paradoxes that made them famous, and ends with the uncomfortable fact that the same table of numbers can support opposite conclusions.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="simpson" class="section has-note">
+        <h1>Simpson's Paradox</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Treatment A wins for small stones and for large stones</li>
+            <li>Treatment B wins when the groups are combined</li>
+            <li>Because A was given to the harder cases</li>
+            <li>An overall rate is a weighted average, and the weights differ</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In 1986 Charig and colleagues compared two treatments for kidney stones: open surgery (A) and a less invasive keyhole procedure (B). Each was tried on 350 patients:
+        </p>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th></th><th>treatment A</th><th>treatment B</th></tr></thead><tbody><tr><td>small stones</td><td>93% (81/87)</td><td>87% (234/270)</td></tr><tr><td>large stones</td><td>73% (192/263)</td><td>69% (55/80)</td></tr><tr><td>all patients</td><td>78% (273/350)</td><td>83% (289/350)</td></tr></tbody></table></div>
+        <p class="lead">
+          A is better for small stones and better for large stones, yet B is better overall. Nothing is wrong with the arithmetic. The key is in the denominators: doctors gave the more invasive surgery A mostly to patients with large stones (263 of its 350), which are harder to treat, while B went mostly to small stones (270 of 350). An overall success rate is a weighted average of the group rates, weighted by each treatment's own mix of cases:
+        </p>
+        <div class="math-center">
+          $$ P(\text{success} \mid A) = P(\text{small} \mid A)\,P(\text{success} \mid A, \text{small}) + P(\text{large} \mid A)\,P(\text{success} \mid A, \text{large}) . $$
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">The kidney-stone data. Show the pooled or the split view, and change the share of A's patients who had large stones (keeping the success rate within each group fixed).</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">view</span><button class="pill-btn" data-ksv="pooled">overall</button><button class="pill-btn active" data-ksv="split">by stone size</button></span></div>
+          <div class="slider-row"><label for="ksMix">A's patients with large stones: <b id="ksMixv"></b></label><input type="range" id="ksMix" min="0" max="100" step="1" value="75" /></div>
+          <div class="viz-row one"><div id="ksPlot" style="min-height:360px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="ksOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: both weighted averages</p>
+          <p class="lead">A: \( \tfrac{87}{350} \times 93.1\% + \tfrac{263}{350} \times 73.0\% \) \( = 0.249 \times 93.1 + 0.751 \times 73.0 \) \( = 23.2 + 54.8 \) \( = 78.0\% \). B: \( \tfrac{270}{350} \times 86.7\% + \tfrac{80}{350} \times 68.8\% \) \( = 66.9 + 15.7 \) \( = 82.6\% \). A's average leans on its large-stone rate, B's on its small-stone rate, so B wins the comparison of averages while losing both comparisons of like with like.</p>
+          <p class="lead">To compare like with like, use the <i>same</i> weights for both, those of all 700 patients (357 small, 343 large, so 51% and 49%): A gives \( 0.51 \times 93.1 + 0.49 \times 73.0 = 83.2\% \), B gives \( 0.51 \times 86.7 + 0.49 \times 68.8 = 77.9\% \). This is <b>standardization</b>: the success rate each treatment would have had if given to the whole population.</p>
+        </div>
+        <p class="lead">
+          The same pattern turns up everywhere. In 1973 the University of California, Berkeley admitted 44% of its 8,442 male applicants but only 35% of its 4,321 female applicants; department by department, women were admitted at similar or slightly higher rates, because women applied more often to departments that rejected most applicants. Across the 1995 and 1996 baseball seasons, David Justice had the higher batting average in each year while Derek Jeter had the higher average over both combined. In each case an unequal mix across groups reverses the comparison.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="continuous" class="section has-note">
+        <h1>A Reversed Slope</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Adjusting for age, more exercise means lower cholesterol</li>
+            <li>Across all ages, more exercise goes with higher cholesterol</li>
+            <li>Age drives both: older people exercise more and have higher cholesterol</li>
+            <li>Coarse age groups adjust only partly: residual confounding</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Simpson's paradox is not limited to tables. Imagine measuring weekly exercise and cholesterol in people of different ages. In the simulated data below, exercise lowers cholesterol by 3 mg/dL per weekly hour for everyone. But age raises cholesterol, and in this population older people also exercise more. Plot everyone together and the slope is positive: the exercisers are mostly older, and their age shows up as higher cholesterol.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Simulated data: five age groups of 40 people. The slider sets how strongly age increases exercise. Color the points by age group to see the slopes within groups.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">color by age</span><button class="pill-btn active" data-scs="0">off</button><button class="pill-btn" data-scs="1">on</button></span></div>
+          <div class="slider-row"><label for="scK">extra exercise per decade of age: <b id="scKv"></b></label><input type="range" id="scK" min="0" max="3" step="0.1" value="1.8" /></div>
+          <div class="viz-row one"><div id="scPlot" style="min-height:400px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="scOut"></span></p>
+        </div>
+        <p class="lead">
+          Notice the three numbers under the chart. Adjusting for the age <i>group</i> moves the slope from positive to negative, but not all the way to −3: within a decade, people still differ in age, and the older ones in each group still exercise more and have higher cholesterol. Only adjusting for exact age recovers the true effect. This is <b>residual confounding</b>: a confounder measured coarsely, or with error, is only partly adjusted for.
+        </p>
+        <p class="lead">
+          With the slider at 0, age no longer affects exercise, and the overall slope is close to the true −3: age then still affects cholesterol, but it is not linked to exercise, so it cannot distort the comparison. The paradox needs both arrows, age to exercise and age to cholesterol, which is the definition of a confounder.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="confounding" class="section has-note">
+        <h1>Confounders</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A confounder causes both the treatment and the outcome</li>
+            <li>It opens a backdoor path T ← Z → Y</li>
+            <li>The naive slope is τ plus a bias of ab/(a² + 1)</li>
+            <li>Adjusting for Z (when it is measured) removes the bias</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A <b>confounder</b> is a common cause of treatment and outcome. Drawn as a causal diagram (the subject of the Causal Graphs chapter), with arrows for direct causes, it adds a second path between \( T \) and \( Y \), \( T \leftarrow Z \rightarrow Y \), that carries association but not causation. Such a path, one that starts with an arrow <i>into</i> the treatment, is called a <b>backdoor path</b>. Examples abound: physically fit people are more likely to be firefighters and less likely to die, so firefighters look healthier than the job makes them (the healthy-worker effect); doctors prescribe a drug to sicker patients, so the drug looks harmful (confounding by indication); people who exercise also tend not to smoke.
+        </p>
+        <p class="lead">
+          The size of the bias can be worked out exactly in the simplest linear model. Let \( Z \), the noise terms \( \varepsilon_T \), \( \varepsilon_Y \) be independent with variance 1, and
+        </p>
+        <div class="math-center">
+          $$ T = a Z + \varepsilon_T, \qquad Y = \tau T + b Z + \varepsilon_Y, $$
+        </div>
+        <p class="lead">
+          so \( \tau \) is the true effect of \( T \) on \( Y \). Regressing \( Y \) on \( T \) alone estimates \( \text{Cov}(T, Y)/\text{Var}(T) \). Since \( \text{Var}(T) = a^2 + 1 \) and \( \text{Cov}(T, Y) \) \( = \tau\,\text{Var}(T) + b\,\text{Cov}(T, Z) \) \( = \tau(a^2 + 1) + ab \),
+        </p>
+        <div class="math-center">
+          $$ \text{naive slope} = \tau + \frac{ab}{a^2 + 1} . $$
+        </div>
+        <p class="lead">
+          The bias term is zero only if \( a = 0 \) (\( Z \) does not affect the treatment) or \( b = 0 \) (\( Z \) does not affect the outcome), and its sign is the sign of \( ab \): it can exaggerate an effect, hide it, or reverse it. Including \( Z \) in the regression, \( Y \sim T + Z \), blocks the backdoor path and recovers \( \tau \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Simulate the model with 500 people. Color shows each person's Z. Set the arrows' strengths and compare the naive slope with the true effect.</p>
+          <svg class="svgfig" id="cfDag" viewBox="0 0 320 160" style="max-width: 380px"></svg>
+          <div class="slider-row"><label for="cfA">a (Z → T): <b id="cfAv"></b></label><input type="range" id="cfA" min="-2" max="2" step="0.1" value="1.5" /></div>
+          <div class="slider-row"><label for="cfB">b (Z → Y): <b id="cfBv"></b></label><input type="range" id="cfB" min="-2" max="2" step="0.1" value="1.5" /></div>
+          <div class="slider-row"><label for="cfT">τ (T → Y): <b id="cfTv"></b></label><input type="range" id="cfT" min="-2" max="2" step="0.1" value="0" /></div>
+          <div class="viz-row one"><div id="cfPlot" style="min-height:400px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="cfOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: a harmless drug that looks effective</p>
+          <p class="lead">Take \( \tau = 0 \) (the treatment does nothing), \( a = 1.5 \), \( b = 1.5 \). The naive slope is \( 0 + \tfrac{1.5 \times 1.5}{1.5^2 + 1} \) \( = \tfrac{2.25}{3.25} \) \( = 0.69 \): a strong apparent effect from a useless treatment. Flip one arrow, \( b = -1.5 \), and the same useless treatment appears harmful, \( -0.69 \).</p>
+        </div>
+        <p class="lead">
+          For a discrete confounder, the adjustment is the standardization of the kidney-stone example: compute the outcome's mean for each treatment within each level of \( Z \), then average over the levels using the <i>whole</i> population's distribution of \( Z \),
+        </p>
+        <div class="math-center">
+          $$ E[Y \mid \text{do}(T = t)] = \sum_z E[Y \mid T = t, Z = z]\; P(Z = z) . $$
+        </div>
+        <p class="lead">
+          The \( \text{do}(T = t) \) notation means "if we set \( T \) to \( t \)", as opposed to observing it; the Potential Outcomes and Causal Graphs chapters make it precise. The formula is valid when \( Z \) contains every common cause, a condition that cannot be checked from the data alone. If an important confounder is unmeasured, no amount of adjustment for the others will remove its bias; that is why randomized experiments, which cut the arrow from every \( Z \) to \( T \), are the gold standard.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="colliders" class="section has-note">
+        <h1>Colliders, Berkson's Paradox and Selection Bias</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A collider is a common effect: T → C ← Y</li>
+            <li>Left alone, it creates no association</li>
+            <li>Conditioning on it (or selecting on it) does</li>
+            <li>Berkson's paradox and survivorship bias are collider bias</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Confounders create association where there is no causation; adjusting for them removes it. The opposite trap is the <b>collider</b>: a variable caused by both \( T \) and \( Y \), \( T \rightarrow C \leftarrow Y \). By itself a collider links nothing: talent and beauty both make someone more likely to become a film star, but that does not make talent and beauty related. Look only at film stars, though, and they are: a star who is not especially attractive must be unusually talented, or they would not be a star. Conditioning on a collider, by adjusting for it, stratifying on it or only sampling some of its values, creates an association between its causes.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">2,500 people whose talent and beauty are independent. The most famous are those with the highest talent + beauty. Choose what share becomes famous.</p>
+          <div class="slider-row"><label for="bkP">famous: <b id="bkPv"></b></label><input type="range" id="bkP" min="2" max="60" step="1" value="15" /></div>
+          <div class="viz-row one"><div id="bkPlot" style="min-height:420px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="bkOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: why selecting on the sum creates a negative link</p>
+          <p class="lead">Suppose only people with talent + beauty above 2 become famous. A famous person with beauty 0.5 must have talent above 1.5; one with beauty 2.5 needs only talent above −0.5. So among the famous, lower beauty comes with higher talent. In a standard version of this simulation (the top 15% of 2,500 people become stars), regressing beauty on talent gives a slope of −0.007 in the whole population and −0.276 once stardom is controlled for.</p>
+        </div>
+        <p class="lead">
+          Joseph Berkson described the medical version in 1946: if two diseases each make hospital admission more likely, then among hospital patients they appear negatively associated, even if independent in the population. The same structure is behind survivorship bias. In the Second World War, Abraham Wald was asked where to add armor to bombers, given maps of the bullet holes on planes returning from missions. The holes clustered on the wings and fuselage, not the engines. Wald's answer was to armor the engines: the sample contained only planes that <i>returned</i>, a collider of damage location and survival, and planes hit in the engines were missing from it because they did not come back.
+        </p>
+        <p class="lead">
+          Colliders also hide inside well-meant adjustments. Consider measuring discrimination in wages while "controlling for occupation". If discrimination lowers both occupation and wages, and unmeasured ability raises both, then occupation is a collider of discrimination and ability. In a simulation of exactly this setup, with a true direct effect of discrimination on wages of −1, the unadjusted regression gives −3.07 (including the effect through occupation), controlling for occupation gives +0.59, with the sign flipped by collider bias, and only controlling for occupation <i>and</i> ability gives −1.05. More control variables are not always better.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="stories" class="section has-note">
+        <h1>Same Data, Different Stories</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Whether to split by Z depends on how Z relates to T and Y</li>
+            <li>Confounder: adjust. Mediator or collider: don't</li>
+            <li>The numbers cannot tell you which; causal knowledge must</li>
+            <li>This is what causal graphs formalize</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Go back to the kidney stones and keep every number the same, but change what \( Z \) is. If \( Z \) is stone size, measured before treatment and influencing both the choice of treatment and the chance of success, it is a confounder, and the split table gives the causal answer: A is better. Now suppose instead that \( Z \) were a patient's blood pressure <i>after</i> treatment, with the treatment affecting blood pressure and blood pressure affecting recovery. Then \( Z \) is a <b>mediator</b>, part of the path by which the treatment works, and splitting by it would compare patients within a level the treatment itself produced. The overall table is then the right one: B is better. This is how Simpson's paradox is resolved: which table to trust is decided by the causal structure, not by the data. Without causality the paradox has no answer; with it, it is not a paradox at all.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">The same counts under three causal stories. What Z is decides which comparison is causal.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">Z is</span><button class="pill-btn active" data-sts="conf">a confounder</button><button class="pill-btn" data-sts="med">a mediator</button><button class="pill-btn" data-sts="collider">a collider</button></span></div>
+          <svg class="svgfig" id="stDag" viewBox="0 0 360 200" style="max-width: 460px"></svg>
+          <p class="viz-caption below"><span class="readout" id="stOut"></span></p>
+        </div>
+        <p class="lead">
+          This is the central lesson of causal inference. Associations are in the data; causal conclusions also need assumptions about how the data were generated, which come from knowledge of the subject, from the study design (randomization, timing), or from both. The next chapters give the two standard languages for stating those assumptions precisely, potential outcomes and causal graphs, and the rules (the backdoor criterion among them) for deciding what to adjust for.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>In the kidney-stone data, what would A's overall success rate be if it had B's mix of patients (270 small, 80 large)?</summary>
+            <p>\( \tfrac{270}{350} \times 93.1\% + \tfrac{80}{350} \times 73.0\% \) \( = 71.8 + 16.7 \) \( = 88.5\% \), well above B's 82.6%.</p></details>
+          <details><summary>In the linear model, \( \tau = 1 \), \( a = 2 \), \( b = -1 \). What slope does the naive regression give?</summary>
+            <p>\( 1 + \frac{2 \times (-1)}{4 + 1} = 1 - 0.4 = 0.6 \).</p></details>
+          <details><summary>A study finds that among hospitalized COVID-19 patients, smokers had milder disease. Which bias should you suspect first?</summary>
+            <p>Collider (selection) bias: hospitalization is caused both by smoking-related illness and by severe COVID-19, so among the hospitalized, smokers can be there for other reasons and have milder COVID.</p></details>
+          <details><summary>Ice-cream sales and drownings rise and fall together. Draw the simplest causal diagram that explains it.</summary>
+            <p>Hot weather → ice-cream sales and hot weather → swimming → drownings: a common cause, with no arrow between ice cream and drowning.</p></details>
+          <details><summary>Why does a randomized experiment remove confounding?</summary>
+            <p>The treatment is assigned by a coin, so no variable \( Z \) can affect it: every arrow into \( T \) is cut and there are no backdoor paths.</p></details>
+          <details><summary>A company finds that customers who received a retention discount churned more. Give a confounding explanation.</summary>
+            <p>Discounts were targeted at customers already likely to churn (confounding by indication): churn risk causes both the discount and the churn.</p></details>
+        </div>
+        <p class="takeaway">
+          An association between a treatment and an outcome can come from a causal
+          effect, from a common cause (a confounder) or from selecting on a common
+          effect (a collider). Simpson's paradox is confounding made visible: an
+          overall rate is a weighted average with different weights for each
+          treatment, so comparing within levels of the confounder and standardizing
+          to one population recovers the causal comparison. In a linear model a
+          confounder adds a bias of ab/(a² + 1) to the naive slope, which adjusting
+          for it removes. Conditioning on a collider does the opposite, creating
+          association where there is none, as in Berkson's paradox, survivorship bias
+          and over-controlled regressions. Whether to adjust for a variable depends on
+          its causal role, which the data alone cannot reveal.
+        </p>
+        <p class="refs">
+          <b>References:</b> Hernán &amp; Robins, <i>Causal Inference: What If</i>,
+          Chapman &amp; Hall/CRC (2020, revised 2026), chapters 6–8; Cunningham,
+          <i>Causal Inference: The Mixtape</i>, Yale University Press (2021), chapter 4
+          (mixtape.scunning.com); Pearl, Glymour &amp; Jewell, <i>Causal Inference in
+          Statistics: A Primer</i>, Wiley (2016), chapter 1; Pearl &amp; Mackenzie,
+          <i>The Book of Why</i>, Basic Books (2018), chapter 6; Neal, <i>Introduction to
+          Causal Inference</i>, course notes (2020), chapter 1; Simpson, "The
+          interpretation of interaction in contingency tables", <i>Journal of the Royal
+          Statistical Society B</i> 13, 238–241 (1951); Charig, Webb, Payne &amp; Wickham,
+          "Comparison of treatment of renal calculi by open surgery, percutaneous
+          nephrolithotomy, and extracorporeal shockwave lithotripsy", <i>BMJ</i> 292,
+          879–882 (1986); Bickel, Hammel &amp; O'Connell, "Sex bias in graduate
+          admissions: Data from Berkeley", <i>Science</i> 187, 398–404 (1975); Berkson,
+          "Limitations of the application of fourfold table analysis to hospital data",
+          <i>Biometrics Bulletin</i> 2, 47–53 (1946); Wald, "A method of estimating plane
+          vulnerability based on damage of survivors", Statistical Research Group,
+          Columbia University (1943); Facure, <i>Causal Inference for the Brave and
+          True</i> (matheusfacure.github.io/python-causality-handbook); Vigen, <i>Spurious Correlations</i>, Hachette (2015).
+        </p>
+        <nav class="page-nav">
+          <a href="../index.html">← Causal Inference</a>
+          <a href="../potential-outcomes/potential-outcomes.html">Next: Potential Outcomes →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="confounding.js?v=20270102a"></script>
+  </body>
+</html>

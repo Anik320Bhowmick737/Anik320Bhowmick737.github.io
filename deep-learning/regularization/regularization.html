@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Regularization | AI Notes</title>
+    <meta name="description" content="Regularization for neural networks from first principles: overfitting and the gap between training and test loss, weight decay and what it does to each weight, dropout as training an ensemble of thinned networks, early stopping, data augmentation from flips and crops to mixup and CutMix, label smoothing, and why huge networks still generalize, with a live overfitting lab." />
+    <meta property="og:title" content="Regularization: Weight Decay, Dropout, Early Stopping &amp; Augmentation | AI Beyond the Surface" />
+    <meta property="og:description" content="Watch a network memorize noisy labels, then stop it with weight decay, dropout, noise and early stopping, live in your browser." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+      canvas.map { width: 240px; height: 240px; image-rendering: pixelated; border-radius: 8px; display: block; margin: 10px auto 0; }
+      canvas.px { image-rendering: pixelated; width: 96px; height: 96px; border-radius: 6px; display: block; background: #000; }
+      .pxrow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; }
+      .pxrow figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      .pxrow figcaption { font-size: 0.78rem; opacity: 0.85; text-align: center; max-width: 120px; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Regularization</h2>
+      <a href="#why" class="nav">Overfitting</a>
+      <a href="#lab" class="nav">The Lab</a>
+      <a href="#weightdecay" class="nav">Weight Decay</a>
+      <a href="#dropout" class="nav">Dropout</a>
+      <a href="#earlystop" class="nav">Early Stopping</a>
+      <a href="#augment" class="nav">Data Augmentation</a>
+      <a href="#smoothing" class="nav">Label Smoothing</a>
+      <a href="#modern" class="nav">Why Big Networks Generalize</a>
+      <a href="../index.html#training" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#training">Training</a>
+        <span>›</span>
+        <span>Regularization</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>Regularization: When Fitting Too Well Is the Problem</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A network can memorize its training set, noise and all</li>
+            <li>Training loss keeps falling while test loss rises</li>
+            <li>Regularization: anything that trades training fit for generalization</li>
+            <li>Penalties, noise, early stopping and more data</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A network with tens of thousands of weights trained on a hundred examples can fit all of them exactly, including the ones whose labels are wrong and the quirks that exist only in this sample. Its training loss goes to zero while its loss on new data, the quantity we actually care about, goes up. This is <b>overfitting</b>, and the gap between training and test performance is the <b>generalization gap</b>. The Classical ML pages met it as the bias-variance trade-off and fought it with ridge and lasso penalties and by limiting a tree's depth.
+        </p>
+        <p class="lead">
+          <b>Regularization</b> is the name for any change to training meant to reduce the test error rather than the training error. For neural networks the main tools are: a penalty on the weights (weight decay); noise injected during training (dropout, noisy inputs); stopping before the fit is complete (early stopping); and more, or more varied, training data (data augmentation). They are best understood by watching a network overfit and then applying each one, which is what the lab below is for.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="lab" class="section has-note">
+        <h1>The Lab: A Network That Memorizes Noise</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>80 training points, two noisy moons, 15% of labels flipped</li>
+            <li>An MLP with two hidden layers of 64 (4,418 weights)</li>
+            <li>Test on 1,000 fresh points; at most about 85% is possible</li>
+            <li>Dotted: training loss; solid: test loss; ◆: lowest test loss</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The data are two interleaving half-moons with 80 training points, and 15% of all labels, in training and test alike, have been flipped at random: no classifier can be right on more than about 85% of the test set, and because the moons overlap, the real ceiling is somewhat lower. The network has two hidden layers of 64 ReLU units and 4,418 parameters, far more than 80 points need, and is trained with SGD with momentum (learning rate 0.05, batches of 16) for 2,500 steps. The map shows its predicted probability over the plane, blue for one class and orange for the other, with the training points; the chart tracks training loss (dotted) and test loss (solid).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Train the network with any combination of regularizers. Earlier runs stay on the chart; ◆ marks each run's lowest test loss.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">weight decay λ</span><button class="pill-btn active" data-rgw="0">0</button><button class="pill-btn" data-rgw="0.001">0.001</button><button class="pill-btn" data-rgw="0.01">0.01</button><button class="pill-btn" data-rgw="0.03">0.03</button></span></div>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">dropout p</span><button class="pill-btn active" data-rgd="0">0</button><button class="pill-btn" data-rgd="0.2">0.2</button><button class="pill-btn" data-rgd="0.5">0.5</button></span><span class="pill-group"><span class="lbl">input noise</span><button class="pill-btn active" data-rgn="0">0</button><button class="pill-btn" data-rgn="0.1">0.1</button><button class="pill-btn" data-rgn="0.2">0.2</button></span></div>
+          <div class="ctrl-row"><button class="pill-btn" id="rgRun">▶ Train</button><button class="pill-btn" id="rgClear">Clear chart</button></div>
+          <div class="viz-row one"><div id="rgPlot" style="min-height:440px"></div></div>
+          <canvas class="map" id="rgMap"></canvas>
+          <p class="viz-caption below"><span class="readout" id="rgOut"></span></p>
+        </div>
+        <p class="lead">
+          Runs we made in Chrome show the pattern clearly in the losses. With no regularization, the test loss is lowest after only 50 steps (0.557) and then climbs steadily to 1.744 while the training loss keeps falling to 0.257: the network becomes confidently wrong on new points, and test accuracy ends at 75.2%. Weight decay \( \lambda = 0.01 \) stops the climb: test loss 0.533 at the end and 77.5% accuracy, with the training loss held up at 0.454. Three times more, \( \lambda = 0.03 \), over-regularizes: the network can no longer even fit the clean training points well (71% training accuracy) and test accuracy drops to 74.7%. Input noise of 0.2 gives 0.594 and 77.8%; dropout 0.5 alone helps less here (0.917, 72.4%), since the network is small and the data two-dimensional. And early stopping would have kept the step-50 network of the unregularized run, with the lowest test loss of all but an unfinished boundary: each tool trades some fit for stability in its own way, and the right strength has to be found on validation data.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="weightdecay" class="section has-note">
+        <h1>Weight Decay</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Add ½λ‖w‖² to the loss</li>
+            <li>Each step shrinks every weight by the factor (1 − ηλ)</li>
+            <li>Weakly determined directions shrink most</li>
+            <li>With Adam, decay the weights directly (AdamW)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The oldest regularizer adds a penalty on the size of the weights to the training loss \( \mathcal{L}_{\text{data}} \):
+        </p>
+        <div class="math-center">
+          $$ \mathcal{L}(w) = \mathcal{L}_{\text{data}}(w) + \frac{\lambda}{2}\|w\|^2, \qquad w \leftarrow w - \eta\big(\nabla\mathcal{L}_{\text{data}}(w) + \lambda w\big) = (1 - \eta\lambda)\,w - \eta\,\nabla\mathcal{L}_{\text{data}}(w) . $$
+        </div>
+        <p class="lead">
+          The second form explains the name: before each gradient step every weight is multiplied by \( 1 - \eta\lambda \), a little less than 1, so weights that the data do not keep pushing up decay towards zero. Small weights mean a smoother function, since a network's output cannot change faster than its weights allow, and jagged boundaries that thread between individual noisy points need large weights. It is the ridge penalty of Linear Regression applied to every layer, and it has the same Bayesian reading: minimizing the penalized loss is finding the most probable weights under a Gaussian prior with variance \( 1/\lambda \). Biases and normalization parameters are usually not decayed.
+        </p>
+        <p class="lead">
+          How much each weight shrinks depends on how strongly the data determine it. Near a minimum the data loss is roughly a quadratic with curvature \( h \) along each direction, and the penalty shifts the minimum from \( w_0 \) to \( w^\ast = \frac{h}{h + \lambda} w_0 \): strongly determined directions (\( h \gg \lambda \)) hardly move, weakly determined ones (\( h \ll \lambda \)) are pulled almost to zero. Those weak directions are exactly where the noise in a small sample hides.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">One weight whose data loss has curvature 0.4 and minimum at w = 2. Increase λ and watch the total loss's minimum move.</p>
+          <div class="slider-row"><label for="wdL">λ = <b id="wdLv"></b></label><input type="range" id="wdL" min="0" max="2" step="0.1" value="0.4" /></div>
+          <div class="viz-row one"><div id="wdPlot" style="min-height:320px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="wdOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: one step of weight decay</p>
+          <p class="lead">With \( \eta = 0.1 \), \( \lambda = 0.01 \): every step multiplies the weights by \( 1 - 0.001 = 0.999 \). A weight of 2.0 that receives no gradient becomes 1.998, and after 1,000 such steps \( 2 \times 0.999^{1000} = 2 \times 0.368 = 0.74 \). A weight the data push on with a steady gradient of \( -0.02 \) settles where the two balance, \( \lambda w = 0.02 \), at \( w = 2.0 \).</p>
+        </div>
+        <p class="lead">
+          One subtlety, covered on the Optimizers page: with adaptive optimizers like Adam, adding \( \lambda w \) to the gradient is not the same as decaying the weights, because Adam rescales the whole gradient per weight, and weights with large gradients get less decay. AdamW applies the decay directly to the weights, \( w \leftarrow w - \eta\lambda w - \eta\,\text{Adam step} \), and is the standard for training transformers. In networks with normalization layers the penalty cannot reduce what the network represents (scaling the weights before a BatchNorm changes nothing, Normalization page) but it still matters, by keeping the effective learning rate up.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="dropout" class="section has-note">
+        <h1>Dropout</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>During training, zero each unit with probability p</li>
+            <li>Scale the survivors by 1/(1 − p)</li>
+            <li>Each step trains a different thinned network</li>
+            <li>At test time use all units: an average of 2ⁿ networks</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Dropout (Srivastava, Hinton and colleagues, 2014) is noise injected into the hidden units. At every training step each unit's output \( a \) is kept or zeroed independently, with a random mask \( m \sim \text{Bernoulli}(1 - p) \), and the kept ones are scaled up so that the expected value is unchanged ("inverted dropout"):
+        </p>
+        <div class="math-center">
+          $$ \tilde a = \frac{m}{1 - p}\,a, \qquad \mathbb{E}[\tilde a] = \frac{(1 - p)\cdot a + p \cdot 0}{1 - p} = a . $$
+        </div>
+        <p class="lead">
+          At test time nothing is dropped and no scaling is needed. The gradient flows only through the kept units, so each step updates a different <b>thinned</b> sub-network. With \( n \) droppable units there are \( 2^n \) such sub-networks, all sharing one set of weights, and the full network at test time approximates the average of their predictions: a huge ensemble at the cost of one network. A second reading is that no unit can rely on any particular other unit being present, so units cannot form fragile co-adapted combinations that only fit the training set; each has to be useful on its own.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">A small network with dropout on its two hidden layers. Each press is a new minibatch with a new random mask.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">p</span><button class="pill-btn" data-dpp="0.2">0.2</button><button class="pill-btn active" data-dpp="0.5">0.5</button></span><button class="pill-btn" id="dpNext">Next minibatch ▶</button></div>
+          <svg class="svgfig" id="dpSvg" viewBox="0 0 640 260" style="max-width: 700px"></svg>
+          <p class="viz-caption below"><span class="readout" id="dpOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: the scaling, with numbers</p>
+          <p class="lead">A layer of four units outputs \( (2, 0, 3, 1) \) and \( p = 0.5 \). One mask is \( (1, 1, 0, 1) \): the layer passes \( (4, 0, 0, 2) \), each kept value doubled. Over all 16 equally likely masks, each unit is kept half the time at double value, so its average is its original value, and the next layer's average input is what it will get at test time, when it sees \( (2, 0, 3, 1) \) directly. Without the scaling, test-time inputs would be twice as large as anything seen in training.</p>
+        </div>
+        <p class="lead">
+          Typical rates are \( p = 0.5 \) for large fully connected layers (AlexNet and VGG used it in their dense layers) and 0.1 to 0.3 elsewhere. Convolutional networks rely on it less, because their weight sharing already regularizes and BatchNorm adds noise of its own, and dropping single pixels of a feature map removes little information, since neighbors are correlated; variants drop whole channels or blocks instead. Transformers apply dropout of about 0.1 to attention weights and residual branches, and stochastic depth, which drops entire residual blocks, is used in ConvNeXt and vision transformers.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="earlystop" class="section has-note">
+        <h1>Early Stopping</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Keep a validation set and watch its loss</li>
+            <li>Stop (or keep the checkpoint) where it is lowest</li>
+            <li>The cheapest regularizer: it saves compute</li>
+            <li>For a quadratic loss it acts like weight decay</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In the lab the test loss reaches a minimum and then rises while the training loss keeps falling: the network first learns the broad shape of the moons and only later bends around individual noisy points. <b>Early stopping</b> simply keeps the weights from the step where the loss on a held-out <b>validation set</b> was lowest (the ◆ in the lab). In practice one trains a little past that point to be sure it was not a temporary bump (a "patience" of some epochs) and then restores the best checkpoint. The validation set must be separate from the test set, since choosing the stopping point is itself a form of fitting.
+        </p>
+        <p class="lead">
+          Early stopping is more than a heuristic. Starting from small initial weights, gradient descent grows the weights gradually, in the strongly determined directions first, so stopping early limits how far they get, much as a penalty would. For a quadratic loss with curvature \( h \) along some direction, \( t \) steps of gradient descent with rate \( \eta \) from zero reach the fraction \( 1 - (1 - \eta h)^t \) of the way to the minimum, while weight decay reaches \( h/(h + \lambda) \); the two roughly agree when \( \lambda \approx 1/(\eta t) \). Training longer is like weakening the penalty.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: early stopping as weight decay</p>
+          <p class="lead">With \( \eta = 0.1 \) and \( t = 100 \) steps, the matching penalty is \( \lambda \approx 1/(0.1 \times 100) = 0.1 \). A strongly determined direction, \( h = 1 \): gradient descent reaches \( 1 - 0.9^{100} = 1.000 \) of the way, weight decay \( 1/1.1 = 0.91 \). A weak one, \( h = 0.01 \): gradient descent reaches \( 1 - 0.999^{100} = 0.095 \), weight decay \( 0.01/0.11 = 0.091 \). In both cases the weak direction is held back and the strong one is not.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="augment" class="section has-note">
+        <h1>Data Augmentation</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>More data is the best regularizer; augmentation fakes it</li>
+            <li>Transform inputs in ways that do not change the label</li>
+            <li>Flips, crops, rotations, color jitter, noise, cutout</li>
+            <li>Mixup and CutMix blend images and their labels</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Nothing reduces overfitting like more data, and <b>data augmentation</b> creates more from what there is: each time an image is used, it is transformed randomly in a way that should not change its label. A cat flipped left to right, shifted a few pixels, slightly rotated or with altered brightness is still a cat, so the network is trained on many variants and cannot memorize the exact pixels of any one. Augmentation also builds in invariances: a network that never saw a flipped cat has no reason to recognize one.
+        </p>
+        <p class="lead">
+          The transformations must really preserve the label, which depends on the task: flipping is fine for cats but turns a "b" into a "d", and in the shape images below it turns an L into a mirrored L, which is not one of the eight classes. Two more aggressive methods change the labels too. <b>Mixup</b> (Zhang et al., 2018) trains on weighted averages of two images, \( \tilde x = \lambda x_i + (1 - \lambda) x_j \), with the same mix of their one-hot labels, \( \tilde y = \lambda y_i + (1 - \lambda) y_j \), and \( \lambda \) drawn from a Beta distribution. <b>CutMix</b> (Yun et al., 2019) pastes a rectangle of one image into another and mixes the labels in proportion to the areas. Both are part of modern training recipes such as ConvNeXt's.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Augmentations of one training image (the shapes of the What CNNs Learn chapter). Each press draws new random parameters.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="auNew">New image ▶</button></div>
+          <div class="pxrow" id="auGrid"></div>
+        </div>
+        <p class="lead">
+          In the lab, the input-noise option is the simplest augmentation of all: each time a point is used, it is moved by a random Gaussian offset, so the network sees a cloud around each training point instead of the point itself, and a boundary that squeezes between two nearby points of different classes is no longer rewarded.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="smoothing" class="section has-note">
+        <h1>Label Smoothing</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>One-hot targets push logits towards infinity</li>
+            <li>Replace 1 with 1 − ε and spread ε over all classes</li>
+            <li>Prevents overconfident predictions</li>
+            <li>Standard in ImageNet and transformer training</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          With one-hot targets the cross-entropy loss \( -\log p_y \) is only zero when \( p_y = 1 \), which a softmax reaches only as the correct logit grows without bound, so the network is always rewarded for becoming more confident, even on mislabeled examples. <b>Label smoothing</b> (Szegedy et al., 2016) replaces the target with a slightly uncertain one: for \( K \) classes and a small \( \epsilon \) (typically 0.1),
+        </p>
+        <div class="math-center">
+          $$ q_k = (1 - \epsilon)\,[k = y] + \frac{\epsilon}{K}, \qquad \mathcal{L} = -\sum_k q_k \log p_k . $$
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: the optimal logits with and without smoothing</p>
+          <p class="lead">For \( K = 4 \), \( \epsilon = 0.1 \): the target is \( (0.925, 0.025, 0.025, 0.025) \). The loss is minimized by predicting exactly that, which a softmax produces when the correct logit exceeds the others by \( \log(0.925/0.025) = \log 37 = 3.61 \). Without smoothing the best gap is infinite. So smoothing caps confidence, which also tends to make the predicted probabilities better calibrated.</p>
+        </div>
+        <p class="lead">
+          It was part of the Inception-v3 recipe, the original transformer used \( \epsilon = 0.1 \), and ConvNeXt's recipe includes it. One side effect: it squeezes the penultimate features of each class into tight clusters, which can make those features slightly worse for transfer learning.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="modern" class="section has-note">
+        <h1>Why Big Networks Generalize Anyway</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Networks can fit random labels, yet generalize on real ones</li>
+            <li>Explicit regularizers help, but are not the whole story</li>
+            <li>SGD itself prefers simple, flat solutions</li>
+            <li>Past the interpolation point, bigger can be better (double descent)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Classical theory says a model with far more parameters than examples should overfit badly, and it can: Zhang and colleagues (2017) showed that standard image networks reach zero training error even when every CIFAR-10 label is replaced by a random one, memorizing 50,000 meaningless labels, with or without dropout and weight decay. Yet the same networks trained on the true labels generalize well. So their capacity is not what keeps them in check; something about training on structured data is.
+        </p>
+        <p class="lead">
+          Part of the answer is <b>implicit regularization</b>: gradient descent started from small weights tends to find simple solutions among the many that fit (for linear models, the one of smallest norm), and the noise of small-batch SGD favors wide, flat minima, whose loss changes little when the weights are perturbed and which tend to generalize better. Another part is <b>double descent</b> (Belkin et al., 2019; Nakkiran et al., 2020): as the model grows, test error first falls, then peaks around the size where the model can just barely fit the training set exactly, then falls again as the model grows further, because among the many exact fits, training finds smoother ones. In practice that means bigger networks, well trained and lightly regularized, are usually better, and the explicit regularizers of this chapter are tuning knobs around that, most valuable when data are scarce.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>Training loss 0.01, test loss 0.9; a second model has training loss 0.3, test loss 0.35. Which overfits, and which would you deploy?</summary>
+            <p>The first has a huge generalization gap: it overfits. The second generalizes far better; deploy it (or regularize the first).</p></details>
+          <details><summary>With \( \eta = 0.01 \), \( \lambda = 5 \times 10^{-4} \), by what factor does weight decay shrink a weight that gets no gradient over 10,000 steps?</summary>
+            <p>\( (1 - 5 \times 10^{-6})^{10{,}000} = e^{-0.05} = 0.95 \).</p></details>
+          <details><summary>A direction has curvature \( h = 0.02 \) and \( \lambda = 0.02 \). What fraction of its unregularized value does the weight keep?</summary>
+            <p>\( h/(h + \lambda) = 0.5 \).</p></details>
+          <details><summary>Dropout with \( p = 0.2 \) on a unit whose output is 5. What values can it pass on in training, with what probabilities, and what is their mean?</summary>
+            <p>0 with probability 0.2, \( 5/0.8 = 6.25 \) with probability 0.8; mean \( 0.8 \times 6.25 = 5 \).</p></details>
+          <details><summary>Why must early stopping use a validation set rather than the test set?</summary>
+            <p>Picking the stopping step fits a parameter to that data; a test set used this way no longer gives an unbiased estimate of performance on new data.</p></details>
+          <details><summary>Mixup with \( \lambda = 0.7 \) mixes a cat (class 0) and a dog (class 2) of 3 classes. What is the target?</summary>
+            <p>\( (0.7, 0, 0.3) \).</p></details>
+          <details><summary>Label smoothing with \( K = 10 \), \( \epsilon = 0.1 \): what is the target for the correct class and for the others?</summary>
+            <p>Correct: \( 0.9 + 0.01 = 0.91 \); each other class: 0.01.</p></details>
+        </div>
+        <p class="takeaway">
+          A network with many more weights than examples can memorize its training
+          set, noise included, so training loss falls while test loss rises.
+          Regularization trades some training fit for better generalization. Weight
+          decay shrinks every weight by a constant factor each step, pulling weakly
+          determined directions towards zero; with Adam it should be decoupled
+          (AdamW). Dropout zeroes random units and rescales the rest, training an
+          ensemble of thinned networks that share weights. Early stopping keeps the
+          checkpoint with the lowest validation loss and acts like weight decay.
+          Augmentation multiplies the data with label-preserving transformations,
+          and mixup, CutMix and label smoothing soften the targets. Large networks
+          still generalize thanks largely to the implicit preferences of SGD, and the
+          explicit regularizers matter most when data are scarce.
+        </p>
+        <p class="refs">
+          <b>References:</b> Krogh &amp; Hertz, "A simple weight decay can improve
+          generalization", NeurIPS (1992); Loshchilov &amp; Hutter, "Decoupled weight
+          decay regularization" (AdamW), ICLR (2019); Srivastava, Hinton, Krizhevsky,
+          Sutskever &amp; Salakhutdinov, "Dropout: A simple way to prevent neural networks
+          from overfitting", <i>JMLR</i> 15, 1929–1958 (2014); Huang et al., "Deep
+          networks with stochastic depth", ECCV (2016); Ghiasi, Lin &amp; Le, "DropBlock",
+          NeurIPS (2018); Prechelt, "Early stopping, but when?", in <i>Neural Networks:
+          Tricks of the Trade</i> (1998); DeVries &amp; Taylor, "Improved regularization of
+          convolutional neural networks with Cutout", arXiv:1708.04552 (2017); Zhang,
+          Cissé, Dauphin &amp; Lopez-Paz, "mixup: Beyond empirical risk minimization", ICLR
+          (2018); Yun et al., "CutMix", ICCV (2019); Szegedy et al., "Rethinking the
+          inception architecture for computer vision" (label smoothing), CVPR (2016);
+          Müller, Kornblith &amp; Hinton, "When does label smoothing help?", NeurIPS (2019);
+          Zhang, Bengio, Hardt, Recht &amp; Vinyals, "Understanding deep learning requires
+          rethinking generalization", ICLR (2017); Keskar et al., "On large-batch training
+          for deep learning: Generalization gap and sharp minima", ICLR (2017); Belkin,
+          Hsu, Ma &amp; Mandal, "Reconciling modern machine-learning practice and the
+          classical bias–variance trade-off", <i>PNAS</i> 116, 15849 (2019); Nakkiran et
+          al., "Deep double descent", ICLR (2020); Goodfellow, Bengio &amp; Courville,
+          <i>Deep Learning</i>, MIT Press (2016), chapter 7; Prince, <i>Understanding Deep
+          Learning</i>, MIT Press (2023), chapters 8–9; Bishop &amp; Bishop, <i>Deep
+          Learning: Foundations and Concepts</i>, Springer (2024), chapter 9.
+        </p>
+        <nav class="page-nav">
+          <a href="../normalization/normalization.html">← Normalization</a>
+          <span class="soon">Next: Memory &amp; Compute (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="../cnn-lab/shapes-gen.js?v=20270102a"></script>
+    <script src="regularization.js?v=20270102a"></script>
+  </body>
+</html>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Causal Inference | AI Notes</title>
-    <meta name="description" content="Causal inference from first principles: confounding, potential outcomes, causal graphs, propensity scores, instrumental variables, difference-in-differences, uplift modelling and double machine learning." />
+    <meta name="description" content="Causal inference from first principles: confounding, potential outcomes, causal graphs, counterfactuals, propensity scores, instrumental variables, difference-in-differences, sensitivity analysis, uplift modelling, causal forests, double machine learning, transportability, causal discovery and causal analysis in practice." />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,6 +17,7 @@
   </head>
 
   <body class="section scene-sea-birds">
+    <canvas id="bgScene" aria-hidden="true"></canvas>
     <div class="hero">
       <div class="breadcrumb">
         <a href="../index.html">Home</a>
@@ -31,108 +32,221 @@
       </p>
     </div>
 
-    <nav class="group-nav">
+    <div class="gslider" id="groupSlider" tabindex="0" aria-roledescription="carousel" aria-label="Topic groups">
+      <div class="gs-bar">
+        <button class="gs-btn prev" type="button" aria-label="Previous group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <nav class="group-nav">
       <a href="#why">Pitfalls</a>
       <a href="#languages">Frameworks</a>
       <a href="#estimation">Estimation</a>
       <a href="#causalml">Causal ML</a>
       <a href="#discovery">Discovery</a>
+      <a href="#practice">In Practice</a>
     </nav>
-
-    <section class="group" id="why">
+        <button class="gs-btn next" type="button" aria-label="Next group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <p class="gs-hint" id="gsHint" aria-hidden="true"><span>⟷ Swipe for more groups</span></p>
+      <div class="gs-viewport">
+        <div class="gs-track">
+    <section class="group" id="why" data-scene="series">
       <h2 class="group-title">Why Correlation Is Not Causation</h2>
       <p class="group-desc">The traps that fool data, and the people reading it.</p>
       <div class="grid">
-        <div class="card soon" aria-disabled="true">
-          <span class="badge">Coming soon</span>
+          <a href="confounding/confounding.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/confounding.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <h3>Confounding &amp; Paradoxes</h3>
           <p>Simpson's paradox, Berkson's paradox &amp; colliders</p>
-        </div>
+        </a>
       </div>
     </section>
-
-    <section class="group" id="languages">
-      <h2 class="group-title">Two Languages for Causality</h2>
-      <p class="group-desc">Counterfactuals and graphs: two views of the same idea.</p>
+    <section class="group" id="languages" data-scene="network">
+      <h2 class="group-title">The Languages of Causality</h2>
+      <p class="group-desc">Counterfactuals, graphs and structural models: three views of the same idea.</p>
       <div class="grid">
-        <div class="card soon" aria-disabled="true">
-          <span class="badge">Coming soon</span>
+          <a href="potential-outcomes/potential-outcomes.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/potential-outcomes.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <h3>Potential Outcomes</h3>
           <p>Counterfactuals, ATE &amp; ATT, and why randomized trials work</p>
-        </div>
-        <div class="card soon" aria-disabled="true">
-          <span class="badge">Coming soon</span>
+        </a>
+          <a href="causal-graphs/causal-graphs.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/causal-graphs.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <h3>Causal Graphs</h3>
           <p>DAGs, d-separation, backdoor &amp; front-door criteria, the do-operator</p>
+        </a>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/causal/counterfactuals.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Counterfactuals</h3>
+          <p>Individual what-ifs, the ladder of causation &amp; probabilities of causation</p>
         </div>
       </div>
     </section>
-
-    <section class="group" id="estimation">
+    <section class="group" id="estimation" data-scene="fit">
       <h2 class="group-title">Estimating Effects from Observational Data</h2>
-      <p class="group-desc">When you cannot run an experiment, adjust for what you can.</p>
-      <div class="grid">
-        <div class="card soon" aria-disabled="true">
-          <span class="badge">Coming soon</span>
+      <p class="group-desc">When you cannot run an experiment: designs and estimators that recover causal effects.</p>
+      <div class="subrow">
+        <h3 class="subgroup">Adjusting for measured confounders</h3>
+        <div class="grid">
+          <a href="regression-adjustment/regression-adjustment.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/regression-adjustment.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <h3>Regression Adjustment</h3>
           <p>Controlling for confounders, and when it fails</p>
-        </div>
-        <div class="card soon" aria-disabled="true">
-          <span class="badge">Coming soon</span>
+        </a>
+          <a href="propensity/propensity.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/propensity.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <h3>Propensity Scores</h3>
           <p>Matching, inverse probability weighting &amp; doubly robust estimators</p>
-        </div>
-        <div class="card soon" aria-disabled="true">
+        </a>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/causal/multi-treatments.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <span class="badge">Coming soon</span>
+          <h3>Multiple &amp; Continuous Treatments</h3>
+          <p>Several treatment arms, generalized propensity scores &amp; dose-response curves</p>
+        </div>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/causal/time-varying.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Time-Varying Treatments</h3>
+          <p>Treatment-confounder feedback, the g-formula, marginal structural models &amp; g-estimation</p>
+        </div>
+        </div>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Natural experiments &amp; designs</h3>
+        <div class="grid">
+          <a href="instrumental-variables/instrumental-variables.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/instrumental-variables.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <h3>Instrumental Variables</h3>
           <p>Natural experiments hiding in the data</p>
-        </div>
-        <div class="card soon" aria-disabled="true">
-          <span class="badge">Coming soon</span>
+        </a>
+          <a href="diff-in-diff/diff-in-diff.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/diff-in-diff.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <h3>Difference-in-Differences</h3>
           <p>Before vs after, treated vs control</p>
-        </div>
-        <div class="card soon" aria-disabled="true">
-          <span class="badge">Coming soon</span>
+        </a>
+          <a href="rd-synthetic/rd-synthetic.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/rd-synthetic.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <h3>Regression Discontinuity &amp; Synthetic Control</h3>
           <p>Cut-offs and constructed comparison groups</p>
+        </a>
+        </div>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Mechanisms &amp; robustness</h3>
+        <div class="grid">
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/causal/mediation.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Mediation Analysis</h3>
+          <p>Direct and indirect effects: how much of an effect flows through a mediator</p>
+        </div>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/causal/sensitivity.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Sensitivity Analysis</h3>
+          <p>How strong would an unmeasured confounder have to be? E-values, bounds &amp; placebo tests</p>
+        </div>
         </div>
       </div>
     </section>
-
-    <section class="group" id="causalml">
+    <section class="group" id="causalml" data-scene="tree">
       <h2 class="group-title">ML Meets Causality</h2>
-      <p class="group-desc">Who benefits most? Heterogeneous effects with flexible models.</p>
-      <div class="grid">
-        <div class="card soon" aria-disabled="true">
-          <span class="badge">Coming soon</span>
+      <p class="group-desc">Machine learning for heterogeneous effects and high-dimensional confounding.</p>
+      <div class="subrow">
+        <h3 class="subgroup">Effects with machine learning</h3>
+        <div class="grid">
+          <a href="uplift/uplift.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/uplift.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <h3>Uplift Modelling &amp; Meta-Learners</h3>
-          <p>S, T and X learners for treatment effects</p>
-        </div>
-        <div class="card soon" aria-disabled="true">
-          <span class="badge">Coming soon</span>
-          <h3>Causal Forests</h3>
-          <p>Trees that split on effect differences, not outcomes</p>
-        </div>
-        <div class="card soon" aria-disabled="true">
-          <span class="badge">Coming soon</span>
+          <p>Heterogeneous effects: S, T, X, R &amp; DR learners, Qini curves &amp; targeting</p>
+        </a>
+          <a href="double-ml/double-ml.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/double-ml.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <h3>Double Machine Learning</h3>
           <p>Using ML for nuisance functions without biasing the effect</p>
+        </a>
+          <a href="causal-forests/causal-forests.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/causal-forests.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <h3>Causal Forests</h3>
+          <p>Trees that split on effect differences, not outcomes</p>
+        </a>
+        </div>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Generalization &amp; representations</h3>
+        <div class="grid">
+          <a href="transportability/transportability.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/transportability.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <h3>Transportability</h3>
+          <p>Carrying causal results to new populations: the causal view of transfer learning</p>
+        </a>
+          <a href="causal-representation/causal-representation.html" class="card">
+          <img class="thumb" src="../images/thumbs/causal/causal-representation.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <h3>Causal Representation Learning</h3>
+          <p>Learning causal variables from pixels: invariance, independent mechanisms &amp; OOD generalization</p>
+        </a>
         </div>
       </div>
     </section>
-
-    <section class="group" id="discovery">
+    <section class="group" id="discovery" data-scene="network">
       <h2 class="group-title">Causal Discovery</h2>
-      <p class="group-desc">Learning the graph itself from data.</p>
+      <p class="group-desc">Learning the graph itself, from data and from experiments.</p>
       <div class="grid">
-        <div class="card soon" aria-disabled="true">
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/causal/discovery.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <span class="badge">Coming soon</span>
-          <h3>Causal Discovery</h3>
-          <p>The PC algorithm, constraint- &amp; score-based methods</p>
+          <h3>Causal Discovery from Observational Data</h3>
+          <p>The PC algorithm, constraint- &amp; score-based methods, and what data can never tell</p>
+        </div>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/causal/discovery-interventions.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Causal Discovery from Interventions</h3>
+          <p>Which experiments to run to pin down the graph, and how many are needed</p>
         </div>
       </div>
     </section>
+    <section class="group" id="practice" data-scene="descent">
+      <h2 class="group-title">Causality in Practice</h2>
+      <p class="group-desc">From a business or policy question to a defensible causal answer.</p>
+      <div class="subrow">
+        <h3 class="subgroup">Doing the analysis</h3>
+        <div class="grid">
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/causal/workflow.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>A Causal Analysis, End to End</h3>
+          <p>Question, target trial, graph, identification, estimation &amp; refutation (DoWhy, EconML)</p>
+        </div>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/causal/econml.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Causal ML in Code: DoWhy &amp; EconML</h3>
+          <p>Every chapter as library calls: LinearDML, CausalForestDML, DR &amp; X learners, refutation tests</p>
+        </div>
+        </div>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Experiments &amp; applications</h3>
+        <div class="grid">
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/causal/experiments-scale.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Experiments at Scale</h3>
+          <p>CUPED variance reduction, interference, switchback &amp; marketplace experiments</p>
+        </div>
+          <div class="card soon" aria-disabled="true">
+          <img class="thumb" src="../images/thumbs/causal/case-studies.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+          <span class="badge">Coming soon</span>
+          <h3>Case Studies</h3>
+          <p>Pricing, churn, marketing attribution &amp; the effect of sales-call quality on deals</p>
+        </div>
+        </div>
+      </div>
+    </section>
+        </div>
+      </div>
+    </div>
 
     <footer class="site-footer">
       <p>
@@ -143,5 +257,7 @@
     </footer>
 
     <script src="../foundations/animations.js?v=20270101f"></script>
+    <script src="../js/group-bg.js?v=20270102a"></script>
+    <script src="../js/group-slider.js?v=20270101f"></script>
   </body>
 </html>

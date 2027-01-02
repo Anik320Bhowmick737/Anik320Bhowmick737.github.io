@@ -198,7 +198,7 @@
             </div>
           </div>
           <div class="rv">
-            <p class="lead"><b>4. Normalize.</b> \( P(\text{delayed} \mid \text{storm, evening}) = 0.1778 / (0.1778 + 0.0563) = \mathbf{0.760} \).</p>
+            <p class="lead"><b>4. Normalize.</b> \( P(\text{delayed} \mid \text{storm, evening}) \) \( = 0.1778 / (0.1778 + 0.0563) \) \( = \mathbf{0.760} \).</p>
           </div>
           <div class="rv">
             <p class="lead"><b>5. The same in log-odds, as votes.</b> Prior \( \log(0.4/0.6) = -0.405 \); storm \( \log(0.667/0.250) = +0.981 \); evening \( \log(0.667/0.375) = +0.575 \). Total \( +1.151 \), and \( 1/(1 + e^{-1.151}) = 0.760 \). Without smoothing the counts would give \( 0.4 \cdot \tfrac34 \cdot \tfrac34 = 0.225 \) against \( 0.6 \cdot \tfrac16 \cdot \tfrac26 = 0.033 \), a probability of 0.87: with only 10 flights, the pseudo-counts noticeably pull the answer toward ½.</p>
@@ -346,7 +346,7 @@
           \( ((-10)^2 + 0^2 + 10^2)/3 = 66.7 \) in both classes, so the curves
           share a spread. For a new flight at 32 km/h, with equal priors, the
           log-odds is
-          \( \dfrac{(32 - 20)^2 - (32 - 40)^2}{2 \times 66.7} = \dfrac{144 - 64}{133.3} = 0.60 \),
+          \( \dfrac{(32 - 20)^2 - (32 - 40)^2}{2 \times 66.7} \) \( = \dfrac{144 - 64}{133.3} \) \( = 0.60 \),
           so \( P(\text{delayed}) = 1/(1 + e^{-0.6}) = 0.65 \). The boundary is where
           both squared distances match, halfway at 30 km/h.
         </p>
@@ -398,7 +398,7 @@
           $$ \text{maint.: } \tfrac12 \cdot \frac{3 + 1}{6 + 7} \cdot \frac{0 + 1}{6 + 7} = \tfrac12 \cdot \frac{4}{13} \cdot \frac{1}{13} = 0.01183, \qquad \text{weather: } \tfrac12 \cdot \frac{0 + 1}{5 + 7} \cdot \frac{2 + 1}{5 + 7} = \tfrac12 \cdot \frac{1}{12} \cdot \frac{3}{12} = 0.01042 $$
         </div>
         <p class="lead">
-          So \( P(\text{maintenance}) = 0.01183 / (0.01183 + 0.01042) = 0.53 \): a
+          So \( P(\text{maintenance}) \) \( = 0.01183 / (0.01183 + 0.01042) \) \( = 0.53 \): a
           near tie, which is right for a report mentioning one word of each.
           Now set \( \alpha = 0 \). "Rain" never appeared in a maintenance report
           and "engine" never in a weather report, so <i>both</i> classes get

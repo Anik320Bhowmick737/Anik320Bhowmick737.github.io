@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Causal Forests | AI Notes</title>
+    <meta name="description" content="Causal forests from first principles: regression trees, causal trees that split to separate effects, honesty and why adaptive trees invent heterogeneity, forests as adaptive nearest-neighbor weights, orthogonalized local estimation, confidence intervals, checking heterogeneity on new data, and the same methods in EconML and grf." />
+    <meta property="og:title" content="Causal Forests: Honest Trees for Heterogeneous Effects | AI Beyond the Surface" />
+    <meta property="og:description" content="Trees that split where effects differ, grown honestly so they cannot fool themselves, averaged into a forest that says which people are similar." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+      .codebox { margin: 18px 0 22px; border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 10px; background: rgba(2, 6, 23, 0.55); overflow: hidden; }
+      .codebox .cb-title { font-size: 0.85rem; font-weight: 600; padding: 8px 14px; color: #93c5fd; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
+      .codebox pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 0.84rem; line-height: 1.55; color: #e2e8f0; }
+      .codebox pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+      .codebox .c { color: #94a3b8; }
+      [data-theme="light"] .codebox { background: #f8fafc; border-color: #cbd5e1; }
+      [data-theme="light"] .codebox .cb-title { color: #1d4ed8; border-color: #e2e8f0; }
+      [data-theme="light"] .codebox pre { color: #0f172a; }
+      [data-theme="light"] .codebox .c { color: #64748b; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Causal Forests</h2>
+      <a href="#trees" class="nav">From Regression Trees to Causal Trees</a>
+      <a href="#honesty" class="nav">Honesty</a>
+      <a href="#forest" class="nav">From Trees to a Forest</a>
+      <a href="#orthogonal" class="nav">Observational Data</a>
+      <a href="#inference" class="nav">Intervals and Checks</a>
+      <a href="#code" class="nav">In EconML and grf</a>
+      <a href="#practice" class="nav">In Practice</a>
+      <a href="../index.html#causalml" class="nav back-link">← All Causal Inference</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Causal Inference</a>
+        <span>›</span>
+        <a href="../index.html#causalml">Causal ML</a>
+        <span>›</span>
+        <span>Causal Forests</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="trees" class="section has-note">
+        <h1>From Regression Trees to Causal Trees</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A regression tree splits to make outcomes similar within leaves</li>
+            <li>A causal tree splits to make effects differ between leaves</li>
+            <li>Leaf effect: treated mean minus control mean in the leaf</li>
+            <li>Split criterion: reward large differences in leaf effects</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A <b>regression tree</b> predicts an outcome by repeatedly splitting the data on one covariate at a threshold ("is \( x_1 < 0.4 \)?"), choosing at each step the split that most reduces the squared prediction error, until the groups at the bottom, the <b>leaves</b>, are small. Its prediction for a new person is the average outcome in their leaf. Trees are attractive for heterogeneous effects because they partition people into interpretable groups, and forests of trees are among the most reliable general-purpose predictors.
+        </p>
+        <p class="lead">
+          But a tree that predicts \( Y \) well splits on whatever drives the outcome, and the variables that drive the outcome are often not those that drive the <i>effect</i>. A <b>causal tree</b> (Athey and Imbens, 2016) changes what the splits aim for. In a leaf \( L \) of a randomized experiment, the effect is estimated by the difference in means,
+        </p>
+        <div class="math-center">
+          $$ \hat\tau_L = \frac{1}{n_{L,1}} \sum_{i \in L:\, T_i = 1} Y_i - \frac{1}{n_{L,0}} \sum_{i \in L:\, T_i = 0} Y_i , $$
+        </div>
+        <p class="lead">
+          where \( n_{L,1} \) and \( n_{L,0} \) count the treated and untreated people in the leaf. A split of a node \( P \) into children \( L \) and \( R \) is good if their effects differ a lot. A criterion used in practice (it is the one generalized random forests approximate) maximizes
+        </p>
+        <div class="math-center">
+          $$ \Delta(L, R) = \frac{n_L\,n_R}{n_P}\,\big(\hat\tau_L - \hat\tau_R\big)^2 , $$
+        </div>
+        <p class="lead">
+          the squared difference in effects weighted by the sizes of the children. Maximizing it is equivalent to maximizing the spread of effects across leaves, \( \sum_L n_L \hat\tau_L^2 \). Each leaf must keep a minimum number of treated <i>and</i> untreated people, or its effect cannot be estimated.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: choosing between two splits</p>
+          <p class="lead">A node of 200 people has effect \( +1.0 \). Split on age: children of 100 and 100 with effects \( +1.6 \) and \( +0.4 \); \( \Delta \) \( = \tfrac{100 \times 100}{200}\,(1.2)^2 \) \( = 50 \times 1.44 \) \( = 72 \). Split on region: children of 150 and 50 with effects \( +0.8 \) and \( +1.6 \); \( \Delta \) \( = \tfrac{150 \times 50}{200}\,(0.8)^2 \) \( = 37.5 \times 0.64 \) \( = 24 \). The tree splits on age. A regression tree might prefer region if region explains more of the outcome itself.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="honesty" class="section has-note">
+        <h1>Honesty</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Choosing splits to maximize effect differences overstates them</li>
+            <li>Honest tree: one half of the data chooses splits, the other half estimates leaf effects</li>
+            <li>Honest leaf estimates are unbiased, and their intervals are valid</li>
+            <li>Cost: half the data for each task</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The criterion rewards splits that make leaf effects differ. With noisy data, some of the difference it finds is noise, and the search over many covariates and thresholds finds the split where the noise happens to be largest. Estimating leaf effects on the same data then reports those lucky differences as real: a <b>winner's curse</b>, the same phenomenon as reporting the best of many subgroups.
+        </p>
+        <p class="lead">
+          An <b>honest</b> tree (Athey and Imbens, 2016; Wager and Athey, 2018) splits the sample in two. The <b>splitting</b> half decides the tree's structure; the <b>estimation</b> half, which played no part in choosing the splits, provides the leaf effects. Given the structure, the estimation half is a fresh randomized sample within each leaf, so its difference in means is unbiased and its standard error valid.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">200 simulated trees, each on 400 people from an experiment in which the treatment has no effect on anyone. Each tree has depth 2 (four leaves). Left: one adaptive tree; right: one honest tree; red boxes mark leaves whose 95% interval excludes zero.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="hnRun">▶ Grow trees</button></div>
+          <svg class="svgfig" id="hnSvg" viewBox="0 0 770 250" style="max-width: 820px"></svg>
+          <div class="viz-row one"><div id="hnPlot" style="min-height:300px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="hnOut"></span></p>
+        </div>
+        <p class="lead">
+          Honesty costs precision: each half is smaller than the whole. In a single tree that cost is noticeable. In a forest it is largely recovered, because different trees use different random halves, so every person contributes to splitting in some trees and to estimation in others.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="forest" class="section has-note">
+        <h1>From Trees to a Forest</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Many honest trees, each on a random subsample</li>
+            <li>A forest defines weights: how often person i shares a leaf with x</li>
+            <li>τ̂(x): weighted difference in means with those weights</li>
+            <li>Adaptive nearest neighbors, where 'near' means similar effect</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A single tree is unstable: small changes in the data change its splits, and its leaves are coarse steps. A <b>causal forest</b> (Wager and Athey, 2018) grows many honest causal trees, each on a random subsample (typically half the data, itself split into splitting and estimation parts) and, at each split, considering a random subset of covariates. Averaging over trees smooths the steps and reduces the variance.
+        </p>
+        <p class="lead">
+          The cleanest way to see what the forest does is through <b>weights</b> (Athey, Tibshirani and Wager, 2019). For a target point \( x \), let \( L_b(x) \) be the leaf of tree \( b \) that contains \( x \), and \( |L_b(x)| \) the number of estimation people in it. Person \( i \) gets weight
+        </p>
+        <div class="math-center">
+          $$ \alpha_i(x) = \frac{1}{B}\sum_{b=1}^{B} \frac{\mathbf{1}\{i \in L_b(x)\}}{|L_b(x)|} , $$
+        </div>
+        <p class="lead">
+          the share of trees in which \( i \) lands in the same leaf as \( x \), each tree's leaf weights summing to 1, so the \( \alpha_i(x) \) sum to 1. The forest's estimate is the weighted difference in means,
+        </p>
+        <div class="math-center">
+          $$ \hat\tau(x) = \frac{\sum_i \alpha_i(x)\,T_i\,Y_i}{\sum_i \alpha_i(x)\,T_i} - \frac{\sum_i \alpha_i(x)\,(1 - T_i)\,Y_i}{\sum_i \alpha_i(x)\,(1 - T_i)} . $$
+        </div>
+        <p class="lead">
+          This is a nearest-neighbor estimate in which "near" is learned: two people are near if the trees repeatedly put them in the same leaf, which happens when they agree on the covariates that matter for the effect, regardless of the others. Irrelevant covariates are rarely split on, so they barely affect the weights.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">A randomized experiment with 2,000 people and four covariates; the effect depends only on x₁ and x₂ (left). Grow the forest and click the right map to see the weights behind one estimate.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="cfRun">▶ Grow the forest</button></div>
+          <div class="slider-row"><label for="cfB">trees used: <b id="cfBv"></b></label><input type="range" id="cfB" min="10" max="200" step="10" value="200" /></div>
+          <div class="viz-row one"><div id="cfPlot" style="min-height:420px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="cfOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: forest weights for one point</p>
+          <p class="lead">Three trees. In tree 1, the target point shares a leaf with Asha, Ben, Chen and Dev; in tree 2 with Asha and Ben; in tree 3 with Asha, Chen, Eli and Fay and two others (6 in all). Weights: Asha \( \tfrac{1}{3}(\tfrac14 + \tfrac12 + \tfrac16) = 0.306 \); Ben \( \tfrac13(\tfrac14 + \tfrac12) = 0.25 \); Chen \( \tfrac13(\tfrac14 + \tfrac16) = 0.139 \); Dev \( \tfrac13 \times \tfrac14 = 0.083 \); Eli, Fay and the two others \( \tfrac13 \times \tfrac16 = 0.056 \) each. They sum to 1. Asha, in the same leaf in every tree, is the closest neighbor.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="orthogonal" class="section has-note">
+        <h1>Observational Data</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>With confounding, a leaf's difference in means is biased</li>
+            <li>Residualize Y and T first, with out-of-bag predictions</li>
+            <li>Local residual-on-residual regression with the forest weights</li>
+            <li>Splits target heterogeneity in the residualized effect</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Everything so far assumed a randomized experiment. With observational data, treated and untreated people in a leaf differ in their confounders, and the leaf's difference in means is biased. <b>Generalized random forests</b> (Athey, Tibshirani and Wager, 2019) combine the forest with the residualization of the Double Machine Learning chapter. First estimate \( m(x) = E[Y \mid X = x] \) and \( e(x) = E[T \mid X = x] \) with separate regression forests, using for each person only trees that did not contain them (<b>out-of-bag</b> predictions, a form of cross-fitting). Then solve, at each target point \( x \), the weighted residual-on-residual regression
+        </p>
+        <div class="math-center">
+          $$ \hat\tau(x) = \frac{\sum_i \alpha_i(x)\,\big(T_i - \hat e(X_i)\big)\big(Y_i - \hat m(X_i)\big)}{\sum_i \alpha_i(x)\,\big(T_i - \hat e(X_i)\big)^2} , $$
+        </div>
+        <p class="lead">
+          the R-learner of the Uplift chapter localized by the forest weights. Splits are chosen by a gradient-based approximation of the same effect-difference criterion applied to the residualized data. The result is a CATE estimator that is honest, orthogonal to small errors in \( \hat m \) and \( \hat e \), and adaptive in the way forests are; EconML's <code>CausalForestDML</code> is this construction with any machine-learning model for the nuisance functions.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="inference" class="section has-note">
+        <h1>Intervals and Checks</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Honest forests are asymptotically normal: intervals for τ(x)</li>
+            <li>Variance from 'little bags' of trees on shared subsamples</li>
+            <li>Check heterogeneity on new data: sorted groups, calibration</li>
+            <li>Summaries: variable importance, best linear projection, average effects</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Wager and Athey (2018) proved that honest causal forests with subsampling are asymptotically normal around \( \tau(x) \), so \( \hat\tau(x) \pm 1.96\,\widehat{\operatorname{SE}}(x) \) is a valid pointwise 95% interval. The standard error is estimated by growing trees in small groups ("little bags") that share a subsample: the variation between groups, corrected for the variation within them, estimates the sampling variance of the forest.
+        </p>
+        <p class="lead">
+          Pointwise intervals do not answer the practical question: is there heterogeneity worth acting on? Three checks help. <b>Sorted groups</b> (Chernozhukov, Demirer, Duflo and Fernández-Val, 2018, call these group average treatment effects): rank held-out people by \( \hat\tau \), form quartiles and estimate the effect in each by a fresh difference in means; if the forest is only fitting noise, the groups' effects are equal. A <b>calibration test</b> regresses the held-out outcome on the predicted mean effect and on the deviation \( \hat\tau(x) - \bar{\hat\tau} \); a coefficient near 1 on the deviation means the heterogeneity is real and well scaled. The <b>rank-weighted average treatment effect</b> (RATE; Yadlowsky and coauthors) summarizes the area under a targeting curve like the Qini curve.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">2,000 new people from the same experiment, split into quarters by the forest's predicted effect.</p>
+          <div class="viz-row one"><div id="gtPlot" style="min-height:340px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="gtOut"></span></p>
+        </div>
+        <p class="lead">
+          To describe the heterogeneity, forests report a <b>variable importance</b> (how often each covariate is split on, weighted by depth) and a <b>best linear projection</b>: a linear regression of the doubly robust scores on chosen covariates, which gives interpretable coefficients with valid standard errors even though the forest itself is not linear. Averages of \( \hat\tau \) can be computed with doubly robust scores too, giving the ATE, the ATT or the effect in any subgroup.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="code" class="section has-note">
+        <h1>In EconML and grf</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>EconML: CausalForestDML (any nuisance models, cross-fitting)</li>
+            <li>grf (R): causal_forest, the reference implementation</li>
+            <li>Honesty and subsampling are on by default</li>
+            <li>Inspect: effect intervals, feature importances, calibration, BLP</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The reference implementation is the R package grf by the method's authors; EconML provides the same estimator in Python with any scikit-learn models for the nuisance functions.
+        </p>
+        <div class="codebox">
+          <div class="cb-title">Causal forest in EconML (Python)</div>
+<pre><code>from econml.dml import CausalForestDML
+from sklearn.ensemble import GradientBoostingRegressor as GBR, GradientBoostingClassifier as GBC
+
+cf = CausalForestDML(model_y=GBR(), model_t=GBC(), discrete_treatment=True,
+                     n_estimators=2000, min_samples_leaf=5, honest=True, cv=5)
+cf.fit(Y, T, X=X, W=W)                          <span class="c"># X: effect modifiers, W: extra confounders</span>
+tau = cf.effect(X_test)
+lo, hi = cf.effect_interval(X_test, alpha=0.05) <span class="c"># pointwise 95% intervals</span>
+print(cf.feature_importances_)                 <span class="c"># how much each X drives the heterogeneity</span>
+print(cf.ate_(X), cf.ate_interval(X))        <span class="c"># average effect over the sample</span></code></pre>
+        </div>
+        <div class="codebox">
+          <div class="cb-title">The same in grf (R)</div>
+<pre><code>library(grf)
+cf &lt;- causal_forest(X, Y, W = T, num.trees = 2000)     <span class="c"># grf calls the treatment W</span>
+tau &lt;- predict(cf, X.test, estimate.variance = TRUE)    <span class="c"># $predictions, $variance.estimates</span>
+average_treatment_effect(cf, target.sample = "all")    <span class="c"># doubly robust ATE</span>
+test_calibration(cf)                                   <span class="c"># is the heterogeneity real?</span>
+best_linear_projection(cf, X[, c("age", "tenure")])   <span class="c"># interpretable summary</span>
+rank_average_treatment_effect(cf, predict(cf)$predictions)  <span class="c"># RATE / targeting curve</span></code></pre>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="practice" class="section has-note">
+        <h1>In Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Randomized data make causal forests most reliable</li>
+            <li>Use many trees (thousands) so the variance estimate is stable</li>
+            <li>Always check heterogeneity on held-out data before acting on it</li>
+            <li>Summarize with a few interpretable quantities</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Causal forests are a default choice for exploring effect heterogeneity with many covariates: they need little tuning, adapt to which covariates matter, and come with intervals. They have been used to find who benefits from job-training and mentoring programs, which customers respond to promotions, and which patients benefit from a therapy in trial data.
+        </p>
+        <p class="lead">
+          Their pitfalls are those of the Uplift chapter. With observational data the identification assumptions must hold everywhere in covariate space, and overlap problems are concentrated in the extreme regions where estimated effects look most interesting. Pointwise intervals are valid one point at a time, not for the most extreme point found, so the largest predicted effects are still overstated. Report the sorted-group check or calibration test, the average effect, and a best linear projection, and treat striking subgroups as hypotheses for a confirmatory experiment.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>A node of 100 splits into 60 and 40 people with leaf effects 0.5 and 1.5. Compute the split criterion.</summary>
+            <p>\( \tfrac{60 \times 40}{100}(1.0)^2 = 24 \).</p></details>
+          <details><summary>Why does an adaptive tree find 'significant' leaves even when the true effect is zero everywhere?</summary>
+            <p>Its splits were chosen to maximize differences in leaf effects on the same data, so the reported differences include the noise that the search selected for.</p></details>
+          <details><summary>In a forest of 2 trees, the target shares a leaf of 4 people with Ada in tree 1 and a leaf of 2 people with Ada in tree 2. Ada's weight?</summary>
+            <p>\( \tfrac12(\tfrac14 + \tfrac12) = 0.375 \).</p></details>
+          <details><summary>Why is a covariate that affects only the baseline outcome, not the effect, rarely split on by a causal tree?</summary>
+            <p>Splitting on it leaves the effects in the two children equal (in expectation), so the criterion \( (\hat\tau_L - \hat\tau_R)^2 \) gains only noise.</p></details>
+          <details><summary>The sorted-group check gives effects 1.1, 1.0, 1.2, 1.1 across quartiles. What do you conclude?</summary>
+            <p>No detectable heterogeneity along the forest's ranking; personalized targeting would not beat treating everyone (or no one) by much.</p></details>
+          <details><summary>What does honesty give up, and why does a forest recover most of it?</summary>
+            <p>Each tree uses only half its subsample for splitting and half for estimating; across many trees with different random halves, every person contributes to both roles.</p></details>
+        </div>
+        <p class="takeaway">
+          A causal tree splits to make leaf effects differ rather than to predict outcomes,
+          with the effect in each leaf estimated by a difference in means. Choosing splits
+          and estimating effects on the same data invents heterogeneity, so honest trees
+          use one part of the data for the structure and another for the estimates, which
+          makes leaf estimates unbiased and intervals valid. A causal forest averages many
+          honest trees on random subsamples; equivalently it assigns each person a weight
+          for every target point, the share of trees in which they share a leaf, and
+          estimates the effect by a weighted difference in means: nearest neighbors with
+          a learned notion of similarity. With observational data, generalized random
+          forests first residualize outcome and treatment and then solve a weighted
+          residual-on-residual regression. Honest forests give asymptotically valid
+          pointwise intervals; whether heterogeneity is real is checked by sorting new
+          people by predicted effect and measuring each group's effect.
+        </p>
+        <p class="refs">
+          <b>References:</b> Breiman, Friedman, Olshen &amp; Stone, <i>Classification and
+          Regression Trees</i>, Wadsworth (1984); Breiman, "Random forests", <i>Machine
+          Learning</i> 45, 5–32 (2001); Athey &amp; Imbens, "Recursive partitioning for
+          heterogeneous causal effects", <i>PNAS</i> 113, 7353–7360 (2016); Wager &amp;
+          Athey, "Estimation and inference of heterogeneous treatment effects using random
+          forests", <i>JASA</i> 113, 1228–1242 (2018); Athey, Tibshirani &amp; Wager,
+          "Generalized random forests", <i>Annals of Statistics</i> 47, 1148–1178 (2019);
+          Athey &amp; Wager, "Estimating treatment effects with causal forests: An
+          application", <i>Observational Studies</i> 5, 37–51 (2019); Chernozhukov,
+          Demirer, Duflo &amp; Fernández-Val, "Generic machine learning inference on
+          heterogeneous treatment effects in randomized experiments", NBER Working Paper
+          24678 (2018); Yadlowsky, Fleming, Shah, Brunskill &amp; Wager, "Evaluating
+          treatment prioritization rules via rank-weighted average treatment effects",
+          <i>JASA</i> (2024); Tibshirani et al., grf: Generalized Random Forests (R
+          package), grf-labs.github.io/grf; Battocchi et al., EconML,
+          github.com/py-why/EconML; Facure, <i>Causal Inference for the Brave and True</i>,
+          part II.
+        </p>
+        <nav class="page-nav">
+          <a href="../double-ml/double-ml.html">← Double Machine Learning</a>
+          <a href="../transportability/transportability.html">Next: Transportability →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="cforest.js?v=20270102a"></script>
+  </body>
+</html>

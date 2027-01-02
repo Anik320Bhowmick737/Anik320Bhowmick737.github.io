@@ -90,7 +90,7 @@
           <div class="key-note-title">📌 Key points</div>
           <ul>
             <li>Data point = vector; dataset = matrix</li>
-            <li>\( \mathbf{a} \cdot \mathbf{b} = \|\mathbf{a}\|\|\mathbf{b}\|\cos\theta \)</li>
+            <li>\( \mathbf{a} \cdot \mathbf{b} \) \( = \|\mathbf{a}\|\|\mathbf{b}\|\cos\theta \)</li>
             <li>Dot product 0 ⇔ perpendicular</li>
             <li>Norms measure size: \( L_1 \) diamond, \( L_2 \) circle</li>
           </ul>
@@ -104,7 +104,7 @@
         </p>
         <h2>Vectors and the dot product</h2>
         <p class="lead">
-          The dot product \( \mathbf{a} \cdot \mathbf{b} = \mathbf{a}^\top\mathbf{b} =
+          The dot product \( \mathbf{a} \cdot \mathbf{b} \) \( = \mathbf{a}^\top\mathbf{b} =
           \sum_i a_i b_i \) is the single most used operation in ML: every
           neuron, every linear prediction and every attention score is one.
           Geometrically,
@@ -119,8 +119,7 @@
           oppose. Divided by the lengths, it becomes the <b>cosine
           similarity</b> used to compare word embeddings and documents. The
           <b>projection</b> of \( \mathbf{b} \) onto the line through \(
-          \mathbf{a} \) is \( \frac{\mathbf{a}^\top\mathbf{b}}{\mathbf{a}^\top\mathbf{a}}\,\mathbf{a}
-          \), and what is left over, \( \mathbf{b} \) minus its projection, is
+          \mathbf{a} \) is \( \tfrac{\mathbf{a}^\top\mathbf{b}}{\mathbf{a}^\top\mathbf{a}}\,\mathbf{a} \), and what is left over, \( \mathbf{b} \) minus its projection, is
           perpendicular to \( \mathbf{a} \). That one fact powers least squares
           later on this page.
         </p>
@@ -431,8 +430,8 @@
       
         <div class="worked">
           <p class="wt">By hand: projecting onto a line</p>
-          <p class="lead">Project \( \mathbf{b} = (3, 4) \) onto \( \mathbf{a} = (1, 1) \): \( \hat{x} = \mathbf{a}^\top\mathbf{b}/\mathbf{a}^\top\mathbf{a} = 7/2 \), so \( \mathbf{p} = 3.5\,(1, 1) = (3.5, 3.5) \). The error \( \mathbf{e} = \mathbf{b} - \mathbf{p} = (-0.5, 0.5) \) is perpendicular to \( \mathbf{a} \): \( -0.5 + 0.5 = 0 \).</p>
-          <p class="lead">Pythagoras checks it: \( \|\mathbf{b}\|^2 = 25 = \|\mathbf{p}\|^2 + \|\mathbf{e}\|^2 = 24.5 + 0.5 \). This is least squares with one column: 3.5 is the best single number to stand in for both 3 and 4, their mean.</p>
+          <p class="lead">Project \( \mathbf{b} = (3, 4) \) onto \( \mathbf{a} = (1, 1) \): \( \hat{x} \) \( = \mathbf{a}^\top\mathbf{b}/\mathbf{a}^\top\mathbf{a} \) \( = 7/2 \), so \( \mathbf{p} = 3.5\,(1, 1) = (3.5, 3.5) \). The error \( \mathbf{e} = \mathbf{b} - \mathbf{p} = (-0.5, 0.5) \) is perpendicular to \( \mathbf{a} \): \( -0.5 + 0.5 = 0 \).</p>
+          <p class="lead">Pythagoras checks it: \( \|\mathbf{b}\|^2 \) \( = 25 \) \( = \|\mathbf{p}\|^2 + \|\mathbf{e}\|^2 \) \( = 24.5 + 0.5 \). This is least squares with one column: 3.5 is the best single number to stand in for both 3 and 4, their mean.</p>
         </div>
       </section>
 
@@ -532,7 +531,7 @@
         <div class="worked">
           <p class="wt">By hand: eigenvalues and a matrix power</p>
           <p class="lead">For \( A = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix} \), \( \det(A - \lambda I) = (2 - \lambda)^2 - 1 = 0 \) gives \( \lambda = 3 \) and \( \lambda = 1 \). For \( \lambda = 3 \), \( (A - 3I)\mathbf{v} = \mathbf{0} \) means \( -v_1 + v_2 = 0 \): \( \mathbf{v}_1 = (1, 1) \). For \( \lambda = 1 \): \( \mathbf{v}_2 = (1, -1) \). Check: \( A(1, 1) = (3, 3) \).</p>
-          <p class="lead">Eigenvectors make powers easy. Write \( (1, 0) = \tfrac12(1, 1) + \tfrac12(1, -1) \); then \( A^{10}(1, 0) = \tfrac12 \cdot 3^{10}(1, 1) + \tfrac12 \cdot 1^{10}(1, -1) = (29525, 29524) \), without a single matrix multiplication. After a few steps the \( \lambda = 3 \) direction dominates completely: this is why power iteration finds the top eigenvector.</p>
+          <p class="lead">Eigenvectors make powers easy. Write \( (1, 0) = \tfrac12(1, 1) + \tfrac12(1, -1) \); then \( A^{10}(1, 0) \) \( = \tfrac12 \cdot 3^{10}(1, 1) + \tfrac12 \cdot 1^{10}(1, -1) \) \( = (29525, 29524) \), without a single matrix multiplication. After a few steps the \( \lambda = 3 \) direction dominates completely: this is why power iteration finds the top eigenvector.</p>
         </div>
       </section>
 
@@ -582,8 +581,7 @@
             <b>Convexity:</b> a function is convex where its Hessian (the
             matrix of second derivatives) is positive semidefinite. The least
             squares loss has Hessian \( 2X^\top X \), which is always
-            semidefinite: \( \mathbf{x}^\top X^\top X\mathbf{x} = \|X\mathbf{x}\|^2 \ge 0
-            \).
+            semidefinite: \( \mathbf{x}^\top X^\top X\mathbf{x} \) \( = \|X\mathbf{x}\|^2 \ge 0 \).
           </li>
           <li>
             <b>Saddles:</b> one positive and one negative eigenvalue give a
@@ -592,8 +590,7 @@
             minima.
           </li>
           <li>
-            <b>Every covariance matrix</b> is positive semidefinite, since \(
-            \mathbf{w}^\top\Sigma\mathbf{w} = \mathrm{Var}(\mathbf{w}^\top\mathbf{x})
+            <b>Every covariance matrix</b> is positive semidefinite, since \( \mathbf{w}^\top\Sigma\mathbf{w} \) \( = \mathrm{Var}(\mathbf{w}^\top\mathbf{x})
             \ge 0 \).
           </li>
         </ul>
@@ -632,7 +629,7 @@
       
         <div class="worked">
           <p class="wt">By hand: positive definite, and its Cholesky factor</p>
-          <p class="lead">For \( A = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix} \), the quadratic form is \( \mathbf{x}^\top A\mathbf{x} = 2x^2 + 2xy + 2y^2 = x^2 + y^2 + (x + y)^2 \), positive unless \( x = y = 0 \). Equivalently, both eigenvalues (3 and 1) are positive, and both pivots are (2, then \( 2 - \tfrac12 = 1.5 \)).</p>
+          <p class="lead">For \( A = \begin{pmatrix} 2 & 1 \\ 1 & 2 \end{pmatrix} \), the quadratic form is \( \mathbf{x}^\top A\mathbf{x} \) \( = 2x^2 + 2xy + 2y^2 \) \( = x^2 + y^2 + (x + y)^2 \), positive unless \( x = y = 0 \). Equivalently, both eigenvalues (3 and 1) are positive, and both pivots are (2, then \( 2 - \tfrac12 = 1.5 \)).</p>
           <p class="lead">Its Cholesky factor \( A = LL^\top \): \( L_{11} = \sqrt{2} = 1.414 \), \( L_{21} = 1/\sqrt{2} = 0.707 \), \( L_{22} = \sqrt{2 - 0.5} = 1.225 \). Check: \( 0.707^2 + 1.225^2 = 0.5 + 1.5 = 2 \). Solving with \( L \) and \( L^\top \), two triangular solves, is the fastest way to solve a positive definite system.</p>
         </div>
       </section>
@@ -813,7 +810,7 @@
           </li>
           <li>
             <b>Ridge regression is a conditioning fix.</b> Solving \( (A^\top A +
-            \lambda I)\mathbf{x} = A^\top\mathbf{b} \) turns every \( \sigma_i^2 \) into
+            \lambda I)\mathbf{x} \) \( = A^\top\mathbf{b} \) turns every \( \sigma_i^2 \) into
             \( \sigma_i^2 + \lambda \), so the smallest ones can no longer be
             near zero. This is the bias–variance trade from the linear
             regression page, now seen through singular values.

@@ -548,10 +548,10 @@
           "foreground" (the object I mean) or "background" (not this). The
           positional encoding uses random Fourier features: a fixed random
           2 × 128 matrix \( B \) and
-          \( \text{PE}(\mathbf{p}) = \big(\sin(2\pi \mathbf{p}B),\; \cos(2\pi \mathbf{p}B)\big) \).
+          \( \text{PE}(\mathbf{p}) \) \( = \big(\sin(2\pi \mathbf{p}B),\; \cos(2\pi \mathbf{p}B)\big) \).
           By hand with only two frequencies, \( B = \begin{pmatrix} 1 & 0 \\ 0 & 2 \end{pmatrix} \),
           the click \( (0.25, 0.5) \) gives \( 2\pi\mathbf{p}B = (\pi/2,\; 2\pi) \) and
-          \( \text{PE} = (\sin\tfrac{\pi}{2}, \sin 2\pi, \cos\tfrac{\pi}{2}, \cos 2\pi) = (1, 0, 0, 1) \).
+          \( \text{PE} \) \( = (\sin\tfrac{\pi}{2}, \sin 2\pi, \cos\tfrac{\pi}{2}, \cos 2\pi) \) \( = (1, 0, 0, 1) \).
           A nearby click \( (0.3, 0.5) \) gives \( (0.951, 0, -0.309, 1) \), with dot
           product 1.951 against the first (the largest possible is 2), while
           the far corner \( (0.75, 0) \) gives \( (-1, 0, 0, 1) \), dot product 0:

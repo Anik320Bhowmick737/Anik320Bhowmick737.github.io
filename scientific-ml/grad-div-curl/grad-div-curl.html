@@ -111,7 +111,7 @@
           and \( \partial f / \partial y \) likewise. The symbol \( \nabla \),
           called <b>del</b> or <b>nabla</b>, packs the two partial derivatives
           into a vector that acts on whatever follows it:
-          \( \nabla = \left( \frac{\partial}{\partial x}, \frac{\partial}{\partial y} \right) \).
+          \( \nabla \) \( = \left( \tfrac{\partial}{\partial x}, \tfrac{\partial}{\partial y} \right) \).
           Applied to a scalar field it gives the gradient; dotted with a vector
           field, the divergence; crossed with one, the curl. Those three, and
           their combination the Laplacian, are the whole chapter.
@@ -194,7 +194,7 @@
         <p class="lead">
           Moving in the direction \( \mathbf{u} = (0.6, 0.8) \) (a unit vector,
           since \( 0.6^2 + 0.8^2 = 1 \)), \( f \) changes at the rate
-          \( \nabla f \cdot \mathbf{u} = 4 \cdot 0.6 + 1 \cdot 0.8 = 3.2 \) per unit
+          \( \nabla f \cdot \mathbf{u} \) \( = 4 \cdot 0.6 + 1 \cdot 0.8 \) \( = 3.2 \) per unit
           distance. Check directly with a small step \( h = 0.001 \):
           \( f(1.0006, 2.0008) = 1.0006^2 \times 2.0008 = 2.0032 \), so the change
           divided by \( h \) is \( 0.0032 / 0.001 = 3.2 \). The contour through
@@ -285,7 +285,7 @@
         </div>
         <p class="lead">
           The box gives exactly 3, the same as the formula
-          \( \partial v_x/\partial x + \partial v_y/\partial y = 2x + x = 3 \) at
+          \( \partial v_x/\partial x + \partial v_y/\partial y \) \( = 2x + x \) \( = 3 \) at
           \( (1, 1) \). (For this field the box is exact at any size; for
           general fields it is exact only in the limit of a tiny box.) The
           point is a source: 3 units of fluid per unit area per unit time appear
@@ -368,7 +368,7 @@
           \( \mathbf{v} = (x^2, xy) \), the four sides give
           \( 0.22 - 0.2007 - 0.18 + 0.2007 = 0.04 \), and dividing by the area
           0.04 gives 1, matching
-          \( \partial v_y/\partial x - \partial v_x/\partial y = y - 0 = 1 \) at
+          \( \partial v_y/\partial x - \partial v_x/\partial y \) \( = y - 0 \) \( = 1 \) at
           \( (1, 1) \). Two simple fields to keep in mind: rigid rotation
           \( \mathbf{v} = (-y, x) \) has curl \( 1 - (-1) = 2 \) everywhere (a
           paddlewheel spins at 1 radian per unit time, the same rate as the
@@ -401,7 +401,7 @@
           Its meaning becomes clear on a grid with spacing \( h \). Expand
           \( f \) around a point with a Taylor series, one step to the right and
           one to the left:
-          \( f(x \pm h) = f(x) \pm h f'(x) + \tfrac{h^2}{2} f''(x) \pm \tfrac{h^3}{6} f'''(x) + \dots \)
+          \( f(x \pm h) \) \( = f(x) \pm h f'(x) \) \( + \tfrac{h^2}{2} f''(x) \pm \tfrac{h^3}{6} f'''(x) \) \( + \dots \)
           Adding the two, the odd terms cancel:
           \( f(x + h) + f(x - h) - 2 f(x) = h^2 f''(x) + O(h^4) \). Doing the
           same in \( y \) and adding:
@@ -570,7 +570,7 @@
         <p class="lead">
           Two identities hold for any smooth fields, and both come from the fact
           that the order of partial derivatives does not matter:
-          \( \partial^2 f / \partial x \partial y = \partial^2 f / \partial y \partial x \).
+          \( \partial^2 f / \partial x \partial y \) \( = \partial^2 f / \partial y \partial x \).
           First, a gradient field has no curl:
         </p>
         <div class="math-center">
@@ -578,7 +578,7 @@
         </div>
         <p class="lead">
           Check it on \( \varphi = x^2 y \): \( \nabla \varphi = (2xy, x^2) \), and
-          its curl is \( \partial (x^2)/\partial x - \partial (2xy)/\partial y = 2x - 2x = 0 \).
+          its curl is \( \partial (x^2)/\partial x - \partial (2xy)/\partial y \) \( = 2x - 2x \) \( = 0 \).
         </p>
         <p class="lead">
           Second, in three dimensions, the divergence of a curl is zero,
@@ -618,11 +618,11 @@
         <div class="exercises">
           <p class="lead"><b>Check yourself</b></p>
           <details><summary>Find the gradient of \( f = e^x \sin y \) at \( (0, \pi/2) \), and the steepest slope there.</summary>
-            <p>\( \nabla f = (e^x \sin y,\; e^x \cos y) = (1 \cdot 1,\; 1 \cdot 0) = (1, 0) \). The steepest slope is \( \lVert \nabla f \rVert = 1 \), straight in the \( +x \) direction.</p></details>
+            <p>\( \nabla f \) \( = (e^x \sin y,\; e^x \cos y) \) \( = (1 \cdot 1,\; 1 \cdot 0) \) \( = (1, 0) \). The steepest slope is \( \lVert \nabla f \rVert = 1 \), straight in the \( +x \) direction.</p></details>
           <details><summary>What is the divergence of \( \mathbf{v} = (xy, y^2) \) at \( (2, 1) \)? Source or sink?</summary>
-            <p>\( \partial (xy)/\partial x + \partial (y^2)/\partial y = y + 2y = 3y = 3 \) at \( y = 1 \): positive, a source.</p></details>
+            <p>\( \partial (xy)/\partial x + \partial (y^2)/\partial y \) \( = y + 2y \) \( = 3y \) \( = 3 \) at \( y = 1 \): positive, a source.</p></details>
           <details><summary>Does the flow \( \mathbf{v} = (y, x) \) have divergence or curl? Is it a potential flow?</summary>
-            <p>Divergence \( \partial y/\partial x + \partial x/\partial y = 0 \); curl \( \partial x/\partial x - \partial y/\partial y = 1 - 1 = 0 \). Both zero, so it is a potential flow: \( \varphi = xy \) works, since \( \nabla(xy) = (y, x) \), and \( \nabla^2(xy) = 0 \). It is the flow into a corner.</p></details>
+            <p>Divergence \( \partial y/\partial x + \partial x/\partial y = 0 \); curl \( \partial x/\partial x - \partial y/\partial y \) \( = 1 - 1 \) \( = 0 \). Both zero, so it is a potential flow: \( \varphi = xy \) works, since \( \nabla(xy) = (y, x) \), and \( \nabla^2(xy) = 0 \). It is the flow into a corner.</p></details>
           <details><summary>Is \( f = x^3 - 3xy^2 \) harmonic?</summary>
             <p>\( \partial^2 f/\partial x^2 = 6x \) and \( \partial^2 f/\partial y^2 = -6x \): they add to 0, so yes.</p></details>
           <details><summary>A grid point has value 50 and neighbors 40, 44, 56, 60 (spacing 1). Estimate the Laplacian.</summary>

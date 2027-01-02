@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Transfer Learning | AI Notes</title>
+    <meta name="description" content="Transfer learning from first principles: why features learned on one task help another, which layers are general and which specific, feature extraction with a linear probe, fine-tuning, linear-probe-then-fine-tune, and practical rules, with a network pretrained on eight shapes reused live in the browser for four new ones." />
+    <meta property="og:title" content="Transfer Learning: Pretrained Backbones, Linear Probes &amp; Fine-Tuning | AI Beyond the Surface" />
+    <meta property="og:description" content="Reuse a network trained on one set of shapes to learn new shapes from a handful of examples, live in your browser." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+      canvas.px { image-rendering: pixelated; width: 128px; height: 128px; border-radius: 6px; display: block; background: #000; }
+      canvas.px.md { width: 72px; height: 72px; } canvas.px.sm { width: 54px; height: 54px; } canvas.px.sm2 { width: 46px; height: 46px; }
+      .pxrow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; }
+      .pxrow figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      .pxrow figcaption { font-size: 0.8rem; opacity: 0.85; text-align: center; max-width: 140px; }
+      .pxgrid { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+      .pbars { max-width: 420px; margin: 10px auto 0; font-size: 0.86rem; }
+      .pbar { display: grid; grid-template-columns: 86px 1fr 52px; gap: 8px; align-items: center; margin: 3px 0; }
+      .pbar .pt { height: 12px; border-radius: 6px; background: rgba(148, 163, 184, 0.18); overflow: hidden; }
+      .pbar .pf { display: block; height: 100%; background: #f59e0b; border-radius: 6px; }
+      .pbar .pv { text-align: right; font-variant-numeric: tabular-nums; }
+      select.sel { font: inherit; padding: 4px 8px; border-radius: 8px; background: transparent; color: inherit; border: 1px solid rgba(148, 163, 184, 0.5); }
+      select.sel option { color: #111; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Transfer Learning</h2>
+      <a href="#why" class="nav">Why Transfer</a>
+      <a href="#general" class="nav">General to Specific</a>
+      <a href="#probe" class="nav">Feature Extraction</a>
+      <a href="#finetune" class="nav">Fine-Tuning</a>
+      <a href="#practice" class="nav">In Practice</a>
+      <a href="../index.html#architectures" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#architectures">Architectures</a>
+        <span>›</span>
+        <span>Transfer Learning</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>Transfer Learning: Reusing What a Network Learned</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Training from scratch needs lots of labeled data</li>
+            <li>A network trained on a big task learns reusable features</li>
+            <li>Reuse them: keep the layers, replace the head</li>
+            <li>Most vision models today start from pretrained weights</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          ResNet-50 has 25 million parameters and was trained on 1.28 million labeled ImageNet images. Most real problems have nothing like that: a few hundred X-rays, a few thousand photos of defective parts. Trained from scratch on so little, a large network memorizes its training set; a small one underfits. <b>Transfer learning</b> avoids the dilemma by starting from a network already trained on a large <b>source</b> task and adapting it to the small <b>target</b> task.
+        </p>
+        <p class="lead">
+          It works because much of what a vision network learns is not specific to its classes. The previous chapter showed the first layer detecting edges and blobs and deeper layers detecting parts. Edges, corners, textures and object parts are useful for telling apart almost any kind of object, so the target task can reuse them and only has to learn how to combine them. Concretely, the pretrained network is split into a <b>backbone</b> (all layers up to the last pooling, which produces a feature vector) and a <b>head</b> (the final classifier). The head is thrown away and a new one, with as many outputs as the target has classes, is attached.
+        </p>
+        <p class="lead">
+          This page does it for real, at small scale. The source network is the one from What CNNs Learn, trained on 24,000 images of eight shapes. The target task is four <i>different</i> shapes it has never seen, with as few as two labeled examples of each:
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Source task: eight shapes, 24,000 training images. Target task: four new shapes, from a few labeled examples each.</p>
+          <p class="viz-caption below" style="margin-top:0">source (pretraining)</p>
+          <div class="pxrow" id="tlA"></div>
+          <p class="viz-caption below">target (new task)</p>
+          <div class="pxrow" id="tlB"></div>
+        </div>
+        <p class="lead">
+          Some parts carry over (the ring is a curved frame, the diamond a rotated square, the X a rotated plus, the bar part of an L or T) but none of the four is a source class, so the network has to recombine its features, which is the situation transfer learning is meant for.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="general" class="section has-note">
+        <h1>General Features, Specific Features</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Early layers: general (edges, blobs)</li>
+            <li>Late layers: specific to the source classes</li>
+            <li>Transferability falls as the layers get deeper</li>
+            <li>Neighboring layers co-adapt, so cut points matter</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Which layers are worth reusing? Yosinski, Clune, Bengio and Lipson answered it directly in 2014. They split ImageNet's 1,000 classes into two random halves, A and B, trained a network on each, and then built networks for B whose first \( n \) layers were copied from the A network and the rest trained on B. Frozen, the copied first and second layers worked as well as B's own: they are <b>general</b>. From layer 3 on, accuracy fell, for two reasons. Higher layers are more <b>specific</b> to the classes they were trained on, and adjacent layers <b>co-adapt</b>, so cutting between two layers that were trained together breaks features that only work as a pair. Splitting ImageNet into man-made and natural objects, less similar tasks, made the drop steeper; and the copied features were still far better than random weights.
+        </p>
+        <p class="lead">
+          Our shape network can repeat the experiment. Keep the first \( k \) convolutional layers of the pretrained network, frozen, re-initialize the layers above them, and train those on the target task from 10 images per class:
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Accuracy on the four new shapes, trained on 10 images per class, when the first k pretrained layers are kept and everything above them is learned from scratch (mean of 3 runs).</p>
+          <div class="viz-row one"><div id="rlPlot" style="min-height:340px"></div></div>
+        </div>
+        <p class="lead">
+          Keeping the first pretrained layer lifts accuracy from 58% to 64%, and the second to 80%: the lower layers' edge and corner detectors are general, and learning them from 40 images is hard. Keeping the third layer as well adds nothing (79%): its units detect parts of the <i>source</i> shapes, so they are more specific, and a new third layer learned on the target does as well. (Training only the head, as here, at a higher learning rate gives the linear probe of the next section, 87%.) With a more distant target the curve would bend over sooner. This is why the lower layers can almost always be kept, while with plenty of target data or a very different domain it pays to fine-tune or retrain the upper ones.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="probe" class="section has-note">
+        <h1>Feature Extraction: The Linear Probe</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Freeze the whole backbone; train only a new linear head</li>
+            <li>The backbone turns each image into a feature vector</li>
+            <li>Training is a small convex problem</li>
+            <li>Very effective with little data</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The simplest form of transfer freezes the backbone entirely. Every image \( x \) is turned into its feature vector \( \mathbf{h}(x) \in \mathbb{R}^{d} \), the output of the last pooling layer (here \( d = 32 \); 2,048 for ResNet-50), and only a new linear classifier is trained on those vectors, with the softmax and cross-entropy loss of the Losses chapter:
+        </p>
+        <div class="math-center">
+          $$ p(y = c \mid x) = \frac{\exp\big(\mathbf{w}_c^\top \mathbf{h}(x) + b_c\big)}{\sum_{c'} \exp\big(\mathbf{w}_{c'}^\top \mathbf{h}(x) + b_{c'}\big)}, \qquad \min_{W, b}\; -\frac{1}{N}\sum_{n=1}^{N}\log p(y_n \mid x_n) + \lambda\|W\|^2 . $$
+        </div>
+        <p class="lead">
+          This is multinomial logistic regression (Logistic Regression page) on fixed inputs: a convex problem with a single minimum, quick to solve and hard to overfit badly, because it has only \( C(d + 1) \) parameters for \( C \) classes. Its quality depends entirely on the features. If the classes are already separated in feature space, a linear boundary suffices; if they are mixed, no linear head can fix it. A projection of the features onto their two main directions (PCA, as on the PCA page) shows which case we are in.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">The 32-number feature vectors of 240 target-task images, projected onto their first two principal components. Compare the pretrained network with the same architecture with random weights.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="pcRun">▶ Compute features</button></div>
+          <div id="pcCtl" style="display:none">
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">features</span><button class="pill-btn active" data-pcf="pre">pretrained</button><button class="pill-btn" data-pcf="rand">random weights</button></span></div>
+          <div class="viz-row one"><div id="pcPlot" style="min-height:400px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="pcOut"></span></p>
+          </div>
+        </div>
+        <p class="lead">
+          Now train the probe. Pick how many labeled images per class it gets and which features it uses, and watch its accuracy on 400 new images while gradient descent runs on the 132 parameters of the head:
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">A linear probe trained live by gradient descent (learning rate 0.5, λ = 0.01, features standardized). Earlier runs stay on the chart for comparison.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">labeled per class</span><button class="pill-btn" data-lpn="2">2</button><button class="pill-btn active" data-lpn="5">5</button><button class="pill-btn" data-lpn="10">10</button><button class="pill-btn" data-lpn="25">25</button></span><span class="pill-group"><span class="lbl">features</span><button class="pill-btn active" data-lpf="pre">pretrained</button><button class="pill-btn" data-lpf="rand">random</button></span></div>
+          <div class="ctrl-row"><button class="pill-btn" id="lpRun">▶ Train the probe</button><button class="pill-btn" id="lpClear">Clear chart</button></div>
+          <div class="viz-row one"><div id="lpPlot" style="min-height:380px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="lpOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: what the probe costs and what it buys</p>
+          <p class="lead">Our head has \( 4 \times 32 = 128 \) weights and 4 biases: 132 parameters, against 6,020 in the whole network with a 4-class head. For ResNet-50 on a 10-class target the head has \( 10 \times 2{,}048 + 10 = 20{,}490 \) parameters against about 23.5 million in the backbone, so a probe trains about 0.1% of the network; the features of all training images can be computed once and stored, and the probe then trains in seconds on a laptop.</p>
+          <p class="lead">In our offline runs (mean of 3), the probe on pretrained features reached <b>70%</b> with 2 images per class and <b>87%</b> with 10, while a network trained from scratch on the same images reached 38% and 66%, and a probe on random features stayed near 37%.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="finetune" class="section has-note">
+        <h1>Fine-Tuning</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Fine-tuning: keep training all (or some) pretrained weights</li>
+            <li>Use a smaller learning rate than from scratch</li>
+            <li>A random new head can distort good features early on</li>
+            <li>Linear probe first, then fine-tune (LP-FT)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A probe cannot change the features. <b>Fine-tuning</b> continues training the pretrained weights themselves on the target data, starting from \( \theta_{\text{pre}} \) instead of a random initialization, so the features can adapt to what the new task needs. Because the starting point is already good, the learning rate is usually 10 to 100 times smaller than for training from scratch; often the lower layers get smaller rates than the upper ones (<b>discriminative learning rates</b>), or stay frozen.
+        </p>
+        <p class="lead">
+          There is a subtlety. At the start of fine-tuning the new head is random, so its gradients are large and uninformative, and they flow back into the backbone and push its features around before the head has learned anything useful. Kumar and colleagues (2022) showed this <b>feature distortion</b> in theory and practice: on ten datasets with distribution shift, full fine-tuning beat linear probing by about 2% on test data like the training data but lost by about 7% on shifted data. Their remedy is <b>LP-FT</b>: first train a linear probe with the backbone frozen, then fine-tune everything starting from that head, which gained about 1% over fine-tuning on in-distribution data and about 10% on shifted data.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Test accuracy on the four new shapes against the number of labeled images per class, for five ways of training (each the mean of 3 runs, 400 steps of Adam; fine-tuning at a learning rate of 10⁻³, LP-FT at 10⁻² for the probe then 3 × 10⁻⁴).</p>
+          <div class="viz-row one"><div id="tfPlot" style="min-height:440px"></div></div>
+        </div>
+        <p class="lead">
+          Three things stand out. With few examples, using the pretrained features beats training from scratch by a wide margin: 78% for the probe against 53% at 5 images per class. Fine-tuning everything from a random head did worse than simply probing at every size here, 65% against 88% at 25 per class: the feature distortion above, amplified by a learning rate that is large for so small a network. LP-FT repairs it and matches the probe (91% at 100 per class). And the gap to training from scratch narrows as the target data grows, from 32 points at 2 per class to 8 at 400; with much more data and a longer training budget than these 400 steps, a network trained from scratch eventually catches up, and pretraining then mostly saves training time.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: the learning rates in one fine-tuning step</p>
+          <p class="lead">Suppose a weight in conv layer 1 has gradient 0.4 and a weight in the new head has gradient 2.0. With discriminative rates \( \eta_{\text{head}} = 10^{-3} \) and \( \eta_{\text{conv1}} = \eta_{\text{head}}/10 = 10^{-4} \), one SGD step changes the head weight by \( 2.0 \times 10^{-3} = 0.002 \) and the conv weight by \( 0.4 \times 10^{-4} = 0.00004 \), fifty times less. A pretrained conv-1 weight of typical size 0.5 then moves by under 0.01% per step, so the general edge detectors stay essentially intact while the head and upper layers adapt.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="practice" class="section has-note">
+        <h1>Transfer Learning in Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Little data: probe, or fine-tune the top layers</li>
+            <li>More data and a different domain: fine-tune everything</li>
+            <li>Match the pretraining preprocessing</li>
+            <li>Better source models usually transfer better</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The choice between probing and fine-tuning depends mainly on two things, how much target data there is and how similar it is to the source:
+        </p>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th></th><th>target similar to source</th><th>target very different</th></tr></thead><tbody><tr><td>little data</td><td>linear probe on the last features (fine-tuning risks overfitting)</td><td>probe on features from an earlier layer, or fine-tune only the top few layers carefully</td></tr><tr><td>lots of data</td><td>fine-tune the whole network at a small learning rate</td><td>fine-tune everything; pretraining still speeds up training, and training from scratch becomes an option</td></tr></tbody></table></div>
+        <p class="lead">
+          A few practical rules follow from how the networks were trained. Preprocess target images exactly as the source images were (same resizing, same per-channel mean and standard deviation), or the first layer's edge detectors see inputs on the wrong scale. Batch normalization's running statistics came from the source data; with small target batches it is often better to freeze them (keep BN in evaluation mode) while fine-tuning. Data augmentation matters even more with little data. And keep a validation set from the target task: it is the only honest judge of which of these choices wins.
+        </p>
+        <p class="lead">
+          How much does the source model matter? Kornblith, Shlens and Le compared 16 ImageNet architectures on 12 target datasets: ImageNet accuracy predicted transfer accuracy almost perfectly when the networks were used as fixed feature extractors (correlation 0.99) and strongly when fine-tuned (0.96), though some regularizers that slightly improved ImageNet accuracy made the features transfer worse, and for two small fine-grained datasets pretraining gave little benefit. Pretraining is not always necessary either: He, Girshick and Dollár trained COCO object detectors from random initialization that matched ImageNet-pretrained ones, given more training iterations; pretraining mainly made training converge faster.
+        </p>
+        <p class="lead">
+          Today the source is often not an ImageNet classifier but a <b>foundation model</b> pretrained on hundreds of millions of images, with or without labels: CLIP, trained to match images with their captions, or DINOv2, trained by self-supervision. Their features are general enough that a linear probe on them rivals fully fine-tuned task-specific networks on many benchmarks, and the same recipe (freeze, probe, then perhaps fine-tune) carries over unchanged to language models, where fine-tuning a pretrained transformer is the standard way to build almost any NLP system.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>A ResNet-50 backbone (2,048 features) is probed for 37 dog breeds. How many parameters does the probe train?</summary>
+            <p>\( 37 \times 2{,}048 + 37 = 75{,}813 \).</p></details>
+          <details><summary>Why must the new head be randomly initialized rather than copied from the old one?</summary>
+            <p>The old head maps features to the source classes; the target has different classes, often a different number of them, so there is nothing to copy.</p></details>
+          <details><summary>You have 200 images of circuit-board defects (very different from ImageNet). Probe the final features, or something else?</summary>
+            <p>Little data and a distant domain: probe features from an earlier, more general layer, or fine-tune only the top layers with strong augmentation, and compare on a validation set.</p></details>
+          <details><summary>In Yosinski's experiment, frozen copied layers 4–5 did worse than the network's own layers even for the <i>same</i> task (B to B). Why?</summary>
+            <p>Co-adaptation: the layers above were re-initialized, and the copied features had been trained to work together with the original upper layers; re-learning the upper layers from scratch did not fully recover that fit. Fine-tuning removed the drop.</p></details>
+          <details><summary>What goes wrong if you fine-tune with the same learning rate used to train the network from scratch?</summary>
+            <p>Large early updates, driven partly by the random head, destroy the pretrained features, and the network effectively trains from a worse starting point (feature distortion); use a 10–100× smaller rate, or LP-FT.</p></details>
+          <details><summary>Your target images are grayscale X-rays and the backbone expects RGB. What is the simplest fix?</summary>
+            <p>Repeat the gray channel three times (or sum the first layer's weights over the color channels), and normalize with the pretraining statistics.</p></details>
+        </div>
+        <p class="takeaway">
+          Transfer learning reuses a network trained on a large source task for a small
+          target task: keep the backbone, replace the head. Early layers learn general
+          features such as edges and transfer almost perfectly; late layers are more
+          specific to the source classes, and cutting between co-adapted layers costs
+          accuracy. A linear probe trains only a new classifier on frozen features, a
+          small convex problem that works remarkably well with few examples when the
+          features separate the classes. Fine-tuning continues training the pretrained
+          weights at a small learning rate; with a random new head it can distort good
+          features, which training a probe first (LP-FT) avoids. With enough target
+          data training from scratch catches up, and pretraining mainly saves time.
+        </p>
+        <p class="refs">
+          <b>References:</b> Yosinski, Clune, Bengio &amp; Lipson, "How transferable are
+          features in deep neural networks?", NeurIPS (2014), arXiv:1411.1792; Donahue et
+          al., "DeCAF: A deep convolutional activation feature for generic visual
+          recognition", ICML (2014); Razavian, Azizpour, Sullivan &amp; Carlsson, "CNN
+          features off-the-shelf: an astounding baseline for recognition", CVPR Workshops
+          (2014); Kornblith, Shlens &amp; Le, "Do better ImageNet models transfer
+          better?", CVPR (2019), arXiv:1805.08974; He, Girshick &amp; Dollár, "Rethinking
+          ImageNet pre-training", ICCV (2019), arXiv:1811.08883; Kumar, Raghunathan,
+          Jones, Ma &amp; Liang, "Fine-tuning can distort pretrained features and
+          underperform out-of-distribution", ICLR (2022), arXiv:2202.10054; Howard &amp;
+          Ruder, "Universal language model fine-tuning for text classification"
+          (discriminative learning rates), ACL (2018); Radford et al., "Learning
+          transferable visual models from natural language supervision" (CLIP), ICML
+          (2021); Oquab et al., "DINOv2: Learning robust visual features without
+          supervision", arXiv:2304.07193 (2023); Prince, <i>Understanding Deep
+          Learning</i>, MIT Press (2023), section 9.3.6; Goodfellow, Bengio &amp;
+          Courville, <i>Deep Learning</i>, MIT Press (2016), section 15.2.
+        </p>
+        <nav class="page-nav">
+          <a href="../what-cnns-learn/what-cnns-learn.html">← What CNNs Learn</a>
+          <span class="soon">Next: Object Detection (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="../cnn-lab/shapes-gen.js?v=20270102a"></script>
+    <script src="../cnn-lab/tinycnn.js?v=20270102a"></script>
+    <script src="../cnn-lab/weights-a.js?v=20270102a"></script>
+    <script src="transfer-results.js?v=20270102a"></script>
+    <script src="transfer-learning.js?v=20270102a"></script>
+  </body>
+</html>

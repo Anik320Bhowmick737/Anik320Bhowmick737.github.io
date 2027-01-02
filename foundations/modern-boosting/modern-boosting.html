@@ -216,7 +216,7 @@
         <p class="lead"><b>The first XGBoost tree, by hand.</b> Four flights at \( x = 1, 2, 3, 4 \) with labels \( y = 0, 0, 1, 1 \) (1 = delayed), log-loss, \( \lambda = 1 \), \( \gamma = 0 \).</p>
         <div class="viz-box reveal-steps">
           <div class="rv"><p class="lead"><b>1. Start and derivatives.</b> The model starts at log-odds 0, so \( p_i = 0.5 \) for every flight. Then \( g_i = p_i - y_i = (0.5, 0.5, -0.5, -0.5) \) and \( h_i = p_i(1 - p_i) = 0.25 \) for all four.</p></div>
-          <div class="rv"><p class="lead"><b>2. Try the three thresholds.</b> For each, add up \( g \) and \( h \) on each side and compute the gain \( \tfrac12\big[G_L^2/(H_L + \lambda) + G_R^2/(H_R + \lambda) - (G_L + G_R)^2/(H_L + H_R + \lambda)\big] \). The parent has \( G = 0 \), so its term is 0.</p>
+          <div class="rv"><p class="lead"><b>2. Try the three thresholds.</b> For each, add up \( g \) and \( h \) on each side and compute the gain \( \tfrac12\big[G_L^2/(H_L + \lambda) \) \( + G_R^2/(H_R + \lambda) - (G_L + G_R)^2/(H_L + H_R + \lambda)\big] \). The parent has \( G = 0 \), so its term is 0.</p>
             <div class="table-wrap"><table class="data-table">
               <thead><tr><th>split</th><th>G<sub>L</sub>, H<sub>L</sub></th><th>G<sub>R</sub>, H<sub>R</sub></th><th>gain</th></tr></thead>
               <tbody>

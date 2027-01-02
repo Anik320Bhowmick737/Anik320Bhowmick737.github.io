@@ -441,7 +441,7 @@
       
         <div class="worked">
           <p class="wt">By hand: a PMF and its CDF</p>
-          <p class="lead">Let \( X \) be the number of sixes in two rolls. \( P(X = 0) = 25/36 = 0.694 \), \( P(X = 1) = 2 \times \tfrac16 \times \tfrac56 = 10/36 = 0.278 \), \( P(X = 2) = 1/36 = 0.028 \); they add to 1.</p>
+          <p class="lead">Let \( X \) be the number of sixes in two rolls. \( P(X = 0) = 25/36 = 0.694 \), \( P(X = 1) \) \( = 2 \times \tfrac16 \times \tfrac56 \) \( = 10/36 \) \( = 0.278 \), \( P(X = 2) = 1/36 = 0.028 \); they add to 1.</p>
           <p class="lead">The CDF adds them up: \( F(0) = 0.694 \), \( F(1) = 0.972 \), \( F(2) = 1 \), and it is flat in between: \( F(1.5) = F(1) \).</p>
         </div>
       </section>
@@ -478,8 +478,7 @@
         </div>
         <p class="lead">
           With \( g(x) = ax + b \) this gives <b>linearity</b>, \(
-          \mathbb{E}[aX + b] = a\,\mathbb{E}[X] + b \). More generally \(
-          \mathbb{E}[X + Y] = \mathbb{E}[X] + \mathbb{E}[Y] \) for <i>any</i> \(
+          \mathbb{E}[aX + b] = a\,\mathbb{E}[X] + b \). More generally \( \mathbb{E}[X + Y] \) \( = \mathbb{E}[X] + \mathbb{E}[Y] \) for <i>any</i> \(
           X \) and \( Y \), dependent or not. Linearity is the most-used tool
           in this whole subject. But beware: \( \mathbb{E}[g(X)] \ne
           g(\mathbb{E}[X]) \) in general (for example \( \mathbb{E}[X^2] \ne
@@ -754,7 +753,7 @@
         <div class="exercises">
           <p class="lead"><b>Check yourself</b></p>
           <details><summary>On 5% of mornings there is fog; with fog 80% of flights are delayed, without it 20%. A flight was delayed. What is the chance it was foggy?</summary>
-            <p>\( P(\text{delay}) = 0.05 \times 0.8 + 0.95 \times 0.2 = 0.23 \), and \( P(\text{fog} \mid \text{delay}) = 0.04/0.23 = 0.17 \).</p></details>
+            <p>\( P(\text{delay}) \) \( = 0.05 \times 0.8 + 0.95 \times 0.2 \) \( = 0.23 \), and \( P(\text{fog} \mid \text{delay}) = 0.04/0.23 = 0.17 \).</p></details>
           <details><summary>What is \( E[X] \) and \( \mathrm{Var}(X) \) for a coin that lands heads (X = 1) with probability 0.3?</summary>
             <p>\( E[X] = 0.3 \), \( \mathrm{Var}(X) = 0.3 \times 0.7 = 0.21 \).</p></details>
           <details><summary>If \( \mathrm{Var}(X) = 4 \), what is \( \mathrm{Var}(3X + 7) \)?</summary>

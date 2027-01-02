@@ -143,7 +143,7 @@
         <aside class="key-note" aria-label="Key points">
           <div class="key-note-title">📌 Key points</div>
           <ul>
-            <li>Layer l: \( \mathbf{h}^{(l)} = \sigma(W^{(l)}\mathbf{h}^{(l-1)} + \mathbf{b}^{(l)}) \)</li>
+            <li>Layer l: \( \mathbf{h}^{(l)} \) \( = \sigma(W^{(l)}\mathbf{h}^{(l-1)} + \mathbf{b}^{(l)}) \)</li>
             <li>\( W^{(l)} \): one row per neuron, one column per input</li>
             <li>XOR = AND(OR, NAND): two lines, then combine them</li>
             <li>The hidden layer remaps the points so one line works</li>
@@ -543,7 +543,7 @@
         <p class="lead">
           For example, a network for 28×28 digit images
           (\( n_0 = 784 \)) with hidden layers of 128 and 64 units and 10
-          outputs has \( 128 \cdot 785 + 64 \cdot 129 + 10 \cdot 65 = 100{,}480 + 8{,}256 + 650 = 109{,}386 \)
+          outputs has \( 128 \cdot 785 + 64 \cdot 129 + 10 \cdot 65 \) \( = 100{,}480 + 8{,}256 + 650 \) \( = 109{,}386 \)
           parameters. Nobody sets those by hand, as we did for XOR.
         </p>
         <div class="exercises">

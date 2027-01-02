@@ -127,7 +127,7 @@
         <h2>The best center of a group is its mean</h2>
         <p class="lead">
           Take one group \( S \) of \( N \) points and a candidate center \(
-          \mathbf{m} \). The cost \( S(\mathbf{m}) = \sum_{i \in S}\|\mathbf{x}_i -
+          \mathbf{m} \). The cost \( S(\mathbf{m}) \) \( = \sum_{i \in S}\|\mathbf{x}_i -
           \mathbf{m}\|^2 \) is a bowl-shaped (convex) function of \( \mathbf{m} \),
           so its minimum is where the gradient is zero:
         </p>
@@ -138,8 +138,8 @@
         </div>
         <p class="lead">
           The mean \( \bar{\mathbf{x}} \). We can also see exactly how much any
-          other center costs. Write \( \mathbf{x}_i - \mathbf{m} = (\mathbf{x}_i -
-          \bar{\mathbf{x}}) + (\bar{\mathbf{x}} - \mathbf{m}) \) and expand the square.
+          other center costs. Write \( \mathbf{x}_i - \mathbf{m} \) \( = (\mathbf{x}_i -
+          \bar{\mathbf{x}}) \) \( + (\bar{\mathbf{x}} - \mathbf{m}) \) and expand the square.
           The cross term is \( 2(\bar{\mathbf{x}} - \mathbf{m})^T\sum_i(\mathbf{x}_i -
           \bar{\mathbf{x}}) \), and the deviations from the mean sum to zero, so it
           vanishes:

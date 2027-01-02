@@ -149,7 +149,7 @@
           \( i \) and time step \( n \). Derivatives become differences of
           neighboring values, and Taylor's theorem tells us how accurate they
           are. Expanding one step either side,
-          \( u(x \pm h) = u \pm h u_x + \tfrac{h^2}{2} u_{xx} \pm \tfrac{h^3}{6} u_{xxx} + O(h^4) \),
+          \( u(x \pm h) \) \( = u \pm h u_x + \tfrac{h^2}{2} u_{xx} \pm \tfrac{h^3}{6} u_{xxx} + O(h^4) \),
           where \( O(h^4) \) ("order \( h^4 \)") means terms that shrink at least as
           fast as \( h^4 \). Subtracting and adding the two expansions, as worked
           out step by step below, gives
@@ -209,7 +209,7 @@
           The errors for four spacings. Each time \( h \) shrinks by a factor,
           the forward error shrinks by the same factor and the central error
           by its square; the "predicted" column is the leading error term
-          \( \tfrac{h^2}{6}\,\partial^3 u/\partial x^3 = -\tfrac{h^2}{6}\cos 1 \) from
+          \( \tfrac{h^2}{6}\,\partial^3 u/\partial x^3 \) \( = -\tfrac{h^2}{6}\cos 1 \) from
           the derivation, which matches almost exactly.
         </p>
         <div class="table-wrap">
@@ -260,7 +260,7 @@
         <p class="lead">
           On a square grid with spacing \( h \), the five-point formula for the
           Laplacian turns Poisson's equation at each interior point into
-          \( \varphi_{\text{right}} + \varphi_{\text{left}} + \varphi_{\text{up}} + \varphi_{\text{down}} - 4 \varphi = -h^2 \rho \),
+          \( \varphi_{\text{right}} \) \( + \varphi_{\text{left}} \) \( + \varphi_{\text{up}} \) \( + \varphi_{\text{down}} - 4 \varphi \) \( = -h^2 \rho \),
           that is,
         </p>
         <div class="math-center">
@@ -397,12 +397,12 @@
         <p class="lead">
           The simplest scheme, called <b>explicit</b> (forward in time, central
           in space), steps
-          \( u_i^{n+1} = u_i^n + r\, (u_{i+1}^n - 2u_i^n + u_{i-1}^n) \) with
+          \( u_i^{n+1} \) \( = u_i^n + r\, (u_{i+1}^n - 2u_i^n + u_{i-1}^n) \) with
           \( r = \alpha \Delta t / h^2 \). Is it <b>stable</b>, meaning errors do
           not grow? Try a single wiggle \( u_i^n = G^n e^{\mathrm{i} k x_i} \),
           where \( \mathrm{i} = \sqrt{-1} \), \( k \) is its wavenumber and
           \( G \) the factor it is multiplied by each step. Substituting, and
-          using \( e^{\mathrm{i}kh} + e^{-\mathrm{i}kh} - 2 = -4 \sin^2(kh/2) \),
+          using \( e^{\mathrm{i}kh} + e^{-\mathrm{i}kh} - 2 \) \( = -4 \sin^2(kh/2) \),
           gives
         </p>
         <div class="math-center">
@@ -410,7 +410,7 @@
         </div>
         <p class="lead">
           Step by step: put \( u_i^n = G^n e^{\mathrm{i}kx_i} \) into the update
-          (so \( u_{i\pm1}^n = G^n e^{\mathrm{i}kx_i} e^{\pm \mathrm{i}kh} \), since
+          (so \( u_{i\pm1}^n \) \( = G^n e^{\mathrm{i}kx_i} e^{\pm \mathrm{i}kh} \), since
           \( x_{i\pm1} = x_i \pm h \)), and divide every term by
           \( G^n e^{\mathrm{i}kx_i} \):
         </p>
@@ -418,7 +418,7 @@
           $$ G = 1 + r\,\big(e^{\mathrm{i}kh} - 2 + e^{-\mathrm{i}kh}\big) = 1 + r\,\big(2\cos kh - 2\big) = 1 - 4r\sin^2\!\left(\frac{kh}{2}\right), $$
         </div>
         <p class="lead">
-          using \( e^{\mathrm{i}\theta} + e^{-\mathrm{i}\theta} = 2\cos\theta \) and
+          using \( e^{\mathrm{i}\theta} + e^{-\mathrm{i}\theta} \) \( = 2\cos\theta \) and
           \( \cos\theta = 1 - 2\sin^2(\theta/2) \).
           The wiggle stays bounded only if \( |G| \le 1 \) for every \( k \). The
           worst case, the fastest zigzag with \( \sin^2 = 1 \), needs
@@ -455,7 +455,7 @@
       <p class="lead">
           <b>The update by hand.</b> Seven points on a rod, ends held at 0, one
           hot point of 100 in the middle. Each step applies
-          \( u_i^{n+1} = u_i^n + r\,(u_{i+1}^n - 2u_i^n + u_{i-1}^n) \) to the five
+          \( u_i^{n+1} \) \( = u_i^n + r\,(u_{i+1}^n - 2u_i^n + u_{i-1}^n) \) to the five
           inside points. Pick \( r \):
         </p>
         <div class="viz-box">
@@ -472,7 +472,7 @@
           What the limit means in practice: copper has \( \alpha \approx 1.1 \times 10^{-4} \)
           m²/s. With grid points every millimeter (\( h = 10^{-3} \) m),
           \( r \le \tfrac12 \) requires
-          \( \Delta t \le h^2 / (2\alpha) = 10^{-6} / (2.2 \times 10^{-4}) \approx 4.5 \) ms,
+          \( \Delta t \le h^2 / (2\alpha) \) \( = 10^{-6} / (2.2 \times 10^{-4}) \approx 4.5 \) ms,
           so simulating one minute takes over 13,000 steps. Halve the spacing to
           half a millimeter and the step must fall to 1.1 ms: four times as many
           steps, each over twice as many points.
@@ -515,7 +515,7 @@
         </p>
         <p class="lead">
           The central-difference scheme is
-          \( u_i^{n+1} = 2u_i^n - u_i^{n-1} + C^2 (u_{i+1}^n - 2u_i^n + u_{i-1}^n) \),
+          \( u_i^{n+1} \) \( = 2u_i^n - u_i^{n-1} + C^2 (u_{i+1}^n - 2u_i^n + u_{i-1}^n) \),
           with the <b>Courant number</b> \( C = c\, \Delta t / h \). In one step
           the numerical solution can only gather information from the two
           neighboring points, a distance \( h \) away, while the true solution
@@ -596,7 +596,7 @@
         <p class="lead">
           Without viscosity (\( \nu = 0 \)) it can be solved by following
           <b>characteristics</b>: along a path with \( dx/dt = u \), the chain
-          rule gives \( \frac{d}{dt} u(x(t), t) = u_t + u_x \frac{dx}{dt} = u_t + u u_x = 0 \),
+          rule gives \( \tfrac{d}{dt} u(x(t), t) \) \( = u_t + u_x \tfrac{dx}{dt} \) \( = u_t + u u_x \) \( = 0 \),
           so \( u \) stays constant and each path is a straight line whose speed
           is its own height. Tall parts of the wave move faster than low parts,
           so the back of every slope catches up with the front. Starting from
@@ -727,14 +727,14 @@
         </div>
         <div class="exercises">
           <p class="lead"><b>Check yourself</b></p>
-          <details><summary>Classify \( \frac{\partial^2 u}{\partial x^2} + 4\frac{\partial^2 u}{\partial x \partial y} + 4\frac{\partial^2 u}{\partial y^2} = 0 \).</summary>
+          <details><summary>Classify \( \tfrac{\partial^2 u}{\partial x^2} \) \( + 4\tfrac{\partial^2 u}{\partial x \partial y} \) \( + 4\tfrac{\partial^2 u}{\partial y^2} \) \( = 0 \).</summary>
             <p>\( A = 1, B = 4, C = 4 \): \( B^2 - 4AC = 16 - 16 = 0 \), so it is <b>parabolic</b>.</p></details>
-          <details><summary>The Tricomi equation \( y\,\frac{\partial^2 u}{\partial x^2} + \frac{\partial^2 u}{\partial y^2} = 0 \) models air flow near the speed of sound. What type is it?</summary>
+          <details><summary>The Tricomi equation \( y\,\tfrac{\partial^2 u}{\partial x^2} + \tfrac{\partial^2 u}{\partial y^2} \) \( = 0 \) models air flow near the speed of sound. What type is it?</summary>
             <p>\( A = y, B = 0, C = 1 \): \( B^2 - 4AC = -4y \). It is <b>elliptic</b> where \( y > 0 \) and <b>hyperbolic</b> where \( y < 0 \): the type changes inside the domain, like flow that is subsonic in one region and supersonic in another.</p></details>
           <details><summary>Sound in air (c = 340 m/s) on a grid with h = 1 cm: what is the largest stable time step for the explicit wave scheme?</summary>
             <p>\( C = c\,\Delta t/h \le 1 \) gives \( \Delta t \le h/c = 0.01/340 \approx 29 \) microseconds.</p></details>
           <details><summary>Heat with α = 1, h = 0.01 and Δt = 0.00004. Stable?</summary>
-            <p>\( r = \alpha \Delta t / h^2 = 0.00004 / 0.0001 = 0.4 \le 0.5 \): stable. With Δt = 0.00006, r = 0.6 and it blows up.</p></details>
+            <p>\( r \) \( = \alpha \Delta t / h^2 \) \( = 0.00004 / 0.0001 \) \( = 0.4 \le 0.5 \): stable. With Δt = 0.00006, r = 0.6 and it blows up.</p></details>
           <details><summary>A shock in Burgers' equation has u = 3 behind it and u = 1 ahead. How fast does it move?</summary>
             <p>\( s = (u_L + u_R)/2 = (3 + 1)/2 = 2 \).</p></details>
         </div>

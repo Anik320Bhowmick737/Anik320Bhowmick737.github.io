@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Regression Discontinuity & Synthetic Control | AI Notes</title>
+    <meta name="description" content="Regression discontinuity and synthetic control from first principles: sharp and fuzzy designs, continuity and the effect at the cutoff, local linear regression and bandwidth choice, manipulation and covariate checks, synthetic control weights fitted on the pre-treatment period, and placebo inference, with live simulations." />
+    <meta property="og:title" content="Regression Discontinuity & Synthetic Control | AI Beyond the Surface" />
+    <meta property="og:description" content="A sharp rule creates a natural experiment at its cutoff; a weighted blend of untreated units can stand in for a single treated one." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>RD & Synthetic Control</h2>
+      <a href="#rd" class="nav">Regression Discontinuity</a>
+      <a href="#estimate" class="nav">Estimating the Jump</a>
+      <a href="#fuzzy" class="nav">Fuzzy Designs</a>
+      <a href="#checks" class="nav">Checking an RD</a>
+      <a href="#synth" class="nav">Synthetic Control</a>
+      <a href="#inference" class="nav">Placebo Inference</a>
+      <a href="#practice" class="nav">In Practice</a>
+      <a href="../index.html#estimation" class="nav back-link">← All Causal Inference</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Causal Inference</a>
+        <span>›</span>
+        <a href="../index.html#estimation">Estimation</a>
+        <span>›</span>
+        <span>RD & Synthetic Control</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="rd" class="section has-note">
+        <h1>Regression Discontinuity</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Treatment assigned by a rule: score above a cutoff</li>
+            <li>Running variable X, cutoff c, T = 1 if X ≥ c</li>
+            <li>People just above and just below are comparable</li>
+            <li>Effect = jump in E[Y | X] at the cutoff</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Many decisions follow a threshold rule: a scholarship for exam scores of 60 or more, a credit offer for scores above 700, extra classes for schools with more than 40 pupils per grade. The variable that decides is called the <b>running variable</b> (or score) \( X \), the threshold the <b>cutoff</b> \( c \). In a <b>sharp</b> design the rule is followed exactly: \( T = 1 \) if \( X \ge c \) and \( T = 0 \) otherwise.
+        </p>
+        <p class="lead">
+          Treatment is then completely determined by \( X \), so there is no overlap at all: every treated person has a higher score than every untreated one, and the methods of earlier chapters cannot compare like with like. But a student who scored 60.1 and one who scored 59.9 are nearly identical in everything except the scholarship. The small, partly random difference in score decides treatment. That is a local randomized experiment, and <b>regression discontinuity</b> (RD) exploits it.
+        </p>
+        <p class="lead">
+          To state it exactly, let \( \mu_1(x) = E[Y(1) \mid X = x] \) and \( \mu_0(x) = E[Y(0) \mid X = x] \) be the average potential outcomes of people with score \( x \). Above the cutoff everyone is treated, so the observed average is \( E[Y \mid X = x] = \mu_1(x) \) for \( x \ge c \); below it, \( E[Y \mid X = x] = \mu_0(x) \). The key assumption is <b>continuity</b>: \( \mu_0 \) and \( \mu_1 \) have no jump at \( c \). Nothing else special happens at the cutoff, so had nobody been treated, average outcomes would pass smoothly through it. Then the limit of the observed average from the right is \( \mu_1(c) \) and from the left is \( \mu_0(c) \), and
+        </p>
+        <div class="math-center">
+          $$ \tau_{\text{RD}} = \lim_{x \downarrow c} E[Y \mid X = x] - \lim_{x \uparrow c} E[Y \mid X = x] = \mu_1(c) - \mu_0(c) = E[Y(1) - Y(0) \mid X = c] . $$
+        </div>
+        <p class="lead">
+          The estimand is the average effect for people <i>at</i> the cutoff. That is RD's strength (identification rests on a transparent, mostly testable assumption) and its limit: it says nothing directly about people far from the threshold.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="estimate" class="section has-note">
+        <h1>Estimating the Jump</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Fit a line on each side, close to the cutoff</li>
+            <li>Local linear regression with a kernel and a bandwidth h</li>
+            <li>Bandwidth: bias (wide) against variance (narrow)</li>
+            <li>Avoid high-order global polynomials</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The limits must be estimated from data near, but not exactly at, the cutoff. The standard method is <b>local linear regression</b>: on each side separately, fit a straight line using only points within a <b>bandwidth</b> \( h \) of the cutoff, weighting points closer to \( c \) more. On the right side this solves
+        </p>
+        <div class="math-center">
+          $$ (\hat a_+, \hat b_+) = \arg\min_{a, b} \sum_{i:\, c \le x_i < c + h} K\!\left(\frac{x_i - c}{h}\right) \big(y_i - a - b\,(x_i - c)\big)^2 , $$
+        </div>
+        <p class="lead">
+          where \( K \) is a <b>kernel</b>, a weight that decreases with distance; the triangular kernel \( K(u) = 1 - |u| \) is usual. The intercept \( \hat a_+ \) is the fitted value at \( x = c \). Doing the same on the left gives \( \hat a_- \), and \( \hat\tau = \hat a_+ - \hat a_- \). A line, rather than a flat average, matters because at the edge of the data a flat average is biased by any slope: the points used sit on one side of \( c \), on average about \( h/2 \) away.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: a scholarship cutoff</p>
+          <p class="lead">Scholarships go to exam scores of 60 or more; the outcome is next year's grade. Within 10 points of the cutoff, the fitted line below is \( \hat y = 30 + 0.36\,x \) and above is \( \hat y = 28 + 0.45\,x \). At \( x = 60 \): below, \( 30 + 0.36 \times 60 = 51.6 \); above, \( 28 + 0.45 \times 60 = 55.0 \). Estimated effect at the cutoff: \( 55.0 - 51.6 = 3.4 \) points. A comparison of average grades between scores 55–59 and 60–64 would instead include the rise of the line over those five points, about \( 0.4 \times 5 = 2 \) extra points of slope.</p>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">700 simulated people with a curved outcome and a jump of 0.5 at the cutoff. Left: the data (grey points are outside the window) and the fit. Right: the local estimate as the bandwidth changes.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">estimator</span><button class="pill-btn active" data-rdk="local">local linear</button><button class="pill-btn" data-rdk="mean">difference in means</button><button class="pill-btn" data-rdk="global1">global linear</button><button class="pill-btn" data-rdk="global4">global quartic</button></span></div>
+          <div class="slider-row"><label for="rdH">bandwidth h: <b id="rdHv"></b></label><input type="range" id="rdH" min="0.08" max="1" step="0.02" value="0.4" /></div>
+          <div class="viz-row one"><div id="rdPlot" style="min-height:400px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="rdOut"></span></p>
+        </div>
+        <p class="lead">
+          The bandwidth trades bias against variance. A wide window uses more data (smaller standard error) but lets curvature away from the cutoff bend the fitted lines; a narrow one is nearly unbiased but noisy. Data-driven choices minimize the estimated mean squared error (Imbens and Kalyanaraman, 2012), and because that choice leaves some bias, confidence intervals should be <b>robust bias-corrected</b> (Calonico, Cattaneo and Titiunik, 2014), as implemented in the rdrobust software. Fitting one high-degree polynomial to all the data, once common, is discouraged: it gives large, erratic weight to points far from the cutoff and produces misleadingly narrow intervals (Gelman and Imbens, 2019).
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="fuzzy" class="section has-note">
+        <h1>Fuzzy Designs</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>The cutoff changes the probability of treatment, not treatment itself</li>
+            <li>Fuzzy RD = instrumental variables at the cutoff</li>
+            <li>Effect = jump in Y / jump in P(T = 1)</li>
+            <li>Estimates the effect for compliers at the cutoff</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Often the rule is not followed exactly: some eligible students decline the scholarship, some ineligible ones get one through an appeal. The probability of treatment still jumps at the cutoff, from \( p_- \) to \( p_+ \), but not from 0 to 1. This is a <b>fuzzy</b> design. Crossing the cutoff then acts as an instrument for treatment, exactly as in the Instrumental Variables chapter, but only locally: the Wald ratio becomes
+        </p>
+        <div class="math-center">
+          $$ \tau_{\text{fuzzy}} = \frac{\lim_{x \downarrow c} E[Y \mid X = x] - \lim_{x \uparrow c} E[Y \mid X = x]}{\lim_{x \downarrow c} E[T \mid X = x] - \lim_{x \uparrow c} E[T \mid X = x]} . $$
+        </div>
+        <p class="lead">
+          Under continuity and monotonicity (crossing the cutoff never makes anyone less likely to be treated) this is the average effect among <b>compliers at the cutoff</b>: people near \( c \) whose treatment is decided by which side they land on (Hahn, Todd and van der Klaauw, 2001). Both jumps are estimated by local linear regression with the same bandwidth, which is the same as 2SLS within the window.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: scholarship take-up</p>
+          <p class="lead">Just below 60, 10% of students receive a scholarship (through appeals); just above, 70% do (some decline). Next year's grade jumps by 1.8 points at the cutoff. Fuzzy RD: \( 1.8/(0.70 - 0.10) = 1.8/0.6 = 3 \) points for the students whose scholarship depended on the cutoff. The sharp estimate 1.8 would understate it, because 40% of students on each side are treated the same either way.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="checks" class="section has-note">
+        <h1>Checking an RD</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Manipulation: do people sort across the cutoff?</li>
+            <li>Density test: no pile-up just above</li>
+            <li>Covariates should not jump at the cutoff</li>
+            <li>Placebo cutoffs and donut RD</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Continuity fails if people can <b>precisely control</b> which side of the cutoff they land on. If teachers re-grade borderline exams upward, students just above 60 include those whom teachers chose to help, and they may differ from those left just below. Imprecise control is fine: students can study harder, but they cannot pick a score of exactly 60.1. Precise manipulation leaves traces that can be checked:
+        </p>
+        <ul>
+          <li><b>Density test:</b> the number of people per score value should be smooth through the cutoff. A pile-up just above with a hole just below means scores were moved (McCrary, 2008; Cattaneo, Jansson and Ma, 2020).</li>
+          <li><b>Covariate continuity:</b> characteristics fixed before the score (prior grades, age) should not jump at the cutoff, just as covariates are balanced in a randomized experiment. Run the RD with each covariate as the outcome; any jump is a warning.</li>
+          <li><b>Placebo cutoffs:</b> estimating the jump at fake thresholds (say 50 and 70) should find nothing.</li>
+          <li><b>Donut RD:</b> dropping the few observations closest to the cutoff, where manipulation would be concentrated, should not change the answer much.</li>
+        </ul>
+        <div class="viz-box">
+          <p class="viz-caption">4,000 simulated exam scores with a scholarship cutoff at 60. Left: how many people got each score. Right: the average prior grade, a covariate that the scholarship cannot affect.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">scores</span><button class="pill-btn active" data-mcm="none">honest grading</button><button class="pill-btn" data-mcm="bunch">borderline exams nudged up</button></span></div>
+          <div class="viz-row one"><div id="mcPlot" style="min-height:360px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="mcOut"></span></p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="synth" class="section has-note">
+        <h1>Synthetic Control</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>One treated unit (a state, a country, a market), many untreated ones</li>
+            <li>Build a weighted average of untreated units that tracks it before treatment</li>
+            <li>Weights: nonnegative and summing to 1 (no extrapolation)</li>
+            <li>Effect = treated minus synthetic, after treatment</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Difference-in-differences needs a control group whose untreated trend matches the treated one. When the treated unit is a single state or country, often no single comparison unit tracks it well, and the average of all others tracks it worse. <b>Synthetic control</b> (Abadie and Gardeazabal, 2003; Abadie, Diamond and Hainmueller, 2010) builds a better comparison: a weighted average of untreated <b>donor</b> units, with weights chosen so that the blend reproduces the treated unit's path before treatment.
+        </p>
+        <p class="lead">
+          Let unit 1 be treated from period \( T_0 \) onward, units \( j = 2, \dots, J + 1 \) be donors, and \( Y_{jt} \) the outcome of unit \( j \) in period \( t \). Choose weights \( \mathbf{w} = (w_2, \dots, w_{J+1}) \) to solve
+        </p>
+        <div class="math-center">
+          $$ \hat{\mathbf{w}} = \arg\min_{\mathbf{w}} \sum_{t < T_0} \Big(Y_{1t} - \sum_{j=2}^{J+1} w_j Y_{jt}\Big)^2 \quad \text{subject to } w_j \ge 0,\ \sum_{j} w_j = 1 , $$
+        </div>
+        <p class="lead">
+          and estimate the effect in each later period by the gap \( \hat\alpha_t = Y_{1t} - \sum_j \hat w_j Y_{jt} \) for \( t \ge T_0 \). (The original method matches pre-treatment averages of predictor variables as well as outcomes, with an importance weight for each predictor; matching the outcome path itself is the core idea.) The constraints make the synthetic unit a <b>convex combination</b> of real units: it can only interpolate between donors, never extrapolate beyond them, and the solution usually puts weight on only a few donors, which makes it easy to inspect and criticize.
+        </p>
+        <p class="lead">
+          The weights can be found by <b>projected gradient descent</b>: take a gradient step on the squared error, then map the result back to the nearest point satisfying the constraints (the <b>probability simplex</b>), by subtracting a common threshold from every weight and setting negative ones to zero. Why it should work: if each unit's outcome is driven by a few common factors with unit-specific loadings (a <b>factor model</b>), a blend that tracks the treated unit over a long pre-period must have nearly the same loadings, and so keeps tracking it afterwards in the absence of treatment.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: two donors</p>
+          <p class="lead">The treated unit's outcomes in two pre-periods are 10 and 12. Donor A: 8, 10; donor B: 14, 15. Weight \( w \) on A and \( 1 - w \) on B: matching period 1 needs \( 8w + 14(1 - w) = 10 \), so \( w = 2/3 \). Check period 2: \( \tfrac{2}{3} \times 10 + \tfrac{1}{3} \times 15 \) \( = 11.67 \), close to 12. After treatment, the treated unit shows 11, donor A 12, donor B 18. Synthetic: \( \tfrac{2}{3} \times 12 + \tfrac{1}{3} \times 18 = 14 \). Estimated effect: \( 11 - 14 = -3 \).</p>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">One treated unit and 20 donors over 30 years; treatment starts in 2011 (dotted line) and lowers the outcome by a growing amount. Bottom: the donor weights. Press the button to fit the weights by projected gradient descent.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">view</span><button class="pill-btn active" data-scv="paths">trajectories</button><button class="pill-btn" data-scv="gaps">placebo gaps</button></span><button class="pill-btn" id="scRun">▶ Fit weights</button></div>
+          <div class="viz-row one"><div id="scPlot" style="min-height:560px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="scOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: tobacco control in California</p>
+          <p class="lead">In 1988 California passed Proposition 99, raising the cigarette tax by 25 cents a pack and funding anti-smoking campaigns. The synthetic California built from 38 other states put its weight on roughly five of them (Utah, Nevada, Montana, Colorado and Connecticut) and matched California's per-capita cigarette sales closely from 1970 to 1988. By 2000, actual sales were about 26 packs per person per year below the synthetic control.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="inference" class="section has-note">
+        <h1>Placebo Inference</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>One treated unit: no ordinary standard errors</li>
+            <li>Pretend each donor was treated and refit</li>
+            <li>Compare the treated gap with the placebo gaps</li>
+            <li>Ratio of post- to pre-period fit error, ranked</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          With a single treated unit, sampling-based standard errors do not apply. Synthetic control uses <b>placebo</b> (permutation) inference instead: apply the same method to each donor as if it had been treated in \( T_0 \), using the other donors to build its synthetic control. If the treated unit's post-treatment gap is unusual compared with these placebo gaps, the effect is unlikely to be chance.
+        </p>
+        <p class="lead">
+          Because some donors are hard to fit at all, gaps are scaled by pre-treatment fit. For each unit compute the root mean squared prediction error \( \text{RMSPE} \) \( = \sqrt{\tfrac{1}{n}\sum_t (Y_t - \hat Y_t)^2} \) separately over the pre- and post-treatment periods, and rank units by the ratio post/pre. The permutation p-value is the treated unit's rank divided by the number of units, \( J + 1 \). With 20 donors the smallest possible p-value is \( 1/21 \approx 0.048 \). Switch the figure above to <b>placebo gaps</b> (after fitting) to see this test: the treated unit's gap is the thick line, the grey lines are donors treated as if treated.
+        </p>
+        <p class="lead">
+          Extensions address the method's weak points. When no convex combination fits the pre-period well, the <b>augmented</b> synthetic control corrects the remaining imbalance with an outcome model (Ben-Michael, Feller and Rothstein, 2021), in the doubly robust spirit of the Propensity Scores chapter. <b>Synthetic difference-in-differences</b> (Arkhangelsky and coauthors, 2021) combines unit weights like synthetic control with time weights and the differencing of DiD, and works with several treated units.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="practice" class="section has-note">
+        <h1>In Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>RD: plot binned averages first; report bandwidth, kernel and robust intervals</li>
+            <li>RD: run density, covariate and placebo-cutoff checks</li>
+            <li>Synthetic control: report weights, pre-period fit and placebo results</li>
+            <li>Both answer narrow questions very credibly</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          RD designs are among the most credible observational designs, because the assumption is specific and partly testable. They appear wherever rules have thresholds: test-score cutoffs for scholarships and selective schools (the design was introduced by Thistlethwaite and Campbell in 1960 for merit awards), class-size caps (a maximum of 40 pupils per class in Israel, used by Angrist and Lavy in 1999), age cutoffs for pensions or school entry, close elections decided by a handful of votes, and, in business, credit-score thresholds, loyalty-tier boundaries and eligibility rules for offers. A good RD report starts with a plot of binned average outcomes against the running variable, in which the jump (or its absence) should be visible to the eye, then gives the local estimate with its bandwidth, kernel and robust interval, and the checks.
+        </p>
+        <p class="lead">
+          Synthetic control fits case studies of a single large unit: a policy in one state, a reform in one country, a launch in one market. Its report shows the donor weights (are they plausible comparisons?), the pre-period fit, the post-period gap, and the placebo distribution. Both designs trade breadth for credibility: RD estimates the effect at one threshold, synthetic control for one unit. Extending either to other people or places requires the arguments of the Transportability chapter.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>Local linear fits give 41.2 just below a cutoff and 44.0 just above. What is the sharp RD estimate, and for whom?</summary>
+            <p>\( 44.0 - 41.2 = 2.8 \), the average effect for people whose running variable is at the cutoff.</p></details>
+          <details><summary>Just below a cutoff 20% are treated, just above 60%; the outcome jumps by 2. Fuzzy RD estimate?</summary>
+            <p>\( 2/(0.6 - 0.2) = 5 \), the effect for compliers at the cutoff.</p></details>
+          <details><summary>Why is a density test not needed when the running variable is a person's exact date of birth relative to a school-entry date?</summary>
+            <p>People cannot precisely choose their birth date after the rule exists (apart from rare scheduled births), so there is no precise manipulation; a density check is still cheap and worth doing.</p></details>
+          <details><summary>You halve the bandwidth of a local linear RD. What happens to the standard error, and to the bias?</summary>
+            <p>With half the data the standard error grows by about \( \sqrt 2 \) (more, with kernel weights near the edge); the bias from curvature shrinks roughly fourfold for local linear fits, since it scales with \( h^2 \).</p></details>
+          <details><summary>A synthetic control puts weights 0.5, 0.3, 0.2 on donors whose post-treatment outcomes are 20, 30, 10. The treated unit shows 18. Estimated effect?</summary>
+            <p>Synthetic: \( 10 + 9 + 2 = 21 \); effect \( 18 - 21 = -3 \).</p></details>
+          <details><summary>Why do synthetic control weights have to be nonnegative and sum to 1?</summary>
+            <p>So the synthetic unit stays inside the range of the donors (interpolation, not extrapolation), which guards against fitting the pre-period with an artificial combination that behaves unpredictably later, and keeps the weights sparse and interpretable.</p></details>
+        </div>
+        <p class="takeaway">
+          Regression discontinuity uses a threshold rule: people just above and just below
+          the cutoff are comparable, so the jump in average outcomes at the cutoff is the
+          effect there, provided average potential outcomes are continuous through it.
+          The jump is estimated by local linear regression on each side, with a
+          bandwidth that trades bias against variance and bias-corrected intervals. A
+          fuzzy design, where crossing the cutoff only changes the probability of
+          treatment, is instrumental variables at the cutoff and estimates the effect for
+          compliers there. Manipulation is checked with the density of the running
+          variable, covariate continuity and placebo cutoffs. Synthetic control builds a
+          convex combination of untreated units that tracks a single treated unit before
+          treatment and reads the effect from the gap afterwards; inference comes from
+          refitting with each donor as a placebo and ranking the ratio of post- to
+          pre-treatment fit error.
+        </p>
+        <p class="refs">
+          <b>References:</b> Thistlethwaite &amp; Campbell, "Regression-discontinuity
+          analysis: An alternative to the ex post facto experiment", <i>Journal of
+          Educational Psychology</i> 51, 309–317 (1960); Hahn, Todd &amp; van der Klaauw,
+          "Identification and estimation of treatment effects with a
+          regression-discontinuity design", <i>Econometrica</i> 69, 201–209 (2001); Angrist
+          &amp; Lavy, "Using Maimonides' rule to estimate the effect of class size on
+          scholastic achievement", <i>Quarterly Journal of Economics</i> 114, 533–575
+          (1999); Lee, "Randomized experiments from non-random selection in U.S. House
+          elections", <i>Journal of Econometrics</i> 142, 675–697 (2008); McCrary,
+          "Manipulation of the running variable in the regression discontinuity design: A
+          density test", <i>Journal of Econometrics</i> 142, 698–714 (2008); Imbens &amp;
+          Lemieux, "Regression discontinuity designs: A guide to practice", <i>Journal of
+          Econometrics</i> 142, 615–635 (2008); Imbens &amp; Kalyanaraman, "Optimal
+          bandwidth choice for the regression discontinuity estimator", <i>Review of
+          Economic Studies</i> 79, 933–959 (2012); Calonico, Cattaneo &amp; Titiunik,
+          "Robust nonparametric confidence intervals for regression-discontinuity
+          designs", <i>Econometrica</i> 82, 2295–2326 (2014); Gelman &amp; Imbens, "Why
+          high-order polynomials should not be used in regression discontinuity designs",
+          <i>Journal of Business &amp; Economic Statistics</i> 37, 447–456 (2019);
+          Cattaneo, Jansson &amp; Ma, "Simple local polynomial density estimators",
+          <i>JASA</i> 115, 1449–1455 (2020); Abadie &amp; Gardeazabal, "The economic costs
+          of conflict: A case study of the Basque Country", <i>American Economic
+          Review</i> 93, 113–132 (2003); Abadie, Diamond &amp; Hainmueller, "Synthetic
+          control methods for comparative case studies: Estimating the effect of
+          California's tobacco control program", <i>JASA</i> 105, 493–505 (2010); Abadie,
+          "Using synthetic controls: Feasibility, data requirements, and methodological
+          aspects", <i>Journal of Economic Literature</i> 59, 391–425 (2021); Ben-Michael,
+          Feller &amp; Rothstein, "The augmented synthetic control method", <i>JASA</i> 116,
+          1789–1803 (2021); Arkhangelsky, Athey, Hirshberg, Imbens &amp; Wager, "Synthetic
+          difference-in-differences", <i>American Economic Review</i> 111, 4088–4118
+          (2021); Cunningham, <i>Causal Inference: The Mixtape</i> (2021), chapters 6 and
+          10; Facure, <i>Causal Inference for the Brave and True</i>, chapters 15–16;
+          Angrist &amp; Pischke, <i>Mostly Harmless Econometrics</i> (2009), chapter 6.
+        </p>
+        <nav class="page-nav">
+          <a href="../diff-in-diff/diff-in-diff.html">← Difference-in-Differences</a>
+          <span class="soon">Next: Sensitivity Analysis (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="rdsc.js?v=20270102a"></script>
+  </body>
+</html>

@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Instrumental Variables | AI Notes</title>
+    <meta name="description" content="Instrumental variables from first principles: the three instrumental conditions, the Wald estimator, two-stage least squares, compliance types and the local average treatment effect, weak instruments and the first-stage F statistic, with live simulations." />
+    <meta property="og:title" content="Instrumental Variables: Wald, 2SLS and the LATE | AI Beyond the Surface" />
+    <meta property="og:description" content="When the confounder is unmeasured, find something that moves the treatment as if at random, and use only that variation." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Instrumental Variables</h2>
+      <a href="#idea" class="nav">The Idea</a>
+      <a href="#conditions" class="nav">Three Conditions</a>
+      <a href="#wald" class="nav">The Wald Estimator</a>
+      <a href="#tsls" class="nav">Two-Stage Least Squares</a>
+      <a href="#late" class="nav">Whose Effect? The LATE</a>
+      <a href="#weak" class="nav">Weak Instruments</a>
+      <a href="#practice" class="nav">In Practice</a>
+      <a href="../index.html#estimation" class="nav back-link">← All Causal Inference</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Causal Inference</a>
+        <span>›</span>
+        <a href="../index.html#estimation">Estimation</a>
+        <span>›</span>
+        <span>Instrumental Variables</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="idea" class="section has-note">
+        <h1>The Idea</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Regression and propensity scores need every confounder measured</li>
+            <li>An instrument Z moves the treatment T but has no other route to Y</li>
+            <li>Variation in T caused by Z is free of confounding</li>
+            <li>Effect = (effect of Z on Y) / (effect of Z on T)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Every method so far has assumed <b>no unmeasured confounding</b>: all common causes of the treatment \( T \) and the outcome \( Y \) are in the data, so adjusting for them closes every backdoor path. Often that is not believable. Whether a customer adopts a new feature depends on their motivation, which also drives how much they use the product; whether a patient takes a drug depends on how sick they feel, which also drives recovery. Call such an unmeasured common cause \( U \).
+        </p>
+        <p class="lead">
+          An <b>instrumental variable</b> \( Z \) is a way around \( U \). It is something that pushes people into or out of treatment, the way a coin flip would, but touches the outcome only through the treatment. The classic example is a randomized <b>encouragement</b>: a random half of users receive a nudge to try a feature. Nobody is forced; motivated users may adopt it anyway and unmotivated ones may ignore the nudge. But the nudge itself was assigned at random, so it is independent of motivation, and a nudge cannot change usage except by changing adoption.
+        </p>
+        <p class="lead">
+          The logic then takes two steps. Comparing nudged and un-nudged users is a fair comparison (it is a randomized experiment), so it reveals the causal effect of the nudge on adoption, and the causal effect of the nudge on the outcome. If the nudge affects the outcome only by changing adoption, the second effect is the first effect multiplied by the effect of adoption, so dividing one by the other recovers the effect of adoption. The rest of this chapter makes that precise, shows when it fails, and asks exactly whose effect it is.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="conditions" class="section has-note">
+        <h1>Three Conditions</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Relevance: Z is associated with T</li>
+            <li>Exclusion: Z affects Y only through T</li>
+            <li>Independence: Z shares no causes with Y (as good as random)</li>
+            <li>Only relevance can be checked in the data</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In the causal graph below, \( U \) confounds \( T \) and \( Y \) (dashed: unmeasured). A variable \( Z \) is an instrument when three conditions hold:
+        </p>
+        <ol>
+          <li><b>Relevance:</b> \( Z \) is associated with \( T \), \( \operatorname{Cov}(Z, T) \neq 0 \).</li>
+          <li><b>Exclusion restriction:</b> \( Z \) has no effect on \( Y \) except through \( T \). In the graph, there is no arrow from \( Z \) to \( Y \) and no path from \( Z \) to \( Y \) through anything other than \( T \).</li>
+          <li><b>Independence (exchangeability):</b> \( Z \) shares no common cause with \( Y \); \( Z \) is as good as randomly assigned. In the graph, no arrow into \( Z \) from \( U \).</li>
+        </ol>
+        <p class="lead">
+          In graph terms, the last two say that every path from \( Z \) to \( Y \) goes through \( T \) as a mediator: \( Z \to T \to Y \) is the only open path. Relevance can be checked by regressing \( T \) on \( Z \). The other two cannot be checked from data, because \( U \) is unmeasured: they must be argued from how \( Z \) came about, which is why randomized encouragements and natural lotteries are the most convincing instruments.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Switch between a valid instrument and the three ways it can fail. Each setting is simulated 20 times.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">instrument</span><button class="pill-btn active" data-ivv="valid">valid</button><button class="pill-btn" data-ivv="direct">exclusion fails</button><button class="pill-btn" data-ivv="confounded">independence fails</button><button class="pill-btn" data-ivv="weak">weak relevance</button></span></div>
+          <svg class="svgfig" id="dgSvg" viewBox="0 0 700 262" style="max-width: 720px"></svg>
+          <p class="viz-caption below"><span class="readout" id="dgOut"></span></p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="wald" class="section has-note">
+        <h1>The Wald Estimator</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Binary instrument: compare the two Z groups</li>
+            <li>Numerator: effect of Z on Y (intention to treat)</li>
+            <li>Denominator: effect of Z on T (first stage)</li>
+            <li>Ratio: effect of T on Y, if effects are the same for everyone</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Start with a binary instrument (nudged or not) and, for now, a simple outcome model in which the treatment has the same effect \( \beta \) for everyone:
+        </p>
+        <div class="math-center">
+          $$ Y = \alpha + \beta T + \gamma U + \varepsilon , $$
+        </div>
+        <p class="lead">
+          where \( U \) is the unmeasured confounder, \( \gamma \) its effect on \( Y \), and \( \varepsilon \) other noise unrelated to \( Z \). Take the average of \( Y \) in each \( Z \) group and subtract. The constant \( \alpha \) cancels:
+        </p>
+        <div class="math-center">
+          $$ E[Y \mid Z = 1] - E[Y \mid Z = 0] = \beta\,\big(E[T \mid Z = 1] - E[T \mid Z = 0]\big) + \gamma\,\big(E[U \mid Z = 1] - E[U \mid Z = 0]\big) + \big(E[\varepsilon \mid Z = 1] - E[\varepsilon \mid Z = 0]\big) . $$
+        </div>
+        <p class="lead">
+          Independence says \( Z \) is unrelated to \( U \), so the \( U \) term is zero. Exclusion says \( Z \) enters \( Y \) only through \( T \), which is why the model has no \( Z \) term and the noise difference is zero too. What remains can be solved for \( \beta \) as long as the denominator is not zero, which is relevance:
+        </p>
+        <div class="math-center">
+          $$ \beta = \frac{E[Y \mid Z = 1] - E[Y \mid Z = 0]}{E[T \mid Z = 1] - E[T \mid Z = 0]} . $$
+        </div>
+        <p class="lead">
+          This is the <b>Wald estimand</b> (Wald, 1940); replacing expectations by sample averages gives the <b>Wald estimator</b>. The numerator is the <b>intention-to-treat</b> (ITT) effect, the effect of being encouraged; the denominator is the <b>first stage</b>, how much encouragement raises the share treated. Because the denominator is at most 1, the IV estimate is always larger in magnitude than the ITT: the ITT dilutes the effect over people whom the nudge did not move.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: a nudge to use a feature</p>
+          <p class="lead">1,000 users; half get a push notification. Among the nudged, 60% start using the feature and they average 52 minutes a week in the app; among the others, 20% use it and they average 44 minutes. ITT: \( 52 - 44 = 8 \) minutes. First stage: \( 0.6 - 0.2 = 0.4 \). Wald: \( 8/0.4 = 20 \) minutes per week for each user whom the nudge turned into a feature user. Comparing users with non-users directly would mix that 20 with the extra minutes that motivated users spend anyway.</p>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">1,000 simulated users, half nudged (true effect of the feature: 20 minutes). The slider sets how strongly unmeasured motivation drives both adoption and usage.</p>
+          <div class="slider-row"><label for="wdU">motivation (confounding): <b id="wdUv"></b></label><input type="range" id="wdU" min="0" max="1.5" step="0.1" value="0.8" /></div>
+          <div class="viz-row one"><div id="wdPlot" style="min-height:360px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="wdOut"></span></p>
+        </div>
+        <p class="lead">
+          The green line connects the two group averages. Its slope, rise over run, is exactly the Wald ratio: moving from the control group to the nudged group raises the treated share by the run and the outcome by the rise. However strong the confounding, the two group averages stay on a line of slope 20, because the groups differ only in the nudge.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="tsls" class="section has-note">
+        <h1>Two-Stage Least Squares</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Continuous instrument: β = Cov(Z, Y) / Cov(Z, T)</li>
+            <li>Stage 1: predict T from Z; Stage 2: regress Y on the prediction</li>
+            <li>Extends to covariates and several instruments</li>
+            <li>Standard errors must account for stage 1</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          When \( Z \) is continuous, the same algebra works with covariances. Recall \( \operatorname{Cov}(A, B) = E[(A - E[A])(B - E[B])] \), which is additive and pulls out constants. Take the covariance of both sides of the outcome model with \( Z \):
+        </p>
+        <div class="math-center">
+          $$ \operatorname{Cov}(Z, Y) = \beta\,\operatorname{Cov}(Z, T) + \gamma\,\operatorname{Cov}(Z, U) + \operatorname{Cov}(Z, \varepsilon) = \beta\,\operatorname{Cov}(Z, T) , $$
+        </div>
+        <p class="lead">
+          since independence makes the last two covariances zero. Hence
+        </p>
+        <div class="math-center">
+          $$ \beta = \frac{\operatorname{Cov}(Z, Y)}{\operatorname{Cov}(Z, T)} . $$
+        </div>
+        <p class="lead">
+          For binary \( Z \) this reduces to the Wald ratio. Compare ordinary regression, whose slope is \( \operatorname{Cov}(T, Y)/\operatorname{Var}(T) \) \( = \beta + \gamma\,\operatorname{Cov}(T, U)/\operatorname{Var}(T) \): it carries a bias term because \( T \) is correlated with \( U \).
+        </p>
+        <p class="lead">
+          The same estimate arises from two regressions, which is where the name <b>two-stage least squares</b> (2SLS) comes from. <b>Stage 1:</b> regress \( T \) on \( Z \) and keep the fitted values \( \hat T = \hat\pi_0 + \hat\pi_1 Z \). <b>Stage 2:</b> regress \( Y \) on \( \hat T \). The slope is \( \operatorname{Cov}(\hat T, Y)/\operatorname{Var}(\hat T) \) \( = \hat\pi_1 \operatorname{Cov}(Z, Y)/(\hat\pi_1^2 \operatorname{Var}(Z)) \), and since \( \hat\pi_1 \) \( = \operatorname{Cov}(Z, T)/\operatorname{Var}(Z) \), this equals \( \operatorname{Cov}(Z, Y)/\operatorname{Cov}(Z, T) \). Stage 1 throws away the part of \( T \) driven by \( U \) and keeps only the part driven by \( Z \).
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: four people</p>
+          <p class="lead">\( Z = (0, 0, 1, 1) \), \( T = (1, 3, 3, 5) \), \( Y = (2, 8, 6, 10) \). Means: \( \bar Z = 0.5 \), \( \bar T = 3 \), \( \bar Y = 6.5 \). Deviations: \( Z \): \( (-0.5, -0.5, 0.5, 0.5) \); \( T \): \( (-2, 0, 0, 2) \); \( Y \): \( (-4.5, 1.5, -0.5, 3.5) \). \( \operatorname{Cov}(Z, T) = (1 + 0 + 0 + 1)/4 = 0.5 \); \( \operatorname{Cov}(Z, Y) \) \( = (2.25 - 0.75 - 0.25 + 1.75)/4 \) \( = 0.75 \). IV: \( 0.75/0.5 = 1.5 \). Check with Wald: \( Z = 1 \) averages \( T = 4 \), \( Y = 8 \); \( Z = 0 \) averages \( T = 2 \), \( Y = 5 \); \( (8 - 5)/(4 - 2) = 1.5 \). Ordinary regression: \( \operatorname{Cov}(T, Y) = (9 + 0 + 0 + 7)/4 = 4 \), \( \operatorname{Var}(T) = 8/4 = 2 \), slope \( 2 \).</p>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">1,000 simulated people with a continuous instrument (true effect 1). Step through the two stages; the slider sets the strength of the unmeasured confounder.</p>
+          <div class="slider-row"><label for="tsU">confounding: <b id="tsUv"></b></label><input type="range" id="tsU" min="0" max="1.5" step="0.1" value="1" /></div>
+          <div class="ctrl-row"><button class="pill-btn" id="tsNext">▶ Next stage</button></div>
+          <div class="viz-row one"><div id="tsPlot" style="min-height:380px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="tsOut"></span></p>
+        </div>
+        <p class="lead">
+          With covariates \( X \) (measured confounders of \( Z \) and \( Y \), or just precision variables), both stages include them. In matrix form, with \( \mathbf{W} \) the matrix of regressors (treatment plus covariates) and \( \mathbf{Z} \) the matrix of instruments plus covariates, the estimator is \( \hat{\boldsymbol\beta} \) \( = (\mathbf{W}^\top \mathbf{P} \mathbf{W})^{-1} \mathbf{W}^\top \mathbf{P}\, \mathbf{y} \), where \( \mathbf{P} \) \( = \mathbf{Z}(\mathbf{Z}^\top \mathbf{Z})^{-1}\mathbf{Z}^\top \) projects onto the instruments. One practical warning: running stage 2 by hand gives wrong standard errors, because it treats \( \hat T \) as known data. Use an IV routine, which computes residuals with the actual \( T \).
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="late" class="section has-note">
+        <h1>Whose Effect? The LATE</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Potential treatments T(0), T(1): what a person does without and with encouragement</li>
+            <li>Four types: compliers, always-takers, never-takers, defiers</li>
+            <li>With no defiers (monotonicity), Wald = effect among compliers</li>
+            <li>The LATE may differ from the ATE</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The derivation above assumed the effect \( \beta \) is the same for everyone. Drop that. For each person define <b>potential treatments</b> \( T(1) \) and \( T(0) \): whether they would take the treatment if encouraged and if not (the same idea as potential outcomes, applied to the treatment). This sorts people into four types:
+        </p>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>type</th><th>T(0)</th><th>T(1)</th><th>behavior</th></tr></thead><tbody><tr><td>complier</td><td>0</td><td>1</td><td>takes it only when encouraged</td></tr><tr><td>always-taker</td><td>1</td><td>1</td><td>takes it either way</td></tr><tr><td>never-taker</td><td>0</td><td>0</td><td>never takes it</td></tr><tr><td>defier</td><td>1</td><td>0</td><td>does the opposite of the encouragement</td></tr></tbody></table></div>
+        <p class="lead">
+          Types are never observed: a treated, encouraged person could be a complier or an always-taker. Now add <b>monotonicity</b>: there are no defiers (encouragement never discourages anyone). Let \( \pi_c, \pi_a, \pi_n \) be the shares of compliers, always-takers and never-takers. Because \( Z \) is randomized, each type is equally represented in both \( Z \) groups, so each difference of group means is a share-weighted sum over types. For the first stage, only compliers change their treatment:
+        </p>
+        <div class="math-center">
+          $$ E[T \mid Z = 1] - E[T \mid Z = 0] = \pi_c (1 - 0) + \pi_a (1 - 1) + \pi_n (0 - 0) = \pi_c . $$
+        </div>
+        <p class="lead">
+          For the ITT, exclusion means \( Z \) changes a person's outcome only by changing their treatment. Always-takers and never-takers get the same treatment in both groups, so their outcomes do not change; compliers switch from \( Y(0) \) to \( Y(1) \):
+        </p>
+        <div class="math-center">
+          $$ E[Y \mid Z = 1] - E[Y \mid Z = 0] = \pi_c\, E\big[Y(1) - Y(0) \mid \text{complier}\big] . $$
+        </div>
+        <p class="lead">
+          Dividing the two,
+        </p>
+        <div class="math-center">
+          $$ \frac{E[Y \mid Z = 1] - E[Y \mid Z = 0]}{E[T \mid Z = 1] - E[T \mid Z = 0]} = E\big[Y(1) - Y(0) \mid \text{complier}\big] = \text{LATE} . $$
+        </div>
+        <p class="lead">
+          This is the <b>local average treatment effect</b> theorem (Imbens and Angrist, 1994; Angrist, Imbens and Rubin, 1996): under relevance, exclusion, independence and monotonicity, IV estimates the average effect among compliers, whatever the effects of other people. It is "local" because compliers are defined by this particular instrument: a different nudge would move different people and could give a different answer.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: compliers, always-takers and never-takers</p>
+          <p class="lead">40% compliers with effect 10, 30% always-takers with effect 2, 30% never-takers with effect 0. First stage: \( 0.4 \). ITT: only compliers change, \( 0.4 \times 10 = 4 \). Wald: \( 4/0.4 = 10 \), the complier effect. The ATE is \( 0.4 \times 10 + 0.3 \times 2 + 0.3 \times 0 = 4.6 \). The IV estimate is right, but about compliers, not about everyone.</p>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">200 simulated people colored by their (normally hidden) type. Assign the encouragement by coin flip and see who ends up treated.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">population</span><button class="pill-btn active" data-ltm="mono">no defiers</button><button class="pill-btn" data-ltm="defiers">15% defiers</button></span><button class="pill-btn" id="ltRun">▶ Assign</button></div>
+          <svg class="svgfig" id="ltSvg" viewBox="0 0 760 206" style="max-width: 800px"></svg>
+          <p class="viz-caption below"><span class="readout" id="ltOut"></span></p>
+        </div>
+        <p class="lead">
+          With defiers, the first stage becomes \( \pi_c - \pi_d \) and the ITT \( \pi_c \tau_c - \pi_d \tau_d \), where \( \pi_d \) and \( \tau_d \) are the defiers' share and effect and \( \tau_c \) the compliers' effect. In the 15% setting, \( (0.35 \times 10 - 0.15 \times (-5))/(0.35 - 0.15) \) \( = 4.25/0.2 \) \( = 21.25 \): larger than anyone's effect. Monotonicity is what rules this out.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="weak" class="section has-note">
+        <h1>Weak Instruments</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A tiny first stage makes the ratio unstable</li>
+            <li>Weak-IV estimates are biased towards ordinary regression</li>
+            <li>First-stage F statistic: below 10 is a warning sign</li>
+            <li>Use weak-IV-robust confidence intervals</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The IV estimate divides by the first stage. If \( Z \) barely moves \( T \), the denominator is close to zero and small chance correlations between \( Z \) and \( U \) in the sample are amplified. Worse than noisy, the estimate is <b>biased towards the ordinary regression estimate</b>: when the real signal in stage 1 is small, the fitted \( \hat T \) is mostly the chance part of \( T \) that happens to line up with \( Z \), which still contains \( U \).
+        </p>
+        <p class="lead">
+          The standard diagnostic is the <b>first-stage F statistic</b>, the squared t-statistic of \( Z \) in the stage-1 regression (with one instrument). Roughly, the bias of 2SLS relative to the bias of regression is about \( 1/F \). The traditional rule of thumb, from Staiger and Stock (1997), treats \( F < 10 \) as weak. More recent work shows that ordinary t-tests on the IV estimate need a much larger \( F \) (over 100) to have their stated error rate, so confidence intervals designed to stay valid with weak instruments (Anderson–Rubin intervals) are the safer default.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">300 simulated studies of 500 people each (true effect 1). The slider sets how strongly Z moves T.</p>
+          <div class="slider-row"><label for="wkA">first-stage strength: <b id="wkAv"></b></label><input type="range" id="wkA" min="0.03" max="0.6" step="0.01" value="0.3" /></div>
+          <div class="viz-row one"><div id="wkPlot" style="min-height:340px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="wkOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: reading a first stage</p>
+          <p class="lead">A stage-1 regression of \( T \) on \( Z \) gives a slope of 0.05 with standard error 0.02. The t-statistic is \( 0.05/0.02 = 2.5 \), so \( F = 2.5^2 = 6.25 \): significant at the 5% level, yet weak. The IV estimate from this instrument would carry roughly \( 1/6.25 \approx 16\% \) of the regression's confounding bias, plus very wide uncertainty.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="practice" class="section has-note">
+        <h1>In Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Best instruments: randomized encouragements and lotteries</li>
+            <li>Natural experiments need a story for exclusion and independence</li>
+            <li>Always report first stage, ITT and the complier share</li>
+            <li>Say whose effect the LATE describes</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Good instruments come from processes that assign something as if at random. <b>Randomized encouragement</b> is the cleanest: product teams randomize an invitation, a reminder or a default instead of the feature itself, and clinical trials with imperfect adherence use assignment as an instrument for the treatment actually taken. <b>Natural lotteries</b> are next: the Vietnam-era draft lottery as an instrument for military service (Angrist, 1990), school or housing lotteries, or the random assignment of cases to stricter or more lenient judges. In genetics, <b>Mendelian randomization</b> uses gene variants, allocated at conception, as instruments for exposures such as cholesterol levels.
+        </p>
+        <p class="lead">
+          Weaker designs lean on arguments. Quarter of birth as an instrument for years of schooling (Angrist and Krueger, 1991) works through compulsory-schooling laws, but it was later shown to be weak in some specifications (Bound, Jaeger and Baker, 1995) and season of birth may relate to health and family background. Distance to a college as an instrument for education (Card, 1995) may relate to local labor markets. Each such claim should be defended with the causal graph and probed with checks: is \( Z \) balanced on the measured covariates, as a randomized variable would be? Does \( Z \) predict outcomes in a group whose treatment it cannot change (for example people too old to be drafted)? If it does, something other than \( T \) carries its effect.
+        </p>
+        <p class="lead">
+          A careful report shows the first stage with its F statistic, the ITT, and the IV estimate with a weak-instrument-robust interval, and it says who the compliers are likely to be, since the LATE describes them. Their characteristics can even be estimated: the mean of any covariate among compliers is identified by the same ratio trick, with that covariate in place of \( Y \).
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>In an encouragement experiment, 70% of encouraged and 30% of control users adopt; mean spending is 130 and 110. Wald estimate?</summary>
+            <p>\( (130 - 110)/(0.7 - 0.3) = 20/0.4 = 50 \), the effect among compliers.</p></details>
+          <details><summary>Why can the exclusion restriction not be tested with the data?</summary>
+            <p>It concerns the absence of paths from \( Z \) to \( Y \) other than through \( T \); any remaining association between \( Z \) and \( Y \) given \( T \) could come from \( U \), which is unmeasured, since \( T \) is a collider on \( Z \to T \leftarrow U \).</p></details>
+          <details><summary>In a trial, everyone assigned to control is blocked from the drug, but 80% of those assigned to treatment take it. Who are the compliers, and what does IV estimate?</summary>
+            <p>No always-takers exist, so the treated in the treatment arm are all compliers; IV estimates the effect on the treated (the ATT).</p></details>
+          <details><summary>An instrument has first-stage F = 4. What do you expect the IV estimate to look like over repeated samples?</summary>
+            <p>Centered much closer to the ordinary regression estimate than to the truth, with very long tails; Anderson–Rubin intervals should be reported.</p></details>
+          <details><summary>Distance to the nearest college is used as an instrument for education. Give one reason exclusion might fail.</summary>
+            <p>Families who live near colleges may live in cities with better labor markets, so distance affects earnings directly or through local conditions, not only through education.</p></details>
+          <details><summary>Show that the 2SLS slope equals Cov(Z, Y)/Cov(Z, T) when T̂ = π₀ + π₁Z.</summary>
+            <p>\( \operatorname{Cov}(\hat T, Y)/\operatorname{Var}(\hat T) \) \( = \pi_1 \operatorname{Cov}(Z, Y)/(\pi_1^2 \operatorname{Var}(Z)) \) \( = \operatorname{Cov}(Z, Y)/(\pi_1 \operatorname{Var}(Z)) \), and \( \pi_1 \operatorname{Var}(Z) \) \( = \operatorname{Cov}(Z, T) \).</p></details>
+        </div>
+        <p class="takeaway">
+          An instrument is a variable that changes the treatment, affects the outcome
+          only through the treatment, and is as good as randomly assigned. Then the
+          instrument's effect on the outcome divided by its effect on the treatment
+          removes unmeasured confounding: the Wald ratio for a binary instrument,
+          Cov(Z, Y)/Cov(Z, T) or two-stage least squares in general. Only relevance
+          can be checked in the data; exclusion and independence must be argued from how
+          the instrument arose. When effects differ between people and no one defies the
+          instrument, IV estimates the local average treatment effect among compliers,
+          which need not equal the average effect over everyone. A weak first stage
+          makes the estimate unstable and biased towards ordinary regression, so the
+          first-stage F statistic and robust intervals belong in every report.
+        </p>
+        <p class="refs">
+          <b>References:</b> Wald, "The fitting of straight lines if both variables are
+          subject to error", <i>Annals of Mathematical Statistics</i> 11, 284–300 (1940);
+          Imbens &amp; Angrist, "Identification and estimation of local average treatment
+          effects", <i>Econometrica</i> 62, 467–475 (1994); Angrist, Imbens &amp; Rubin,
+          "Identification of causal effects using instrumental variables", <i>JASA</i> 91,
+          444–455 (1996); Angrist, "Lifetime earnings and the Vietnam era draft lottery",
+          <i>American Economic Review</i> 80, 313–336 (1990); Angrist &amp; Krueger, "Does
+          compulsory school attendance affect schooling and earnings?", <i>Quarterly
+          Journal of Economics</i> 106, 979–1014 (1991); Bound, Jaeger &amp; Baker,
+          "Problems with instrumental variables estimation when the correlation between
+          the instruments and the endogenous explanatory variable is weak", <i>JASA</i> 90,
+          443–450 (1995); Card, "Using geographic variation in college proximity to
+          estimate the return to schooling" (1995); Staiger &amp; Stock, "Instrumental
+          variables regression with weak instruments", <i>Econometrica</i> 65, 557–586
+          (1997); Lee, McCrary, Moreira &amp; Porter, "Valid t-ratio inference for IV",
+          <i>American Economic Review</i> 112, 3260–3290 (2022); Angrist &amp; Pischke,
+          <i>Mostly Harmless Econometrics</i>, Princeton (2009), chapter 4; Hernán &amp;
+          Robins, <i>Causal Inference: What If</i> (2020, revised 2026), chapter 16; Neal,
+          <i>Introduction to Causal Inference</i> (2020), chapter 9; Cunningham,
+          <i>Causal Inference: The Mixtape</i> (2021), chapter 7; Facure, <i>Causal
+          Inference for the Brave and True</i>, chapters 8–9.
+        </p>
+        <nav class="page-nav">
+          <a href="../propensity/propensity.html">← Propensity Scores</a>
+          <a href="../diff-in-diff/diff-in-diff.html">Next: Difference-in-Differences →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="iv.js?v=20270102a"></script>
+  </body>
+</html>

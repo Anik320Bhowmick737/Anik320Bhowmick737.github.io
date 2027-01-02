@@ -115,7 +115,7 @@
           The first two are easiest to see on a model with a single parameter.
           Take the model \( y = \sin(w x) \), one weight \( w \), and 24
           training points generated with \( w = 2 \) plus a little noise. The
-          loss over all 24 points, \( L(w) = \frac{1}{24}\sum_{i=1}^{24} (\sin(w x_i) - y_i)^2 \),
+          loss over all 24 points, \( L(w) \) \( = \tfrac{1}{24}\sum_{i=1}^{24} (\sin(w x_i) - y_i)^2 \),
           is the thick curve in the figure. It has its lowest point, the
           <b>global minimum</b>, near \( w = 2 \), and a second dip near
           \( w = 4.3 \), a <b>local minimum</b>: lower than its neighbors but
@@ -125,7 +125,7 @@
         </p>
         <p class="lead">
           A <b>mini-batch</b> of 3 points has its own loss,
-          \( L_B(w) = \frac{1}{3}\sum_{i \in B} (\sin(w x_i) - y_i)^2 \), a
+          \( L_B(w) \) \( = \tfrac{1}{3}\sum_{i \in B} (\sin(w x_i) - y_i)^2 \), a
           different curve for every batch. On average over all possible batches
           it equals \( L \), but any single one can slope the other way.
           Stochastic gradient descent steps downhill on whichever batch curve
@@ -230,7 +230,7 @@
         </p>
         <p class="lead">
           One step with real numbers shows the difference. Use the valley of
-          the figure below, \( L(\boldsymbol{\theta}) = \tfrac{1}{2}(\theta_1^2 + 25\,\theta_2^2) \),
+          the figure below, \( L(\boldsymbol{\theta}) \) \( = \tfrac{1}{2}(\theta_1^2 + 25\,\theta_2^2) \),
           whose gradient is \( \nabla L = (\theta_1,\ 25\,\theta_2) \),
           with \( \eta = 0.035 \) and \( \beta = 0.9 \). Suppose that at step
           \( t \) the parameters are \( \boldsymbol{\theta}_t = (-3, 0.5) \),
@@ -328,9 +328,9 @@
         </p>
         <p class="lead">
           The catch is the start at zero. Unroll the recursion:
-          \( \mathbf{m}_t = (1-\beta_1)\sum_{s=1}^{t}\beta_1^{\,t-s}\mathbf{g}_s \).
+          \( \mathbf{m}_t \) \( = (1-\beta_1)\sum_{s=1}^{t}\beta_1^{\,t-s}\mathbf{g}_s \).
           If the gradient were a constant \( \mathbf{g} \), the sum is a geometric
-          series, \( (1-\beta_1)\,\mathbf{g}\,(1 + \beta_1 + \dots + \beta_1^{t-1}) = (1-\beta_1^{\,t})\,\mathbf{g} \):
+          series, \( (1-\beta_1)\,\mathbf{g}\,(1 + \beta_1 + \dots + \beta_1^{t-1}) \) \( = (1-\beta_1^{\,t})\,\mathbf{g} \):
           too small by the factor \( 1-\beta_1^{\,t} \), which is 0.1 at the first
           step. The same argument gives \( \mathbf{v}_t = (1-\beta_2^{\,t})\,\mathbf{g}^2 \).
           Dividing by these factors removes the bias:
@@ -633,7 +633,7 @@
         </p>
         <nav class="page-nav">
           <a href="../initialization/initialization.html">← Initialization</a>
-          <span class="soon">Next: Learning-Rate Schedules (coming soon) →</span>
+          <a href="../lr-schedules/lr-schedules.html">Next: Learning-Rate Schedules →</a>
         </nav>
       </section>
 

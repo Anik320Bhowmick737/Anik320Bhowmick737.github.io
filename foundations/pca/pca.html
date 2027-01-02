@@ -113,7 +113,7 @@
         <p class="lead">
           Throughout, write the data as \( n \) points \( \mathbf{x}_1, \dots,
           \mathbf{x}_n \in \mathbb{R}^d \), their mean as \( \bar{\mathbf{x}} =
-          \frac{1}{n}\sum_i\mathbf{x}_i \), and the <b>covariance matrix</b> as
+          \tfrac{1}{n}\sum_i\mathbf{x}_i \), and the <b>covariance matrix</b> as
         </p>
         <div class="math-center">
           $$ S = \frac{1}{n-1}\sum_{i=1}^{n}(\mathbf{x}_i -
@@ -169,7 +169,7 @@
           \lambda \) (see the
           <a href="../optimization/optimization.html#constraints">Optimization</a>
           page): set the gradient of \( \mathbf{u}^\top S\mathbf{u} - \lambda(\mathbf{u}^\top\mathbf{u}
-          - 1) \) to zero. Using \( \nabla_{\mathbf{u}}(\mathbf{u}^\top S\mathbf{u}) = 2S\mathbf{u} \)
+          - 1) \) to zero. Using \( \nabla_{\mathbf{u}}(\mathbf{u}^\top S\mathbf{u}) \) \( = 2S\mathbf{u} \)
           for symmetric \( S \):
         </p>
         <div class="math-center">
@@ -180,7 +180,7 @@
           So the best direction must be an <b>eigenvector</b> of \( S \) (see the
           <a href="../linear-algebra/linear-algebra.html#eigen">Linear Algebra</a>
           page). Which one? Multiply both sides by \( \mathbf{u}^\top \): the variance
-          along it is \( \mathbf{u}^\top S\mathbf{u} = \lambda\,\mathbf{u}^\top\mathbf{u} = \lambda \). The
+          along it is \( \mathbf{u}^\top S\mathbf{u} \) \( = \lambda\,\mathbf{u}^\top\mathbf{u} \) \( = \lambda \). The
           variance captured by an eigenvector <i>is</i> its eigenvalue, so the
           winner is the eigenvector with the largest eigenvalue \( \lambda_1 \): the
           <b>first principal component</b>.
@@ -260,7 +260,7 @@
         </p>
         <p class="lead">
           Summing over all points also gives the size of the error. The total of
-          the left side is \( (n-1)\,\mathrm{tr}(S) = (n-1)(\lambda_1 + \dots +
+          the left side is \( (n-1)\,\mathrm{tr}(S) \) \( = (n-1)(\lambda_1 + \dots +
           \lambda_d) \) (the trace of a symmetric matrix is the sum of its
           eigenvalues), and the kept part with the top \( k \) eigenvectors is \(
           (n-1)(\lambda_1 + \dots + \lambda_k) \), so
@@ -275,7 +275,7 @@
         <p class="lead"><b>PCA by hand, on 4 flights.</b> Departure and arrival delays, in minutes.</p>
         <div class="viz-box reveal-steps">
           <div class="rv"><p class="lead"><b>The data.</b> \( (7, 11), (9, 9), (11, 15), (13, 13) \): (departure delay, arrival delay) for four flights.</p></div>
-          <div class="rv"><p class="lead"><b>1. Center.</b> The mean is \( ((7 + 9 + 11 + 13)/4, (11 + 9 + 15 + 13)/4) = (10, 12) \). Subtracting it: \( (-3, -1), (-1, -3), (1, 3), (3, 1) \).</p></div>
+          <div class="rv"><p class="lead"><b>1. Center.</b> The mean is \( ((7 + 9 + 11 + 13)/4, (11 + 9 + 15 + 13)/4) \) \( = (10, 12) \). Subtracting it: \( (-3, -1), (-1, -3), (1, 3), (3, 1) \).</p></div>
           <div class="rv"><p class="lead"><b>2. Covariance.</b> Sum of squares of the first coordinates: \( 9 + 1 + 1 + 9 = 20 \); of the second: \( 1 + 9 + 9 + 1 = 20 \); of the products: \( 3 + 3 + 3 + 3 = 12 \). Divide by \( n - 1 = 3 \):</p>
             <div class="math-center">$$ S = \frac{1}{3}\begin{pmatrix} 20 & 12 \\ 12 & 20 \end{pmatrix} = \begin{pmatrix} 6.667 & 4 \\ 4 & 6.667 \end{pmatrix} . $$</div></div>
           <div class="rv"><p class="lead"><b>3. Eigenvalues.</b> Solve \( \det(S - \lambda I) = (6.667 - \lambda)^2 - 4^2 = 0 \), so \( 6.667 - \lambda = \pm 4 \): \( \lambda_1 = 10.667 \) and \( \lambda_2 = 2.667 \). They add up to \( \mathrm{tr}(S) = 6.667 + 6.667 = 13.333 \), the total variance.</p></div>
@@ -487,8 +487,7 @@
             \mathbf{x}_l\|^2} \).
           </li>
           <li>
-            Center it, the feature-space version of subtracting the mean: \(
-            \tilde{K} = K - \mathbf{1}K - K\mathbf{1} + \mathbf{1}K\mathbf{1} \), where \(
+            Center it, the feature-space version of subtracting the mean: \( \tilde{K} \) \( = K - \mathbf{1}K - K\mathbf{1} + \mathbf{1}K\mathbf{1} \), where \(
             \mathbf{1} \) is the \( n \times n \) matrix with every entry \( 1/n \).
           </li>
           <li>
@@ -523,7 +522,7 @@
         <p class="lead">
           PCA can also be written as a generative model: each point comes from
           \( k \) hidden Gaussian variables \( \mathbf{z} \sim \mathcal{N}(\mathbf{0}, I) \)
-          through \( \mathbf{x} = W\mathbf{z} + \boldsymbol{\mu} + \boldsymbol{\varepsilon} \), with
+          through \( \mathbf{x} \) \( = W\mathbf{z} + \boldsymbol{\mu} + \boldsymbol{\varepsilon} \), with
           isotropic noise \( \boldsymbol{\varepsilon} \sim \mathcal{N}(\mathbf{0}, \sigma^2 I) \).
           Tipping and Bishop (1999) showed that the maximum-likelihood \( W \)
           spans the same subspace as the top \( k \) principal components, and \(

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Transportability | AI Notes</title>
+    <meta name="description" content="Transportability from first principles: external validity, effect modifiers distributed differently in a study and a target population, the transport formula, inverse-odds-of-participation weighting and outcome-model standardization, selection diagrams, positivity across populations, and the machine-learning view: covariate shift, importance weighting, and invariance of causal mechanisms." />
+    <meta property="og:title" content="Transportability: Carrying Causal Results to New Populations | AI Beyond the Surface" />
+    <meta property="og:description" content="An effect measured in one population is a weighted average over its people. Change the people, and you must change the weights; change the mechanism, and no weights will do." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+      .codebox { margin: 18px 0 22px; border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 10px; background: rgba(2, 6, 23, 0.55); overflow: hidden; }
+      .codebox .cb-title { font-size: 0.85rem; font-weight: 600; padding: 8px 14px; color: #93c5fd; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
+      .codebox pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 0.84rem; line-height: 1.55; color: #e2e8f0; }
+      .codebox pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+      .codebox .c { color: #94a3b8; }
+      [data-theme="light"] .codebox { background: #f8fafc; border-color: #cbd5e1; }
+      [data-theme="light"] .codebox .cb-title { color: #1d4ed8; border-color: #e2e8f0; }
+      [data-theme="light"] .codebox pre { color: #0f172a; }
+      [data-theme="light"] .codebox .c { color: #64748b; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Transportability</h2>
+      <a href="#problem" class="nav">When a Result Travels</a>
+      <a href="#reweight" class="nav">Reweighting a Trial</a>
+      <a href="#diagrams" class="nav">Selection Diagrams</a>
+      <a href="#ml" class="nav">The Machine-Learning View</a>
+      <a href="#practice" class="nav">In Practice</a>
+      <a href="../index.html#causalml" class="nav back-link">← All Causal Inference</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Causal Inference</a>
+        <span>›</span>
+        <a href="../index.html#causalml">Causal ML</a>
+        <span>›</span>
+        <span>Transportability</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="problem" class="section has-note">
+        <h1>When a Result Travels</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Internal validity: the effect is right for the study population</li>
+            <li>External validity: is it right for the population we care about?</li>
+            <li>Effects differ between people; populations differ in their mix of people</li>
+            <li>Average effects change when the mix of effect modifiers changes</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Every earlier chapter aimed at <b>internal validity</b>: a correct effect for the people studied. Decisions are usually about other people. A drug trial enrolls volunteers at academic hospitals and the drug is then prescribed to everyone; an A/B test runs in one country and the feature ships worldwide; a program is evaluated in one city and expanded nationally. Whether a study's effect holds in a different <b>target population</b> is the question of <b>external validity</b>, and the formal study of when and how a causal result can be carried over is <b>transportability</b> (Pearl and Bareinboim, 2011).
+        </p>
+        <p class="lead">
+          The core reason results fail to travel is that effects vary (the Uplift and Causal Forests chapters) and populations differ in the mix of people. A variable that changes the size of the effect is an <b>effect modifier</b>. If the study and target differ in the distribution of an effect modifier, their average effects differ, even though the causal mechanism is identical.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: the same drug, two populations</p>
+          <p class="lead">In a trial, 80% of participants are under 50, with an effect of 5 points; 20% are older, with an effect of 1 point. Trial average: \( 0.8 \times 5 + 0.2 \times 1 = 4.2 \). The patients who will use the drug are 30% under 50: their average effect is \( 0.3 \times 5 + 0.7 \times 1 = 2.2 \), about half. Nothing about the drug differs; only the people do.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="reweight" class="section has-note">
+        <h1>Reweighting a Trial</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Transport formula: average the study's τ(z) over the target's distribution of z</li>
+            <li>Needs: same effects given Z in both populations, and overlap in Z</li>
+            <li>Inverse odds of participation: weight study people by P(S=0|z)/P(S=1|z)</li>
+            <li>Or model τ(z) and average it over the target (standardization)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Let \( S = 1 \) mark membership in the study and \( S = 0 \) in the target, and let \( Z \) be the effect modifiers measured in both. Three assumptions let the study speak for the target. <b>Internal validity</b>: the study identifies \( \tau(z) = E[Y(1) - Y(0) \mid Z = z, S = 1] \), for example because it is randomized. <b>Transportability given Z</b> (exchangeability across populations): among people with the same \( z \), the effect is the same in both populations, \( E[Y(1) - Y(0) \mid Z \) \( = z, S \) \( = 0] \) \( = E[Y(1) - Y(0) \mid Z \) \( = z, S \) \( = 1] \). <b>Positivity across populations</b>: every value of \( z \) present in the target also occurs in the study, \( P(S = 1 \mid Z = z) > 0 \). Then the target's average effect is
+        </p>
+        <div class="math-center">
+          $$ \tau^{*} = E[Y(1) - Y(0) \mid S = 0] = \sum_z P(Z = z \mid S = 0)\,\tau(z) , $$
+        </div>
+        <p class="lead">
+          the <b>transport formula</b>: the study's effects within strata, averaged with the target's proportions. It can be computed in two ways, mirroring regression adjustment and propensity scores. <b>Standardization</b> (the g-formula): fit a model for \( \tau(z) \) in the study (for example a regression with treatment-by-\( Z \) interactions) and average its predictions over the target's people. <b>Weighting</b>: fit a model for participation \( P(S = 1 \mid Z = z) \) on the stacked study and target samples, and weight each study participant by the <b>inverse odds of participation</b>
+        </p>
+        <div class="math-center">
+          $$ w(z) = \frac{P(S = 0 \mid Z = z)}{P(S = 1 \mid Z = z)} . $$
+        </div>
+        <p class="lead">
+          Why this works: by Bayes' rule, \( \tfrac{p(z \mid S = 0)}{p(z \mid S = 1)} \) \( = \tfrac{P(S = 0 \mid z)}{P(S = 1 \mid z)} \cdot \tfrac{P(S = 1)}{P(S = 0)} \). The second factor is a constant, so weighting study participants by \( w(z) \) turns the study's distribution of \( Z \) into the target's (up to normalization), and a weighted difference in means estimates \( \tau^{*} \). Combining both models gives a doubly robust estimator, as in the Propensity Scores chapter.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: inverse odds by hand</p>
+          <p class="lead">The study has 800 younger and 200 older participants; a sample from the target has 300 younger and 700 older people. For younger people the odds of being in the target rather than the study are \( 300/800 = 0.375 \); for older people \( 700/200 = 3.5 \). Weighted, the study's younger participants count \( 800 \times 0.375 = 300 \) and its older ones \( 200 \times 3.5 = 700 \): the target's mix. Weighted effect: \( (300 \times 5 + 700 \times 1)/1000 = 2.2 \).</p>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">A randomized trial of 1,000 people centred on age 38, and a target population whose average age you set. The effect shrinks with age (green line).</p>
+          <div class="slider-row"><label for="twS">target population's average age: <b id="twSv"></b></label><input type="range" id="twS" min="25" max="70" step="1" value="48" /></div>
+          <div class="viz-row one"><div id="twPlot" style="min-height:360px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="twOut"></span></p>
+        </div>
+        <p class="lead">
+          The slider also shows the limit. As the target moves beyond the ages the trial covered, a few older participants carry enormous weights (the effective sample size collapses), and the outcome model is extrapolating a straight line into ages where it was never checked. No method repairs missing overlap; the honest response is to restrict the target to the region the study covers or to collect data there.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="diagrams" class="section has-note">
+        <h1>Selection Diagrams</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Add a node S pointing to every variable whose mechanism differs between populations</li>
+            <li>Transportable if some measured set Z blocks S from Y (given T)</li>
+            <li>Then: reweight or standardize over Z</li>
+            <li>If S points into the effect mechanism itself, data from the study cannot fix it</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Which variables must be in \( Z \)? Causal graphs answer this with a <b>selection diagram</b> (Pearl and Bareinboim, 2011; 2014): the causal graph of the study population plus a square node \( S \) with an arrow into each variable whose causal mechanism, or distribution, may differ in the target. An arrow \( S \to Z \) says "the populations differ in how \( Z \) is distributed"; an arrow into \( Y \) says they differ in how \( Y \) is produced.
+        </p>
+        <p class="lead">
+          The effect is transportable by the transport formula if there is a set \( Z \), measured in both populations, such that \( Y \) is independent of \( S \) given \( Z \) in the graph in which the treatment has been set by intervention (arrows into \( T \) removed): \( (Y \perp S \mid Z) \) in \( G_{\overline T} \). Such a \( Z \) is called <b>S-admissible</b>. Intuitively, \( Z \) must intercept every way in which the populations' differences reach the outcome. For more complex graphs there is a complete algorithm that decides whether an effect is transportable and, if so, derives the formula, possibly combining data from several studies (Bareinboim and Pearl, 2016).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Four ways the target population can differ from the study population. The red square S marks where the difference enters.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">difference</span><button class="pill-btn active" data-sdc="z">in a measured modifier Z</button><button class="pill-btn" data-sdc="y">in the outcome's baseline</button><button class="pill-btn" data-sdc="u">in an unmeasured modifier U</button><button class="pill-btn" data-sdc="m">in the mediator's mechanism</button></span></div>
+          <svg class="svgfig" id="sdSvg" viewBox="0 0 620 230" style="max-width: 680px"></svg>
+          <p class="viz-caption below"><span class="readout" id="sdOut"></span></p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="ml" class="section has-note">
+        <h1>The Machine-Learning View</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Covariate shift: P(X) changes, P(Y | X) stays: importance weighting</li>
+            <li>Label shift: P(Y) changes, P(X | Y) stays</li>
+            <li>Causal mechanisms are the parts most likely to stay fixed</li>
+            <li>Models that rely on causes, not effects, survive shifts</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Machine learning meets the same problem as <b>distribution shift</b>: a model trained on one distribution is deployed on another. The causal view clarifies which shifts are benign. Under <b>covariate shift</b> the distribution of inputs changes while the input-output relation \( P(Y \mid X) \) stays fixed; the fix is <b>importance weighting</b> of training examples by \( p_{\text{target}}(x)/p_{\text{train}}(x) \) (Shimodaira, 2000), exactly the inverse-odds weights above, estimable with a classifier that distinguishes training from target inputs. Under <b>label shift</b> the distribution of labels changes while \( P(X \mid Y) \) stays fixed, and the fix reweights by \( p_{\text{target}}(y)/p_{\text{train}}(y) \).
+        </p>
+        <p class="lead">
+          Which of the two is plausible depends on the causal direction (Schölkopf and coauthors, 2012). If \( X \) causes \( Y \) (a gene variant and the disease it causes, say), the mechanism \( P(\text{effect} \mid \text{cause}) \) is a physical process that tends to stay fixed when the distribution of causes changes: the principle of <b>independent causal mechanisms</b>. So \( P(Y \mid X) \) is stable when \( X \) is the cause, and \( P(X \mid Y) \) is stable when \( Y \) is the cause (predicting a disease from symptoms is <i>anticausal</i> learning, and a change in disease prevalence is label shift).
+        </p>
+        <p class="lead">
+          A related consequence: a predictor built from the <b>causes</b> of \( Y \) keeps working when the environment changes the mechanisms of other variables, while a predictor that leans on <b>effects</b> or spurious correlates of \( Y \) can fail badly. <b>Invariant causal prediction</b> (Peters, Bühlmann and Meinshausen, 2016) turns this around: across several training environments, the sets of features for which the relation to \( Y \) is the same in every environment must contain the causal parents, and their intersection is a confident estimate of them. <b>Invariant risk minimization</b> (Arjovsky and coauthors, 2019) looks for representations with the same property, which is the starting point of the Causal Representation Learning chapter.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">y is caused by x₁, and x₂ is an effect of y (x₂ = γ·y + noise). Both models are trained where γ = 1; the slider changes γ in a new environment.</p>
+          <div class="slider-row"><label for="ivS">γ in the new environment: <b id="ivSv"></b></label><input type="range" id="ivS" min="-1" max="2" step="0.05" value="0" /></div>
+          <div class="viz-row one"><div id="ivPlot" style="min-height:340px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="ivOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: a shortcut that breaks</p>
+          <p class="lead">In the training environment, \( x_2 \) tracks \( y \) closely (noise 0.3) while \( x_1 \) predicts \( y \) with more noise (0.6), so the best two-feature model leans mostly on \( x_2 \). Its coefficient on \( x_2 \) is large precisely because \( x_2 \) is a near copy of \( y \). When \( x_2 \) stops following \( y \) (\( \gamma = 0 \)), that large coefficient multiplies pure noise and the model's error jumps, while the model using only \( x_1 \) is unaffected. The same pattern appears when an image classifier learns backgrounds instead of objects.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="practice" class="section has-note">
+        <h1>In Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Describe the target population explicitly, with data on its effect modifiers</li>
+            <li>Compare study and target on measured modifiers before transporting</li>
+            <li>Check overlap; restrict the target if needed</li>
+            <li>Report how much the answer depends on modifiers you could not measure</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Transporting an effect is an explicit analysis step, not an afterthought. Define the target population (the patients who will get the drug, the markets where the feature will launch), obtain data on its effect modifiers (registries, surveys, product logs), compare their distribution with the study's, and estimate the target effect by standardization, weighting or both. When the study is a company's A/B test, the same reasoning covers effects over time: a test run in December, or in its first week when novelty inflates engagement, is a study of a different population of user-days than the one the launch will face.
+        </p>
+        <p class="lead">
+          The assumptions deserve the same scrutiny as confounding assumptions. Effect modifiers that are unmeasured in the target cannot be adjusted for, and the sensitivity analysis ideas of the next chapter apply: how different would an unmeasured modifier have to be between populations to change the decision? In machine learning, the causal view suggests preferring features that are causes of the target, collecting data from several environments, and testing models on deliberately shifted data before trusting them in a new one.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>A trial has 50% women (effect 3) and 50% men (effect 1). The target is 80% women. Transported effect, assuming effects by sex carry over?</summary>
+            <p>\( 0.8 \times 3 + 0.2 \times 1 = 2.6 \) (the trial's own average is 2).</p></details>
+          <details><summary>Study: 600 urban, 400 rural participants. Target sample: 200 urban, 800 rural. Inverse odds weights?</summary>
+            <p>Urban \( 200/600 = 1/3 \); rural \( 800/400 = 2 \).</p></details>
+          <details><summary>Why is randomization in the study not enough for external validity?</summary>
+            <p>It guarantees the effect for the study population; if effect modifiers are distributed differently in the target, the target's average effect is different.</p></details>
+          <details><summary>In a selection diagram, S points into an unmeasured variable that modifies the effect. What can you do?</summary>
+            <p>Not transport the effect from these data; measure the modifier, find other studies (data fusion) or bound the effect with a sensitivity analysis.</p></details>
+          <details><summary>A pneumonia model trained in one hospital predicts from scanner-specific image artifacts. Which kind of feature is this, and why might it fail elsewhere?</summary>
+            <p>A spurious correlate tied to the hospital (which also affects case mix), not a cause of the diagnosis; in another hospital the relation between artifacts and disease differs.</p></details>
+          <details><summary>Is P(Y | X) or P(X | Y) more likely to stay fixed if Y is a disease and X its symptoms?</summary>
+            <p>\( P(X \mid Y) \): the mechanism from disease to symptoms; changes in prevalence are label shift.</p></details>
+        </div>
+        <p class="takeaway">
+          A causal effect measured in one population is an average over its people; a
+          target population with a different mix of effect modifiers has a different
+          average effect even when the mechanism is the same. If the effect given a set of
+          measured modifiers Z is the same in both populations and the study covers the
+          target's values of Z, the transport formula averages the study's stratum effects
+          over the target's distribution of Z, computed by standardization or by weighting
+          study participants by the inverse odds of participation. Selection diagrams mark
+          where populations differ and decide which sets Z suffice; differences in
+          unmeasured modifiers or in the effect mechanism itself cannot be corrected from
+          the study. In machine learning the same ideas appear as covariate shift,
+          importance weighting and label shift, and the stability of causal mechanisms
+          explains why models built on causes generalize better than models built on
+          effects or spurious correlates.
+        </p>
+        <p class="refs">
+          <b>References:</b> Campbell &amp; Stanley, <i>Experimental and Quasi-Experimental
+          Designs for Research</i>, Rand McNally (1963); Cole &amp; Stuart, "Generalizing
+          evidence from randomized clinical trials to target populations", <i>American
+          Journal of Epidemiology</i> 172, 107–115 (2010); Stuart, Cole, Bradshaw &amp; Leaf,
+          "The use of propensity scores to assess the generalizability of results from
+          randomized trials", <i>JRSS A</i> 174, 369–386 (2011); Pearl &amp; Bareinboim,
+          "Transportability of causal and statistical relations: A formal approach",
+          <i>AAAI</i> (2011); Pearl &amp; Bareinboim, "External validity: From do-calculus to
+          transportability across populations", <i>Statistical Science</i> 29, 579–595
+          (2014); Bareinboim &amp; Pearl, "Causal inference and the data-fusion problem",
+          <i>PNAS</i> 113, 7345–7352 (2016); Dahabreh, Robertson, Tchetgen Tchetgen, Stuart &amp;
+          Hernán, "Generalizing causal inferences from individuals in randomized trials to
+          all trial-eligible individuals", <i>Biometrics</i> 75, 685–694 (2019); Degtiar &amp;
+          Rose, "A review of generalizability and transportability", <i>Annual Review of
+          Statistics and Its Application</i> 10, 501–524 (2023); Shimodaira, "Improving
+          predictive inference under covariate shift by weighting the log-likelihood
+          function", <i>Journal of Statistical Planning and Inference</i> 90, 227–244
+          (2000); Schölkopf, Janzing, Peters, Sgouritsa, Zhang &amp; Mooij, "On causal and
+          anticausal learning", <i>ICML</i> (2012); Peters, Bühlmann &amp; Meinshausen, "Causal
+          inference by using invariant prediction: identification and confidence
+          intervals", <i>JRSS B</i> 78, 947–1012 (2016); Arjovsky, Bottou, Gulrajani &amp;
+          Lopez-Paz, "Invariant risk minimization", arXiv:1907.02893 (2019); Hernán &amp;
+          Robins, <i>Causal Inference: What If</i> (2020, revised 2026), chapter 4 on effect modification and transportability;
+          Neal, <i>Introduction to Causal Inference</i> (2020), chapter 13, and lecture 12 of the accompanying course.
+        </p>
+        <nav class="page-nav">
+          <a href="../causal-forests/causal-forests.html">← Causal Forests</a>
+          <a href="../causal-representation/causal-representation.html">Next: Causal Representation Learning →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="tr.js?v=20270102a"></script>
+  </body>
+</html>

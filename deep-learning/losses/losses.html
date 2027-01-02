@@ -118,7 +118,7 @@
           examples and gives their correct labels the probabilities 0.9, 0.6 and
           0.2. The likelihood is \( 0.9 \times 0.6 \times 0.2 = 0.108 \). The
           log turns it into a sum:
-          \( \ln 0.9 + \ln 0.6 + \ln 0.2 = -0.105 - 0.511 - 1.609 = -2.225 \),
+          \( \ln 0.9 + \ln 0.6 + \ln 0.2 \) \( = -0.105 - 0.511 - 1.609 \) \( = -2.225 \),
           so the NLL is 2.225. Each example contributes
           \( -\ln(\text{probability of its target}) \): 0.105 for the
           confident correct one, 1.609 for the one the model barely believed.
@@ -171,7 +171,7 @@
           For a real-valued target, the simplest assumption is that \( y \) is
           the network's output \( \mu = z \) plus Gaussian noise of fixed
           variance \( \sigma^2 \):
-          \( p(y \mid \mathbf{x}) = \frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\big(-\frac{(y - \mu)^2}{2\sigma^2}\big) \).
+          \( p(y \mid \mathbf{x}) \) \( = \tfrac{1}{\sqrt{2\pi\sigma^2}}\exp\!\big(-\tfrac{(y - \mu)^2}{2\sigma^2}\big) \).
           Its negative log is
         </p>
         <div class="math-center">
@@ -489,7 +489,7 @@
         </div>
         <p class="lead">
           Their difference is the <b>Kullback–Leibler divergence</b>,
-          \( \mathrm{KL}(\mathbf{p} \,\|\, \mathbf{q}) = H(\mathbf{p}, \mathbf{q}) - H(\mathbf{p}) = \sum_k p_k \ln \frac{p_k}{q_k} \),
+          \( \mathrm{KL}(\mathbf{p} \,\|\, \mathbf{q}) \) \( = H(\mathbf{p}, \mathbf{q}) - H(\mathbf{p}) \) \( = \sum_k p_k \ln \tfrac{p_k}{q_k} \),
           the extra surprise caused by believing the wrong distribution. It is
           never negative and is 0 only when \( \mathbf{q} = \mathbf{p} \), so the
           cross-entropy is smallest when the model's beliefs match reality. For

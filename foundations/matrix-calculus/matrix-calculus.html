@@ -210,11 +210,10 @@
           $$ d(AB) = dA\,B + A\,dB $$
         </div>
         <p class="lead">
-          The order matters, because matrices do not commute. For example, \(
-          d(\mathbf{x}^\top A\mathbf{x}) = d\mathbf{x}^\top A\mathbf{x} +
-          \mathbf{x}^\top A\,d\mathbf{x} = \mathbf{x}^\top(A + A^\top)\,d\mathbf{x} \),
+          The order matters, because matrices do not commute. For example, \( d(\mathbf{x}^\top A\mathbf{x}) \) \( = d\mathbf{x}^\top A\mathbf{x} +
+          \mathbf{x}^\top A\,d\mathbf{x} \) \( = \mathbf{x}^\top(A + A^\top)\,d\mathbf{x} \),
           using that a number equals its own transpose. Reading off the
-          gradient gives \( \nabla(\mathbf{x}^\top A\mathbf{x}) = (A +
+          gradient gives \( \nabla(\mathbf{x}^\top A\mathbf{x}) \) \( = (A +
           A^\top)\mathbf{x} \), or \( 2A\mathbf{x} \) for symmetric \( A \).
         </p>
       </section>
@@ -233,7 +232,7 @@
         </aside>
         <p class="lead">
           Moving a short distance \( \epsilon \) in a unit direction \( \mathbf{u}
-          \) changes \( f \) by \( df = \epsilon\,\nabla f \cdot \mathbf{u} =
+          \) changes \( f \) by \( df \) \( = \epsilon\,\nabla f \cdot \mathbf{u} =
           \epsilon\,\|\nabla f\|\cos\theta \). This <b>directional derivative</b>
           is largest when \( \mathbf{u} \) points along \( \nabla f \) (that is why
           the gradient is the direction of steepest ascent, and \( -\nabla f
@@ -289,7 +288,7 @@
         <div class="worked">
           <p class="wt">By hand: a gradient and a Hessian</p>
           <p class="lead">For \( f(x, y) = x^2 y + y^3 \): \( \partial f/\partial x = 2xy \) and \( \partial f/\partial y = x^2 + 3y^2 \), so at \( (1, 2) \), \( \nabla f = (4, 13) \). The second derivatives are \( \partial^2 f/\partial x^2 = 2y \), \( \partial^2 f/\partial x\partial y = 2x \), \( \partial^2 f/\partial y^2 = 6y \), so \( H = \begin{pmatrix} 4 & 2 \\ 2 & 12 \end{pmatrix} \) there.</p>
-          <p class="lead">Use them in the quadratic model: a step \( \Delta = (0.1, -0.1) \) changes \( f \) by about \( \nabla f \cdot \Delta + \tfrac12\Delta^\top H\Delta = (0.4 - 1.3) + \tfrac12(0.04 - 0.04 + 0.12) = -0.84 \). The exact change is \( f(1.1, 1.9) - f(1, 2) = 9.158 - 10 = -0.842 \).</p>
+          <p class="lead">Use them in the quadratic model: a step \( \Delta = (0.1, -0.1) \) changes \( f \) by about \( \nabla f \cdot \Delta + \tfrac12\Delta^\top H\Delta \) \( = (0.4 - 1.3) + \tfrac12(0.04 - 0.04 + 0.12) \) \( = -0.84 \). The exact change is \( f(1.1, 1.9) - f(1, 2) = 9.158 - 10 = -0.842 \).</p>
         </div>
       </section>
 
@@ -299,12 +298,12 @@
         <aside class="key-note" aria-label="Key points">
           <div class="key-note-title">📌 Key points</div>
           <ul>
-            <li>Divergence: \( \nabla\cdot\mathbf{v} = \sum_i \partial v_i/\partial x_i = \mathrm{tr}(J) \)</li>
+            <li>Divergence: \( \nabla\cdot\mathbf{v} \) \( = \sum_i \partial v_i/\partial x_i \) \( = \mathrm{tr}(J) \)</li>
             <li>Laplacian: \( \Delta f = \nabla\cdot\nabla f = \mathrm{tr}(H) \)</li>
             <li>= sum of Hessian eigenvalues (total curvature)</li>
             <li>\( \Delta f \approx \tfrac{4}{h^2}(\text{circle average} - f) \) in 2-D</li>
             <li>\( \Delta f &lt; 0 \): hill, \( \Delta f &gt; 0 \): valley</li>
-            <li>Graph Laplacian \( L = D - A \); \( \mathbf{f}^\top L\mathbf{f} = \sum_{\text{edges}}(f_i - f_j)^2 \)</li>
+            <li>Graph Laplacian \( L = D - A \); \( \mathbf{f}^\top L\mathbf{f} \) \( = \sum_{\text{edges}}(f_i - f_j)^2 \)</li>
           </ul>
         </aside>
         <p class="lead">
@@ -368,8 +367,7 @@
             opposite points of the circle cancel;
           </li>
           <li>
-            the quadratic term \( \tfrac{h^2}{2}\mathbf{u}^\top H\mathbf{u} \) averages to \(
-            \tfrac{h^2}{2}\cdot\tfrac{1}{2}(H_{11} + H_{22}) = \tfrac{h^2}{4}\Delta f \),
+            the quadratic term \( \tfrac{h^2}{2}\mathbf{u}^\top H\mathbf{u} \) averages to \( \tfrac{h^2}{2}\cdot\tfrac{1}{2}(H_{11} + H_{22}) \) \( = \tfrac{h^2}{4}\Delta f \),
             since around a circle \( u_1^2 \) and \( u_2^2 \) each average \( \tfrac12
             \) and \( u_1u_2 \) averages 0.
           </li>
@@ -421,7 +419,7 @@
         <ul class="lead">
           <li>
             <b>Score matching and diffusion models.</b> These models learn the
-            <i>score</i> \( \mathbf{s}(\mathbf{x}) = \nabla_{\mathbf{x}}\log p(\mathbf{x}) \),
+            <i>score</i> \( \mathbf{s}(\mathbf{x}) \) \( = \nabla_{\mathbf{x}}\log p(\mathbf{x}) \),
             the direction in which the data density increases. Hyvärinen's
             score-matching objective contains \( \nabla\cdot\mathbf{s} \), which is the
             Laplacian of \( \log p \).
@@ -430,8 +428,7 @@
             <b>Cheap traces.</b> Computing all of \( H \) costs \( n \) gradient
             evaluations, far too many for a network with millions of inputs.
             Hutchinson's trick avoids it: for a random vector \( \mathbf{v} \) with \(
-            \mathbb{E}[\mathbf{v}\mathbf{v}^\top] = I \) (for example random ±1 entries), \(
-            \mathbb{E}[\mathbf{v}^\top H\mathbf{v}] = \mathrm{tr}(H\,\mathbb{E}[\mathbf{v}\mathbf{v}^\top]) =
+            \mathbb{E}[\mathbf{v}\mathbf{v}^\top] = I \) (for example random ±1 entries), \( \mathbb{E}[\mathbf{v}^\top H\mathbf{v}] \) \( = \mathrm{tr}(H\,\mathbb{E}[\mathbf{v}\mathbf{v}^\top]) =
             \mathrm{tr}(H) \), and \( H\mathbf{v} \) costs about one extra backward pass.
           </li>
           <li>
@@ -506,7 +503,7 @@
         </aside>
         <p class="lead">
           For a scalar function of a matrix, the role of the dot product is
-          played by the trace: \( \langle A, B\rangle = \sum_{ij}A_{ij}B_{ij} =
+          played by the trace: \( \langle A, B\rangle \) \( = \sum_{ij}A_{ij}B_{ij} =
           \mathrm{tr}(A^\top B) \). So the gradient \( G = \nabla_X f \) is whatever
           satisfies \( df = \mathrm{tr}(G^\top dX) \). The cyclic property \(
           \mathrm{tr}(ABC) = \mathrm{tr}(CAB) \) lets you rotate \( dX \) to the end
@@ -580,8 +577,8 @@
         </p>
       
         <div class="worked">
-          <p class="wt">By hand: checking \( \nabla(\mathbf{x}^\top A\mathbf{x}) = (A + A^\top)\mathbf{x} \)</p>
-          <p class="lead">Take a non-symmetric \( A = \begin{pmatrix} 1 & 2 \\ 0 & 3 \end{pmatrix} \). Then \( \mathbf{x}^\top A\mathbf{x} = x_1^2 + 2x_1x_2 + 3x_2^2 \), with partial derivatives \( (2x_1 + 2x_2,\; 2x_1 + 6x_2) \), which is \( (4, 8) \) at \( \mathbf{x} = (1, 1) \).</p>
+          <p class="wt">By hand: checking \( \nabla(\mathbf{x}^\top A\mathbf{x}) \) \( = (A + A^\top)\mathbf{x} \)</p>
+          <p class="lead">Take a non-symmetric \( A = \begin{pmatrix} 1 & 2 \\ 0 & 3 \end{pmatrix} \). Then \( \mathbf{x}^\top A\mathbf{x} \) \( = x_1^2 + 2x_1x_2 + 3x_2^2 \), with partial derivatives \( (2x_1 + 2x_2,\; 2x_1 + 6x_2) \), which is \( (4, 8) \) at \( \mathbf{x} = (1, 1) \).</p>
           <p class="lead">The identity gives the same: \( A + A^\top = \begin{pmatrix} 2 & 2 \\ 2 & 6 \end{pmatrix} \), and \( (A + A^\top)(1, 1) = (4, 8) \). Forgetting the transpose and writing \( 2A\mathbf{x} = (6, 6) \) would be wrong: \( 2A\mathbf{x} \) is only correct for symmetric \( A \).</p>
         </div>
       </section>
@@ -594,15 +591,15 @@
           <ul>
             <li>Least squares: \( \nabla = 2X^\top(X\boldsymbol{\beta} - \mathbf{y}) \)</li>
             <li>Logistic: \( \nabla = X^\top(\mathbf{p} - \mathbf{y}) \)</li>
-            <li>Softmax + cross-entropy: \( \partial L/\partial\mathbf{z} = \mathbf{p} - \mathbf{y} \)</li>
+            <li>Softmax + cross-entropy: \( \partial L/\partial\mathbf{z} \) \( = \mathbf{p} - \mathbf{y} \)</li>
             <li>Always: prediction minus target, times input</li>
           </ul>
         </aside>
         <h2>Least squares and ridge</h2>
         <p class="lead">
           With residual \( \mathbf{r} = X\boldsymbol{\beta} - \mathbf{y} \), the
-          loss \( \|\mathbf{r}\|^2 \) has \( d(\|\mathbf{r}\|^2) = 2\mathbf{r}^\top
-          d\mathbf{r} = 2\mathbf{r}^\top X\,d\boldsymbol{\beta} \). So
+          loss \( \|\mathbf{r}\|^2 \) has \( d(\|\mathbf{r}\|^2) \) \( = 2\mathbf{r}^\top
+          d\mathbf{r} \) \( = 2\mathbf{r}^\top X\,d\boldsymbol{\beta} \). So
         </p>
         <div class="math-center">
           $$ \nabla_{\boldsymbol{\beta}}\|X\boldsymbol{\beta} - \mathbf{y}\|^2 =
@@ -613,12 +610,11 @@
           The normal equations again, this time from calculus rather than
           geometry. Adding \( \lambda\|\boldsymbol{\beta}\|^2 \) adds \(
           2\lambda\boldsymbol{\beta} \) to the gradient and gives ridge, \( (X^\top X
-          + \lambda I)\hat{\boldsymbol{\beta}} = X^\top\mathbf{y} \).
+          + \lambda I)\hat{\boldsymbol{\beta}} \) \( = X^\top\mathbf{y} \).
         </p>
         <h2>Logistic regression</h2>
         <p class="lead">
-          With \( p_i = \sigma(\eta_i) \), \( \eta_i = \mathbf{x}_i^\top\boldsymbol{\beta}
-          \), and the negative log-likelihood \( L = -\sum_i[y_i\log p_i + (1 -
+          With \( p_i = \sigma(\eta_i) \), \( \eta_i \) \( = \mathbf{x}_i^\top\boldsymbol{\beta} \), and the negative log-likelihood \( L \) \( = -\sum_i[y_i\log p_i + (1 -
           y_i)\log(1 - p_i)] \), the chain rule and \( \sigma' = \sigma(1 - \sigma) \)
           make almost everything cancel: \( \partial L/\partial\eta_i = p_i - y_i \).
           Then \( d\eta = X\,d\boldsymbol{\beta} \) gives
@@ -683,7 +679,7 @@
       
         <div class="worked">
           <p class="wt">By hand: the squared-loss gradient of a linear model</p>
-          <p class="lead">Two examples, \( X = \begin{pmatrix} 1 & 1 \\ 1 & 2 \end{pmatrix} \) (a column of ones and a feature) and \( \mathbf{y} = (1, 3) \). At \( \mathbf{w} = \mathbf{0} \), the loss \( \tfrac12\|X\mathbf{w} - \mathbf{y}\|^2 = \tfrac12(1 + 9) = 5 \), and its gradient \( X^\top(X\mathbf{w} - \mathbf{y}) = X^\top(-1, -3) = (-4, -7) \).</p>
+          <p class="lead">Two examples, \( X = \begin{pmatrix} 1 & 1 \\ 1 & 2 \end{pmatrix} \) (a column of ones and a feature) and \( \mathbf{y} = (1, 3) \). At \( \mathbf{w} = \mathbf{0} \), the loss \( \tfrac12\|X\mathbf{w} - \mathbf{y}\|^2 \) \( = \tfrac12(1 + 9) \) \( = 5 \), and its gradient \( X^\top(X\mathbf{w} - \mathbf{y}) \) \( = X^\top(-1, -3) \) \( = (-4, -7) \).</p>
           <p class="lead">A gradient step with learning rate 0.1 gives \( \mathbf{w} = (0.4, 0.7) \), predictions \( (1.1, 1.8) \) and loss \( \tfrac12(0.01 + 1.44) = 0.725 \): down from 5. The exact solution, \( \mathbf{w} = (-1, 2) \), fits both points perfectly.</p>
         </div>
       </section>

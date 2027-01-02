@@ -47,6 +47,19 @@
       .viz-row.short > div { min-height: 320px; }
       @media (max-width: 700px) { .viz-row.short > div { min-height: 280px; } .swatch > div, .swatch > canvas { width: 96px; height: 96px; } }
     </style>
+    <style>
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .hbar { display: inline-block; height: 12px; border-radius: 3px; background: #38bdf8; vertical-align: middle; }
+      .hbar.eq { background: #f59e0b; }
+      table.pix4 { border-collapse: separate; border-spacing: 3px; margin: 8px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.pix4 td { width: 2.4em; height: 2.2em; text-align: center; border-radius: 4px; }
+    </style>
   </head>
 
   <body>
@@ -199,6 +212,12 @@
           </div>
           <p class="viz-caption below"><span class="readout" id="sqOut"></span></p>
         </div>
+              <div class="worked">
+          <p class="wt">By hand: quantizing, storing and aliasing</p>
+          <p class="lead">A sensor reads \( v = 0.31 \) of full white. With 3 bits (\( L = 8 \)) it stores \( \operatorname{round}(7 \times 0.31) \) \( = \operatorname{round}(2.17) \) \( = 2 \), which stands for \( 2/7 = 0.286 \): an error of 0.024. With 8 bits it stores \( \operatorname{round}(255 \times 0.31) = 79 \), standing for \( 79/255 = 0.3098 \): an error below 0.001, far too small to see.</p>
+          <p class="lead">Size: a 12-megapixel photo (\( 4000 \times 3000 \)) at 3 bytes per pixel is \( 12 \times 10^6 \times 3 = 36 \) MB before compression.</p>
+          <p class="lead">Aliasing: stripes \( f(x) = \cos(2\pi \cdot 0.8\,x) \) repeat every 1.25 pixels, faster than the limit of once every 2 pixels. Sampled at \( x = 0, 1, \dots, 5 \) they give \( 1, 0.309, -0.809, -0.809, 0.309, 1 \). Those are exactly the samples of \( \cos(2\pi \cdot 0.2\,x) \), stripes every 5 pixels: since \( 0.8 = 1 - 0.2 \) and the samples are whole numbers, \( \cos(2\pi \cdot 0.8\,n) \) \( = \cos(2\pi n - 2\pi \cdot 0.2\,n) \) \( = \cos(2\pi \cdot 0.2\,n) \). The grid cannot tell the two patterns apart.</p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -311,6 +330,11 @@
           </div>
           <p class="viz-caption below"><span class="readout" id="cOut"></span></p>
         </div>
+              <div class="worked">
+          <p class="wt">By hand: one orange pixel in three spaces</p>
+          <p class="lead">Take \( (R, G, B) = (255, 128, 0) \), or \( (1, 0.502, 0) \) after dividing by 255. HSV: \( \max = 1 \), \( \min = 0 \), so \( V = 1 \), \( S = (1 - 0)/1 = 1 \) (fully vivid), and since \( R \) is largest, \( H = 60° \times (0.502 - 0)/(1 - 0) = 30.1° \): halfway between red (0°) and yellow (60°).</p>
+          <p class="lead">Gray: luma gives \( 0.299 \times 255 + 0.587 \times 128 + 0.114 \times 0 \) \( = 76.2 + 75.1 + 0 \) \( = 151 \), while the plain average gives \( (255 + 128 + 0)/3 = 128 \). The average makes the orange look darker than we see it, because it gives blue (which contributes nothing here) as much say as green.</p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -400,6 +424,11 @@
           <canvas class="strip" id="gLin" width="512" height="1"></canvas>
           <p class="viz-caption below"><span class="readout" id="gOut"></span></p>
         </div>
+              <div class="worked">
+          <p class="wt">By hand: decoding and encoding</p>
+          <p class="lead">The stored value 128 is \( V' = 128/255 = 0.502 \), above 0.04045, so \( V \) \( = \big((0.502 + 0.055)/1.055\big)^{2.4} \) \( = 0.528^{2.4} \) \( = 0.216 \): 22% of white's light.</p>
+          <p class="lead">Going the other way, half of white's light, \( V = 0.5 \), encodes as \( V' \) \( = 1.055 \times 0.5^{1/2.4} - 0.055 \) \( = 1.055 \times 0.749 - 0.055 \) \( = 0.735 \), stored as \( 0.735 \times 255 = 187.5 \approx 188 \). So the correct average of a black pixel and a white pixel is 188, not 128: decode (0 and 1), average (0.5), encode (188).</p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -463,6 +492,13 @@
             <div id="hPlot"></div>
           </div>
           <p class="viz-caption below"><span class="readout" id="hOut"></span></p>
+        </div>
+              <div class="worked">
+          <p class="wt">By hand: a 4 × 4 image</p>
+          <p class="lead">Levels \( 0, \dots, 3 \) (\( L = 4 \)), 16 pixels:</p>
+          <table class="pix4"><tr><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr><td>0</td><td>1</td><td>2</td><td>2</td></tr><tr><td>1</td><td>2</td><td>3</td><td>3</td></tr><tr><td>2</td><td>3</td><td>3</td><td>3</td></tr></table>
+          <p class="lead">Counting: \( h = (3, 4, 4, 5) \), so \( p = (0.1875, 0.25, 0.25, 0.3125) \) and the CDF \( c = (0.1875, 0.4375, 0.6875, 1) \).</p>
+          <p class="lead">Mean: \( \mu \) \( = 0(0.1875) + 1(0.25) + 2(0.25) + 3(0.3125) \) \( = 1.6875 \). Variance: \( \sum k^2 p(k) - \mu^2 \) \( = (0.25 + 1 + 2.8125) - 2.848 \) \( = 1.215 \), so \( \sigma = 1.10 \) levels.</p>
         </div>
       </section>
 
@@ -553,6 +589,11 @@
           </div>
           <p class="viz-caption below"><span class="readout" id="poOut"></span></p>
         </div>
+              <div class="worked">
+          <p class="wt">By hand: three transfer functions</p>
+          <p class="lead">Gamma with \( \gamma = 0.5 \) on a dark pixel \( r = 64 \): \( T(64) = 255\,(64/255)^{0.5} = 255 \times 0.501 = 128 \), so the shadow doubles in value, while 255 stays 255. Its slope at 64 is \( 0.5 \times (64/255)^{-0.5} = 1.0 \) and at 16 is \( 0.5 \times (16/255)^{-0.5} = 2.0 \): the darkest shades get the most contrast.</p>
+          <p class="lead">Negative: \( T(64) = 255 - 64 = 191 \). Threshold at \( t = 100 \): 64 becomes 0 and 150 becomes 255. A contrast stretch from \( [60, 180] \) to \( [0, 255] \) sends 120 to \( 255 \times (120 - 60)/120 = 127.5 \), i.e. 128, and doubles every difference: slope \( 255/120 = 2.1 \).</p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -638,6 +679,24 @@
           </div>
           <p class="viz-caption below"><span class="readout" id="eOut"></span></p>
         </div>
+              <p class="lead"><b>By hand: equalizing a 3-bit image.</b> A 64 × 64 image (4,096 pixels) with 8 levels, most of them dark. Each level \( k \) goes to \( s_k = \operatorname{round}(7\,c(k)) \):</p>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>level k</th><th>pixels h(k)</th><th>p(k)</th><th>c(k)</th><th>7 c(k)</th><th>new level s<sub>k</sub></th><th>before</th></tr></thead>
+          <tbody><tr><td class="mono">0</td><td class="mono">790</td><td class="mono">0.193</td><td class="mono">0.193</td><td class="mono">1.35</td><td class="mono"><b>1</b></td><td><span class="hbar" style="width:99px"></span></td></tr><tr><td class="mono">1</td><td class="mono">1023</td><td class="mono">0.250</td><td class="mono">0.443</td><td class="mono">3.10</td><td class="mono"><b>3</b></td><td><span class="hbar" style="width:128px"></span></td></tr><tr><td class="mono">2</td><td class="mono">850</td><td class="mono">0.208</td><td class="mono">0.650</td><td class="mono">4.55</td><td class="mono"><b>5</b></td><td><span class="hbar" style="width:106px"></span></td></tr><tr><td class="mono">3</td><td class="mono">656</td><td class="mono">0.160</td><td class="mono">0.810</td><td class="mono">5.67</td><td class="mono"><b>6</b></td><td><span class="hbar" style="width:82px"></span></td></tr><tr><td class="mono">4</td><td class="mono">329</td><td class="mono">0.080</td><td class="mono">0.891</td><td class="mono">6.23</td><td class="mono"><b>6</b></td><td><span class="hbar" style="width:41px"></span></td></tr><tr><td class="mono">5</td><td class="mono">245</td><td class="mono">0.060</td><td class="mono">0.950</td><td class="mono">6.65</td><td class="mono"><b>7</b></td><td><span class="hbar" style="width:31px"></span></td></tr><tr><td class="mono">6</td><td class="mono">122</td><td class="mono">0.030</td><td class="mono">0.980</td><td class="mono">6.86</td><td class="mono"><b>7</b></td><td><span class="hbar" style="width:15px"></span></td></tr><tr><td class="mono">7</td><td class="mono">81</td><td class="mono">0.020</td><td class="mono">1.000</td><td class="mono">7.00</td><td class="mono"><b>7</b></td><td><span class="hbar" style="width:10px"></span></td></tr></tbody></table></div>
+        <p class="lead">
+          After equalization the levels are 1, 3, 5, 6, 6, 7, 7, 7. Level 0 moves up to 1 (790 pixels),
+          level 1 to 3 (1,023), level 2 to 5 (850); levels 3 and 4 merge at 6 (656 + 329 = 985), and
+          levels 5, 6, 7 merge at 7 (245 + 122 + 81 = 448). The histogram is spread over the whole
+          range, but with only five levels used, and far from flat: a point operation can merge
+          levels, never split them.
+        </p>
+        <p class="lead">
+          The new histogram, for comparison:
+          <span style="display:inline-block;vertical-align:middle">
+          1 <span class="hbar eq" style="width:99px"></span> &nbsp; 3 <span class="hbar eq" style="width:128px"></span> &nbsp;
+          5 <span class="hbar eq" style="width:106px"></span> &nbsp; 6 <span class="hbar eq" style="width:123px"></span> &nbsp;
+          7 <span class="hbar eq" style="width:56px"></span></span>
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -729,6 +788,24 @@
             </tbody>
           </table>
         </div>
+        <div class="worked">
+          <p class="wt">By hand: clipping a tile's histogram</p>
+          <p class="lead">A 16-pixel tile of nearly flat sky, 8 levels: counts \( (10, 0, 0, 2, 0, 0, 0, 4) \). The average bin holds 2 pixels; with a clip limit of twice that, 4, the first bin loses 6 pixels, which are spread evenly over the 8 bins, 0.75 each: \( (4.75, 0.75, 0.75, 2.75, 0.75, 0.75, 0.75, 4.75) \), still 16 in total.</p>
+          <p class="lead">The curve's slope at a level is \( 7 p(k) \). At level 0 it was \( 7 \times 10/16 = 4.4 \): a one-level flicker of sensor noise would become a 4-level jump. After clipping it is \( 7 \times 4.75/16 = 2.1 \), about half, and that is exactly the amplification CLAHE set out to cap.</p>
+        </div>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>How many gray levels does a 5-bit image have, and what is the largest value?</summary>
+            <p>\( 2^5 = 32 \) levels, from 0 to 31.</p></details>
+          <details><summary>Stripes repeat every 1.5 pixels. What do they look like after sampling?</summary>
+            <p>Frequency \( 1/1.5 = 0.667 \) cycles per pixel, above the 0.5 limit. It aliases to \( 1 - 0.667 = 0.333 \): stripes every 3 pixels.</p></details>
+          <details><summary>What are H, S and V for pure cyan, (0, 255, 255)?</summary>
+            <p>\( V = 1 \), \( S = 1 \); the largest channels are G and B together; the hue is 180°, opposite red on the wheel.</p></details>
+          <details><summary>What does the stored value 64 decode to in linear light?</summary>
+            <p>\( 64/255 = 0.251 \); \( ((0.251 + 0.055)/1.055)^{2.4} = 0.290^{2.4} = 0.051 \): only 5% of white's light.</p></details>
+          <details><summary>In the 3-bit equalization example, what fraction of the pixels end up at level 7?</summary>
+            <p>\( 448/4096 = 0.11 \).</p></details>
+        </div>
         <p class="takeaway">
           A digital image samples a continuous brightness function on a grid
           and rounds each sample to one of \( 2^b \) levels; too few samples
@@ -747,7 +824,8 @@
           Applications</i>, 2nd edition (2022), chapter 2 (image formation,
           sampling, color) and section 3.1 (point operators, histogram
           equalization); Gonzalez &amp; Woods, <i>Digital Image Processing</i>,
-          4th edition (2018), chapters 2–3 and 6; IEC 61966-2-1:1999, the sRGB
+          4th edition (2018), chapters 2–3 (including the 3-bit histogram
+          equalization example of section 3.3) and 6; IEC 61966-2-1:1999, the sRGB
           standard; ITU-R Recommendations BT.601 and BT.709; CIE 15:2018,
           <i>Colorimetry</i> (CIELAB); Smith, "Color gamut transform pairs",
           SIGGRAPH (1978); Pizer et al., "Adaptive histogram equalization and
@@ -757,8 +835,9 @@
         </p>
         <nav class="page-nav">
           <a href="../index.html#images">← Classical CV</a>
-          <span class="soon">Next: Linear Filtering (coming soon) →</span>
+          <a href="../linear-filtering/linear-filtering.html">Next: Linear Filtering →</a>
         </nav>
+
       </section>
 
       <footer class="site-footer">

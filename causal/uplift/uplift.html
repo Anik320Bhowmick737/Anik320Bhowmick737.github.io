@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Uplift Modelling & Meta-Learners | AI Notes</title>
+    <meta name="description" content="Heterogeneous treatment effects from first principles: the conditional average treatment effect, uplift and the four customer types, S-, T-, X-, DR- and R-learners with any machine-learning model, Qini curves, targeting policies, and the same methods in EconML, with an in-browser learner lab." />
+    <meta property="og:title" content="Uplift Modelling & Meta-Learners: S, T, X, DR and R | AI Beyond the Surface" />
+    <meta property="og:description" content="Who benefits from a treatment, and by how much? Turn any regression model into an estimator of individual-level effects, and check it honestly." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+      .codebox { margin: 18px 0 22px; border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 10px; background: rgba(2, 6, 23, 0.55); overflow: hidden; }
+      .codebox .cb-title { font-size: 0.85rem; font-weight: 600; padding: 8px 14px; color: #93c5fd; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
+      .codebox pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 0.84rem; line-height: 1.55; color: #e2e8f0; }
+      .codebox pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+      .codebox .c { color: #94a3b8; }
+      [data-theme="light"] .codebox { background: #f8fafc; border-color: #cbd5e1; }
+      [data-theme="light"] .codebox .cb-title { color: #1d4ed8; border-color: #e2e8f0; }
+      [data-theme="light"] .codebox pre { color: #0f172a; }
+      [data-theme="light"] .codebox .c { color: #64748b; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Uplift & Meta-Learners</h2>
+      <a href="#cate" class="nav">Effects That Vary</a>
+      <a href="#types" class="nav">Uplift and Four Kinds of Customer</a>
+      <a href="#st" class="nav">S- and T-Learners</a>
+      <a href="#x" class="nav">The X-Learner</a>
+      <a href="#drr" class="nav">DR- and R-Learners</a>
+      <a href="#lab" class="nav">The Learners Compared</a>
+      <a href="#evaluate" class="nav">Evaluating Without Ground Truth</a>
+      <a href="#code" class="nav">In EconML</a>
+      <a href="#practice" class="nav">In Practice</a>
+      <a href="../index.html#causalml" class="nav back-link">← All Causal Inference</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Causal Inference</a>
+        <span>›</span>
+        <a href="../index.html#causalml">Causal ML</a>
+        <span>›</span>
+        <span>Uplift & Meta-Learners</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="cate" class="section has-note">
+        <h1>Effects That Vary</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>The ATE averages over everyone; decisions are about individuals</li>
+            <li>CATE τ(x): the average effect among people with features x</li>
+            <li>Identified under unconfoundedness and overlap</li>
+            <li>Meta-learners: recipes that turn any ML regressor into a CATE estimator</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Earlier chapters estimated one number, the average treatment effect (ATE). Most decisions need more: which customers should get a discount, which patients benefit from a drug, which users should see a feature. Effects differ between people, and the differences are the point. The quantity that captures them is the <b>conditional average treatment effect</b> (CATE), the average effect among people with covariates \( X = x \):
+        </p>
+        <div class="math-center">
+          $$ \tau(x) = E\big[Y(1) - Y(0) \mid X = x\big] . $$
+        </div>
+        <p class="lead">
+          The individual effect \( Y_i(1) - Y_i(0) \) can never be observed (one of the two is always missing), but \( \tau(x) \) can be estimated, under the same assumptions as the ATE, applied at each \( x \): <b>unconfoundedness</b> \( (Y(0), Y(1)) \perp T \mid X \) and <b>overlap</b> \( 0 < e(x) < 1 \), where \( e(x) = P(T = 1 \mid X = x) \) is the propensity score. Writing \( \mu_t(x) = E[Y \mid T = t, X = x] \) for the average observed outcome in treatment group \( t \),
+        </p>
+        <div class="math-center">
+          $$ \tau(x) = E[Y(1) \mid X = x] - E[Y(0) \mid X = x] = E[Y(1) \mid T = 1, X = x] - E[Y(0) \mid T = 0, X = x] = \mu_1(x) - \mu_0(x) , $$
+        </div>
+        <p class="lead">
+          where the middle step uses unconfoundedness (within \( X = x \), treatment is as good as random) and the last uses consistency. So CATE estimation is a regression problem, but an unusual one: the target \( \tau(x) \) never appears in the data as a label. <b>Meta-learners</b> are recipes that build a CATE estimator out of ordinary supervised models (gradient-boosted trees, random forests, neural networks), called <b>base learners</b>. They differ in what the base learners are asked to predict, and that choice matters more than the choice of base learner.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="types" class="section has-note">
+        <h1>Uplift and Four Kinds of Customer</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Uplift = CATE on a business outcome, usually from an experiment</li>
+            <li>Response models target likely buyers, not persuadable ones</li>
+            <li>Four types: persuadables, sure things, lost causes, sleeping dogs</li>
+            <li>Only persuadables are worth the cost; sleeping dogs are harmed</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In marketing the CATE is called <b>uplift</b>: the increase in the probability of a purchase (or of staying, or clicking) caused by a campaign, for a given customer. The classic mistake it corrects is targeting by a <b>response model</b>, which predicts who will buy <i>if contacted</i>, \( P(Y = 1 \mid T = 1, X) \). High response includes customers who would have bought anyway.
+        </p>
+        <p class="lead">
+          With a binary outcome and binary treatment, every customer is one of four types, according to their two potential outcomes:
+        </p>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>type</th><th>buys if not contacted, Y(0)</th><th>buys if contacted, Y(1)</th><th>effect of contacting</th></tr></thead><tbody><tr><td>persuadable</td><td>0</td><td>1</td><td>+1</td></tr><tr><td>sure thing</td><td>1</td><td>1</td><td>0</td></tr><tr><td>lost cause</td><td>0</td><td>0</td><td>0</td></tr><tr><td>sleeping dog</td><td>1</td><td>0</td><td>−1 (contact puts them off)</td></tr></tbody></table></div>
+        <p class="lead">
+          Types are not observed, because only one potential outcome is. But uplift for a group of similar customers is the share of persuadables minus the share of sleeping dogs among them, and that can be estimated from an experiment.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: a retention campaign</p>
+          <p class="lead">1,000 customers: 200 persuadables, 300 sure things, 400 lost causes and 100 sleeping dogs (a customer who is reminded of a contract may cancel it). Contacting everyone changes the number of buyers by \( +200 - 100 = +100 \), an uplift of \( 100/1000 = 0.10 \). A response model ranks sure things and persuadables highest (both buy when contacted), so half its top 500 are sure things, on whom the contact is wasted. An uplift model that finds the 200 persuadables gains \( +200 \) with a fifth of the contacts, and by leaving out the 100 sleeping dogs it avoids losing them.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="st" class="section has-note">
+        <h1>S- and T-Learners</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>S-learner: one model with T as a feature; effect = f(x, 1) − f(x, 0)</li>
+            <li>Regularization can shrink the effect of T towards zero</li>
+            <li>T-learner: separate models for treated and untreated</li>
+            <li>Differences of two independent fits are noisy</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <b>S-learner</b> (single model) fits one regression \( \hat f(x, t) \approx E[Y \mid X = x, T = t] \) with the treatment as just another feature, then predicts for each person twice, once with \( t = 1 \) and once with \( t = 0 \):
+        </p>
+        <div class="math-center">
+          $$ \hat\tau_S(x) = \hat f(x, 1) - \hat f(x, 0) . $$
+        </div>
+        <p class="lead">
+          Its weakness is that the model has no reason to treat \( T \) specially. A tree ensemble or a regularized model spends its capacity on whatever explains the most outcome variance. When the effect is small compared with the effects of other features, the model may rarely split on \( T \), and \( \hat\tau_S \) is shrunk towards zero. When treatment is correlated with a covariate, the model can use the covariate instead of \( T \) and blur the two.
+        </p>
+        <p class="lead">
+          The <b>T-learner</b> (two models) fits the treated and untreated groups separately, \( \hat\mu_1 \) on treated people and \( \hat\mu_0 \) on untreated ones, and subtracts:
+        </p>
+        <div class="math-center">
+          $$ \hat\tau_T(x) = \hat\mu_1(x) - \hat\mu_0(x) . $$
+        </div>
+        <p class="lead">
+          Now the treatment cannot be ignored, but each model is regularized separately, towards its own data. Their errors do not cancel. If the baseline outcome is complicated and the effect simple, two complicated fits are subtracted and the result inherits both sets of wiggles; if one group is small, its model is poor everywhere.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: a T-learner at one point</p>
+          <p class="lead">Among customers aged 25–30, the treated-group model predicts spending of 12 and the control-group model 10, so \( \hat\tau_T = 12 - 10 = 2 \). If each model has an error of about \( \pm 1 \), independent of each other, the difference has an error of about \( \sqrt{1^2 + 1^2} = 1.4 \), comparable to the effect itself.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="x" class="section has-note">
+        <h1>The X-Learner</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Step 1: fit μ̂₀ and μ̂₁ (a T-learner)</li>
+            <li>Step 2: impute each person's effect using the other group's model</li>
+            <li>Step 3: regress the imputed effects on X, in each group</li>
+            <li>Step 4: blend the two with the propensity score</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <b>X-learner</b> (Künzel, Sekhon, Bickel and Yu, 2019) uses the T-learner's models to create effect labels, then learns the effect directly. It is designed for the common case in which one group is much larger than the other.
+        </p>
+        <ol>
+          <li>Fit \( \hat\mu_0 \) on the untreated and \( \hat\mu_1 \) on the treated, as in the T-learner.</li>
+          <li><b>Impute</b> an individual effect for each person from the model of the <i>other</i> group: for a treated person \( i \), \( \tilde D_i^1 = Y_i - \hat\mu_0(x_i) \) (what they got minus what the control model says they would have got); for an untreated person \( j \), \( \tilde D_j^0 = \hat\mu_1(x_j) - Y_j \).</li>
+          <li>Regress the imputed effects on \( X \): \( \hat\tau_1 \) on the treated people's \( \tilde D^1 \), \( \hat\tau_0 \) on the untreated people's \( \tilde D^0 \).</li>
+          <li>Combine: \( \hat\tau_X(x) \) \( = g(x)\,\hat\tau_0(x) + \big(1 - g(x)\big)\,\hat\tau_1(x) \), with weight \( g(x) \), usually the estimated propensity score \( \hat e(x) \).</li>
+        </ol>
+        <p class="lead">
+          Why the weighting works: with few treated people (small \( \hat e \)), \( \hat\tau_1 \) gets most of the weight. It is fitted on few points, but its labels \( \tilde D^1 \) use \( \hat\mu_0 \), which was fitted on the large control group and is accurate. The poorly estimated \( \hat\mu_1 \) enters only through \( \hat\tau_0 \), which gets little weight. And because step 3 fits the effect itself, a simple effect can be learned with a simple model even when the outcomes are complicated.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: imputing two effects</p>
+          <p class="lead">A treated customer spent \( Y = 15 \); the control model predicts \( \hat\mu_0(x) = 11 \) for someone like them, so \( \tilde D^1 = 15 - 11 = 4 \). An untreated customer spent \( Y = 10 \); the treated model predicts \( \hat\mu_1(x) = 13 \), so \( \tilde D^0 = 13 - 10 = 3 \). If the fitted effect models at some \( x \) give \( \hat\tau_1 = 4 \) and \( \hat\tau_0 = 3 \), and \( \hat e(x) = 0.2 \), then \( \hat\tau_X = 0.2 \times 3 + 0.8 \times 4 = 3.8 \).</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="drr" class="section has-note">
+        <h1>DR- and R-Learners</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>DR-learner: regress the AIPW pseudo-outcome on X</li>
+            <li>R-learner: residual-on-residual loss (Robinson decomposition)</li>
+            <li>Both use cross-fitting for the nuisance models</li>
+            <li>Errors in nuisance models enter only as products</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Two more learners bring in the doubly robust ideas of the Propensity Scores chapter. The <b>DR-learner</b> (Kennedy, 2023) computes, for each person, the AIPW <b>pseudo-outcome</b>
+        </p>
+        <div class="math-center">
+          $$ \hat\varphi_i = \hat\mu_1(x_i) - \hat\mu_0(x_i) + \frac{T_i\,\big(Y_i - \hat\mu_1(x_i)\big)}{\hat e(x_i)} - \frac{(1 - T_i)\,\big(Y_i - \hat\mu_0(x_i)\big)}{1 - \hat e(x_i)} , $$
+        </div>
+        <p class="lead">
+          and regresses \( \hat\varphi \) on \( X \). Its average given \( X = x \) equals \( \tau(x) \) if either the outcome models or the propensity model are correct, exactly as for the AIPW estimator of the ATE, so the regression targets the CATE. A single \( \hat\varphi_i \) is a very noisy label (it can be far outside the range of plausible effects), but the regression averages the noise away.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: two pseudo-outcomes</p>
+          <p class="lead">At some \( x \), \( \hat\mu_1 = 14 \), \( \hat\mu_0 = 10 \) and \( \hat e = 0.25 \). A treated person with \( Y = 17 \): \( \hat\varphi = 4 + (17 - 14)/0.25 = 4 + 12 = 16 \). An untreated person with \( Y = 9 \): \( \hat\varphi = 4 - (9 - 10)/0.75 = 4 + 1.33 = 5.33 \). Neither is a plausible individual effect. Only the average of many such labels, among people with similar \( x \), estimates \( \tau(x) \): the large correction terms cancel on average when \( \hat e \) is right.</p>
+        </div>
+        <p class="lead">
+          The <b>R-learner</b> (Nie and Wager, 2021) starts from a decomposition due to Robinson (1988). Write the outcome as \( Y = \mu_0(X) + T\,\tau(X) + \varepsilon \) with \( E[\varepsilon \mid X, T] = 0 \). Let \( m(x) = E[Y \mid X = x] \), the average outcome ignoring treatment; taking expectations given \( X \) gives \( m(X) = \mu_0(X) + e(X)\,\tau(X) \). Subtracting the two:
+        </p>
+        <div class="math-center">
+          $$ Y - m(X) = \big(T - e(X)\big)\,\tau(X) + \varepsilon . $$
+        </div>
+        <p class="lead">
+          The unknown baseline \( \mu_0 \) has disappeared: the outcome's deviation from its expected value is the treatment's deviation from its expected value, times the effect. So \( \tau \) can be learned by minimizing
+        </p>
+        <div class="math-center">
+          $$ \hat\tau_R = \arg\min_{\tau} \sum_{i} \Big[\big(Y_i - \hat m(x_i)\big) - \big(T_i - \hat e(x_i)\big)\,\tau(x_i)\Big]^2 + \text{regularization} . $$
+        </div>
+        <p class="lead">
+          With any model that accepts sample weights this is a weighted regression: each term equals \( (T_i - \hat e_i)^2 \big[(Y_i - \hat m_i)/(T_i - \hat e_i) - \tau(x_i)\big]^2 \), so regress the label \( (Y_i - \hat m_i)/(T_i - \hat e_i) \) on \( x_i \) with weight \( (T_i - \hat e_i)^2 \). This residual-on-residual idea is the core of double machine learning (next chapter) and of causal forests.
+        </p>
+        <p class="lead">
+          Both learners fit their nuisance models (\( \hat\mu_0, \hat\mu_1, \hat e, \hat m \)) with <b>cross-fitting</b>: split the data into folds, fit the nuisance models on the other folds and compute each person's pseudo-outcome or residuals with models that never saw them. Without it, a flexible model that memorized a person's outcome would produce a residual of zero and corrupt the labels. The payoff is that errors in the nuisance models affect the CATE only through products of two errors, so moderately accurate ML models are enough.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="lab" class="section has-note">
+        <h1>The Learners Compared</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Five learners, same gradient-boosted trees as base model</li>
+            <li>Three studies designed to expose different weaknesses</li>
+            <li>Error is measurable here only because the data are simulated</li>
+            <li>No learner wins everywhere</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The lab below trains all five learners in your browser, each with the same base learner: gradient-boosted regression trees (120 trees of depth 3; the effect models of the X-, DR- and R-learners use 60 shallower trees). Each study has 2,000 people with five covariates, of which the effect depends only on \( x_1 \); outcomes have noise with standard deviation 1. Estimates are checked against the true \( \tau(x) \) on 1,000 new people.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Pick a study and fit the learners. Lines show each learner's estimates averaged by x₁; the dashed line is the true effect. Pick one learner to see its individual estimates.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">study</span><button class="pill-btn active" data-mls="complex">complex baseline</button><button class="pill-btn" data-mls="rare">rare treatment (8%)</button><button class="pill-btn" data-mls="confounded">strong confounding</button></span><button class="pill-btn" id="mlRun">▶ Fit the learners</button></div>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">show</span><button class="pill-btn active" data-mlv="all">all</button><button class="pill-btn" data-mlv="S">S</button><button class="pill-btn" data-mlv="T">T</button><button class="pill-btn" data-mlv="X">X</button><button class="pill-btn" data-mlv="DR">DR</button><button class="pill-btn" data-mlv="R">R</button></span></div>
+          <div class="viz-row one"><div id="mlPlot" style="min-height:400px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="mlOut"></span></p>
+        </div>
+        <p class="lead">
+          The pattern matches the reasoning above, and it is the same pattern that systematic comparisons report: the T-learner is rarely best; the X-learner is strong when groups are unbalanced; the DR- and R-learners are attractive when the effect is simpler than the outcome and the propensity is well away from 0 and 1; the S-learner is a reasonable baseline with tree models. Where overlap fails, nothing works, and the learners' disagreement is itself a useful warning.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="evaluate" class="section has-note">
+        <h1>Evaluating Without Ground Truth</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>True individual effects are never observed, so no test-set RMSE</li>
+            <li>Use a randomized holdout and rank people by predicted effect</li>
+            <li>Qini curve: cumulative extra outcome as more people are targeted</li>
+            <li>Policy value: the outcome achieved by treating where τ̂(x) exceeds the cost</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In real data the error of a CATE estimate cannot be computed, because the true effect is never observed for anyone. What can be checked is whether the estimates <i>rank</i> people usefully. Take a holdout set in which treatment was randomized, sort it by predicted effect from highest to lowest, and for the top fraction \( \phi \) compute the <b>Qini</b> value
+        </p>
+        <div class="math-center">
+          $$ Q(\phi) = Y_T(\phi) - Y_C(\phi)\,\frac{N_T(\phi)}{N_C(\phi)} , $$
+        </div>
+        <p class="lead">
+          where \( Y_T(\phi) \) and \( N_T(\phi) \) are the total outcome and the number of treated people in the top fraction, and \( Y_C, N_C \) the same for controls. It estimates the extra outcome obtained by treating that top fraction: the treated total minus what the same number of similar untreated people produced. Plotted against \( \phi \), a useful model rises steeply at first (it finds the people with large effects early) and ends at the same point as random targeting, the total effect of treating everyone. The area between the curve and the random diagonal (the Qini coefficient or area under the uplift curve, AUUC) summarizes the ranking.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: a six-person Qini</p>
+          <p class="lead">A randomized holdout ranked by predicted effect: (treated, bought), (control, no), (treated, bought), (control, bought), (treated, no), (control, no). Top 2: \( Y_T = 1 \), \( N_T = 1 \), \( Y_C = 0 \), \( N_C = 1 \), so \( Q = 1 - 0 = 1 \). Top 4: \( Y_T = 2 \), \( N_T = 2 \), \( Y_C = 1 \), \( N_C = 2 \): \( Q = 2 - 1 \times 2/2 = 1 \). All 6: \( Y_T = 2 \), \( N_T = 3 \), \( Y_C = 1 \), \( N_C = 3 \): \( Q = 2 - 1 = 1 \). Treating the top third captures all of the gain in this tiny example.</p>
+        </div>
+        <p class="lead">
+          The decision itself is a <b>policy</b> \( \pi(x) \in \{0, 1\} \): treat or not. If treating costs \( c \) (in outcome units), the natural policy treats when \( \hat\tau(x) > c \), and its value per person is \( E\big[(\tau(X) - c)\,\pi(X)\big] \). With a randomized holdout this value can be estimated by inverse probability weighting without knowing \( \tau \); learning the policy directly, rather than through \( \hat\tau \), is policy learning (Athey and Wager, 2021).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Qini curves on 1,000 randomized test people for the study chosen above (fit it first). The slider sets the cost of treating one person.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">learner</span><button class="pill-btn" data-qnl="S">S</button><button class="pill-btn" data-qnl="T">T</button><button class="pill-btn" data-qnl="X">X</button><button class="pill-btn active" data-qnl="DR">DR</button><button class="pill-btn" data-qnl="R">R</button></span></div>
+          <div class="slider-row"><label for="qnC">cost per treatment: <b id="qnCv"></b></label><input type="range" id="qnC" min="0" max="2" step="0.1" value="0.8" /></div>
+          <div class="viz-row one"><div id="qnPlot" style="min-height:360px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="qnOut"></span></p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="code" class="section has-note">
+        <h1>In EconML</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>EconML (Microsoft) implements all five learners</li>
+            <li>Pass the base models you would use for prediction</li>
+            <li>Y outcome, T treatment, X effect modifiers, W other confounders</li>
+            <li>causalml (Uber) adds uplift trees and Qini tools</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The open-source library EconML implements every learner in this chapter with a shared interface: <code>Y</code> is the outcome, <code>T</code> the treatment, <code>X</code> the covariates along which the effect may vary, and <code>W</code> optional further confounders that need adjusting for but are not effect modifiers. Base learners are any scikit-learn-style models.
+        </p>
+        <div class="codebox">
+          <div class="cb-title">Meta-learners in EconML (Python)</div>
+<pre><code>from econml.metalearners import SLearner, TLearner, XLearner
+from econml.dr import DRLearner
+from econml.dml import NonParamDML              <span class="c"># the R-learner loss</span>
+from sklearn.ensemble import GradientBoostingRegressor as GBR, GradientBoostingClassifier as GBC
+
+s = SLearner(overall_model=GBR()).fit(Y, T, X=X)
+t = TLearner(models=GBR()).fit(Y, T, X=X)
+x = XLearner(models=GBR(), propensity_model=GBC()).fit(Y, T, X=X)
+dr = DRLearner(model_propensity=GBC(), model_regression=GBR(),
+               model_final=GBR(max_depth=2), cv=2).fit(Y, T, X=X)   <span class="c"># cv = cross-fitting folds</span>
+r = NonParamDML(model_y=GBR(), model_t=GBC(), model_final=GBR(max_depth=2),
+                discrete_treatment=True, cv=2).fit(Y, T, X=X)
+
+tau_hat = dr.effect(X_test)                     <span class="c"># CATE for each test row</span>
+lo, hi = dr.effect_interval(X_test, alpha=0.05) <span class="c"># needs .fit(..., inference='bootstrap') here</span></code></pre>
+        </div>
+        <div class="codebox">
+          <div class="cb-title">Qini curve on a randomized holdout (NumPy)</div>
+<pre><code>import numpy as np
+order = np.argsort(-tau_hat)                    <span class="c"># highest predicted effect first</span>
+t, y = T_test[order], Y_test[order]
+n_t, n_c = np.cumsum(t), np.cumsum(1 - t)
+y_t, y_c = np.cumsum(y * t), np.cumsum(y * (1 - t))
+qini = y_t - y_c * n_t / np.maximum(n_c, 1)      <span class="c"># Q(phi) for phi = 1/n, 2/n, ..., 1</span></code></pre>
+        </div>
+        <p class="lead">
+          The Causal ML in Code chapter goes through a complete analysis with DoWhy (stating the graph, identifying, estimating with EconML and running refutation tests).
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="practice" class="section has-note">
+        <h1>In Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Prefer randomized data for uplift; with observational data, all the usual assumptions apply</li>
+            <li>Keep effect models simpler than outcome models</li>
+            <li>Check rankings on a randomized holdout with Qini curves</li>
+            <li>Treat subgroup findings as hypotheses, and confirm them</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Uplift models are used to target retention offers, discounts and ads, to choose which patients should get a treatment, and to decide where a product change helps or hurts. The most reliable setting is a randomized experiment, where \( e(x) \) is known, overlap holds by design and the learners only need to find heterogeneity. With observational data every assumption of the earlier chapters returns, now required within every region of \( X \), and overlap is often violated in exactly the regions where effects look most extreme.
+        </p>
+        <p class="lead">
+          Three habits help. Keep the final effect model simpler than the outcome models, since effects are usually simpler than outcomes and the labels are noisy. Evaluate rankings with Qini curves on a randomized holdout, never only on the data used to fit. And treat a discovered subgroup with an unusually large effect as a hypothesis: searching many subgroups guarantees that some look remarkable by chance. Honest methods that estimate the effect in a subgroup on data not used to find it (the Causal Forests chapter) and a confirmatory experiment are the remedies.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>Why can a model with excellent accuracy in predicting purchases be useless for targeting a campaign?</summary>
+            <p>It predicts \( P(Y = 1 \mid T = 1, X) \), which is high for sure things as well as persuadables; targeting needs the difference \( P(Y = 1 \mid T = 1, X) - P(Y = 1 \mid T = 0, X) \).</p></details>
+          <details><summary>An S-learner is a lasso regression with T and 50 covariates. What can happen to the estimated effect?</summary>
+            <p>The lasso may set the coefficient of T to zero, or shrink it, giving an estimated effect of zero for everyone (and no interaction terms unless they are added).</p></details>
+          <details><summary>In an X-learner with ê(x) = 0.1, which of τ̂₀ and τ̂₁ dominates, and which outcome model do its labels rely on?</summary>
+            <p>\( \hat\tau_1 \), with weight 0.9; its labels \( Y - \hat\mu_0(x) \) rely on the control-group model, fitted on the large untreated group.</p></details>
+          <details><summary>Compute the DR pseudo-outcome for a treated person with Y = 5, μ̂₁ = 6, μ̂₀ = 4, ê = 0.5.</summary>
+            <p>\( 2 + (5 - 6)/0.5 = 2 - 2 = 0 \).</p></details>
+          <details><summary>Show that Y − m(X) = (T − e(X))τ(X) + ε follows from Y = μ₀(X) + Tτ(X) + ε.</summary>
+            <p>Taking \( E[\cdot \mid X] \): \( m(X) = \mu_0(X) + e(X)\tau(X) \), since \( E[T \mid X] = e(X) \) and \( E[\varepsilon \mid X] = 0 \). Subtract this from the outcome equation.</p></details>
+          <details><summary>Why is cross-fitting needed for the R-learner's residuals?</summary>
+            <p>A flexible model fitted on a person's own outcome can partly memorize it, shrinking their residual \( Y - \hat m(x) \) towards zero and biasing the effect estimate; fitting on other folds prevents this.</p></details>
+        </div>
+        <p class="takeaway">
+          The conditional average treatment effect τ(x) = E[Y(1) − Y(0) | X = x] says who
+          benefits and by how much; under unconfoundedness and overlap it equals
+          μ₁(x) − μ₀(x). Uplift modelling targets persuadable customers instead of likely
+          buyers. Meta-learners turn any regression model into a CATE estimator: the
+          S-learner uses treatment as a feature and can shrink its effect to zero; the
+          T-learner subtracts two separately fitted models and inherits both sets of
+          errors; the X-learner imputes effects with the other group's model and blends
+          them by the propensity score, which helps with unbalanced groups; the DR-learner
+          regresses doubly robust pseudo-outcomes, and the R-learner minimizes a
+          residual-on-residual loss, both with cross-fitting. Since true effects are never
+          observed, rankings are evaluated with Qini curves on randomized data, and
+          decisions compare predicted effects with the cost of treating.
+        </p>
+        <p class="refs">
+          <b>References:</b> Radcliffe &amp; Surry, "Real-world uplift modelling with
+          significance-based uplift trees", Stochastic Solutions white paper (2011);
+          Radcliffe, "Using control groups to target on predicted lift", <i>Direct
+          Marketing Analytics Journal</i> (2007); Robinson, "Root-N-consistent
+          semiparametric regression", <i>Econometrica</i> 56, 931–954 (1988); Friedman,
+          "Greedy function approximation: A gradient boosting machine", <i>Annals of
+          Statistics</i> 29, 1189–1232 (2001); Hill, "Bayesian nonparametric modeling for
+          causal inference", <i>Journal of Computational and Graphical Statistics</i> 20,
+          217–240 (2011); Athey &amp; Imbens, "Recursive partitioning for heterogeneous
+          causal effects", <i>PNAS</i> 113, 7353–7360 (2016); Shalit, Johansson &amp;
+          Sontag, "Estimating individual treatment effect: generalization bounds and
+          algorithms", <i>ICML</i> (2017); Künzel, Sekhon, Bickel &amp; Yu, "Metalearners
+          for estimating heterogeneous treatment effects using machine learning",
+          <i>PNAS</i> 116, 4156–4165 (2019); Nie &amp; Wager, "Quasi-oracle estimation of
+          heterogeneous treatment effects", <i>Biometrika</i> 108, 299–319 (2021); Kennedy,
+          "Towards optimal doubly robust estimation of heterogeneous causal effects",
+          <i>Electronic Journal of Statistics</i> 17, 3008–3049 (2023); Athey &amp; Wager,
+          "Policy learning with observational data", <i>Econometrica</i> 89, 133–161
+          (2021); Gutierrez &amp; Gérardy, "Causal inference and uplift modelling: A review
+          of the literature", <i>PMLR</i> 67, 1–13 (2017); Battocchi et al., EconML: A
+          Python package for ML-based heterogeneous treatment effects estimation,
+          github.com/py-why/EconML (2019–); Chen et al., "CausalML: Python package for
+          causal machine learning", arXiv:2002.11631 (2020); Facure, <i>Causal Inference
+          for the Brave and True</i>, chapters 17–21.
+        </p>
+        <nav class="page-nav">
+          <a href="../rd-synthetic/rd-synthetic.html">← RD &amp; Synthetic Control</a>
+          <a href="../double-ml/double-ml.html">Next: Double Machine Learning →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="uplift.js?v=20270102a"></script>
+  </body>
+</html>

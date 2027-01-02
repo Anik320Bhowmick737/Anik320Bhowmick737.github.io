@@ -276,7 +276,7 @@
               </tr>
               <tr>
                 <td>Gini index</td>
-                <td>\( \sum_k \hat{p}_k (1 - \hat{p}_k) = 1 - \sum_k \hat{p}_k^2 \)</td>
+                <td>\( \sum_k \hat{p}_k (1 - \hat{p}_k) \) \( = 1 - \sum_k \hat{p}_k^2 \)</td>
                 <td>\( 2p(1 - p) \)</td>
                 <td>error rate if you guess at random with the node's proportions</td>
               </tr>
@@ -896,7 +896,7 @@
         <div class="exercises">
           <p class="lead"><b>Check yourself</b> (using the 14 flights of the worked example)</p>
           <details><summary>What is the information gain of splitting on Wind?</summary>
-            <p>Strong: 5 delayed, 2 on time; Calm: 2 and 5. Each side has entropy \( -\tfrac57\log_2\tfrac57 - \tfrac27\log_2\tfrac27 = 0.863 \), so the gain is \( 1 - 0.863 = 0.137 \) bits, far below Gate's 0.857 or Weather's.</p></details>
+            <p>Strong: 5 delayed, 2 on time; Calm: 2 and 5. Each side has entropy \( -\tfrac57\log_2\tfrac57 - \tfrac27\log_2\tfrac27 \) \( = 0.863 \), so the gain is \( 1 - 0.863 = 0.137 \) bits, far below Gate's 0.857 or Weather's.</p></details>
           <details><summary>And the Gini decrease for Wind?</summary>
             <p>Each side: \( 1 - (5/7)^2 - (2/7)^2 = 20/49 = 0.408 \). Decrease: \( 0.5 - 0.408 = 0.092 \).</p></details>
           <details><summary>Time of day splits the flights into (4 delayed, 3 on time) and (3, 4). Is it worth splitting on?</summary>

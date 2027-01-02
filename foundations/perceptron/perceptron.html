@@ -246,7 +246,7 @@
           <b>What about b?</b> The figure fixes \( b = 0 \) to keep the picture
           clean. With a bias, append a constant 1 to every input, \( \tilde{\mathbf{x}}
           = (1, x_1, x_2) \), and put \( b \) into the weights, \( \tilde{\mathbf{w}} = (b,
-          w_1, w_2) \). Then \( \tilde{\mathbf{w}}^\top\tilde{\mathbf{x}} = \mathbf{w}^\top\mathbf{x}
+          w_1, w_2) \). Then \( \tilde{\mathbf{w}}^\top\tilde{\mathbf{x}} \) \( = \mathbf{w}^\top\mathbf{x}
           + b \), and the update \( \tilde{\mathbf{w}} \leftarrow \tilde{\mathbf{w}} +
           y\tilde{\mathbf{x}} \) is exactly the same picture one dimension up: it
           also gives \( b \leftarrow b + y \).
@@ -518,8 +518,7 @@
           </li>
           <li>
             Keep a running sum \( \mathbf{s} \) of the weight vectors. After
-            <i>every</i> point, mistake or not, add the current weights: \(
-            \mathbf{s} \leftarrow \mathbf{s} + \mathbf{w} \).
+            <i>every</i> point, mistake or not, add the current weights: \( \mathbf{s} \leftarrow \mathbf{s} + \mathbf{w} \).
           </li>
           <li>
             At the end, predict with the average \( \bar{\mathbf{w}} = \mathbf{s} / T
@@ -700,7 +699,7 @@
         <div class="exercises">
           <p class="lead"><b>Check yourself</b></p>
           <details><summary>In the table, the first update turned (0, 0, 0) into (1, 1, 2). What score did point 1 have just after?</summary>
-            <p>\( 1 + 1 + 4 = 6 = 0 + \|\tilde{\mathbf{x}}\|^2 = 1 + 1 + 4 \): the score rises by exactly the squared length of the point.</p></details>
+            <p>\( 1 + 1 + 4 \) \( = 6 \) \( = 0 + \|\tilde{\mathbf{x}}\|^2 \) \( = 1 + 1 + 4 \): the score rises by exactly the squared length of the point.</p></details>
           <details><summary>Show that no line classifies XOR: (0,0) and (1,1) are −1, (1,0) and (0,1) are +1.</summary>
             <p>We would need \( b < 0 \), \( w_1 + w_2 + b < 0 \), \( w_1 + b > 0 \) and \( w_2 + b > 0 \). Adding the last two: \( w_1 + w_2 + 2b > 0 \), so \( w_1 + w_2 + b > -b > 0 \), contradicting the second. No weights exist, and the perceptron never stops.</p></details>
           <details><summary>What happens to the perceptron's line if every weight is multiplied by 10?</summary>

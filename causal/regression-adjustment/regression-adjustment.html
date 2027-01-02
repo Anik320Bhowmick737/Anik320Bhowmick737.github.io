@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Regression Adjustment | AI Notes</title>
+    <meta name="description" content="Estimating causal effects by regression adjustment: outcome models and the g-formula (standardization), what the treatment coefficient of a linear regression means, the Frisch–Waugh–Lovell theorem, misspecification, heterogeneity and the variance-weighting of OLS, overlap and extrapolation, and which control variables help, hurt or bias, with live simulations." />
+    <meta property="og:title" content="Regression Adjustment: Outcome Models, FWL and Good vs Bad Controls | AI Beyond the Surface" />
+    <meta property="og:description" content="The workhorse of observational causal inference: what adjusting for covariates by regression really does, when it works, and which controls to leave out." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Regression Adjustment</h2>
+      <a href="#idea" class="nav">Adjusting by Modeling the Outcome</a>
+      <a href="#linear" class="nav">The Linear Case</a>
+      <a href="#fwl" class="nav">Partialling Out (FWL)</a>
+      <a href="#models" class="nav">When the Model Is Wrong</a>
+      <a href="#controls" class="nav">Good and Bad Controls</a>
+      <a href="#inference" class="nav">Uncertainty and Reporting</a>
+      <a href="../index.html#estimation" class="nav back-link">← All Causal Inference</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Causal Inference</a>
+        <span>›</span>
+        <a href="../index.html#estimation">Estimation</a>
+        <span>›</span>
+        <span>Regression Adjustment</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="idea" class="section has-note">
+        <h1>Regression Adjustment: Model the Outcome, Then Average</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Identification says which quantity to compute; estimation computes it from a sample</li>
+            <li>Fit μ_t(x) = E[Y | T = t, X = x] with any regression model</li>
+            <li>Predict both outcomes for everyone and average the difference</li>
+            <li>This is the g-formula, also called standardization or an S-/T-learner</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The previous chapters were about <b>identification</b>: under conditional exchangeability, positivity and consistency, the average treatment effect equals a quantity computed from the observed distribution, the adjustment formula \( \text{ATE} \) \( = E_X\big[E[Y \mid T \) \( = 1, X] - E[Y \mid T \) \( = 0, X]\big] \). With a handful of discrete covariates we could compute it by stratifying, as in the kidney-stone example. With many covariates, or continuous ones, every stratum is nearly empty, and we need a model. That is <b>estimation</b>.
+        </p>
+        <p class="lead">
+          <b>Regression adjustment</b> (also called outcome modeling, the parametric g-formula, or in the machine-learning literature an S-learner or T-learner) does it in three steps. (1) Fit a model for the <b>outcome regression</b> \( \mu_t(x) = E[Y \mid T = t, X = x] \), either one model with \( T \) as an input or one model per treatment arm. (2) For every individual in the sample, predict both outcomes, \( \hat\mu_1(x_i) \) and \( \hat\mu_0(x_i) \), including the one that did not happen. (3) Average the differences:
+        </p>
+        <div class="math-center">
+          $$ \widehat{\text{ATE}} = \frac{1}{n}\sum_{i=1}^{n}\big(\hat\mu_1(x_i) - \hat\mu_0(x_i)\big), \qquad \widehat{\text{ATT}} = \frac{1}{n_1}\sum_{i:\,T_i = 1}\big(Y_i - \hat\mu_0(x_i)\big) . $$
+        </div>
+        <p class="lead">
+          Step 2 fills in each person's missing potential outcome with a prediction from similar people who received the other treatment. It is only as good as the model, and the model can only learn \( \mu_1 \) where there are treated people and \( \mu_0 \) where there are untreated ones: positivity is what makes the predictions more than extrapolation.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: the g-formula on four people</p>
+          <p class="lead">Suppose a fitted model says \( \hat\mu_0(x) = 10 + 2x \) and \( \hat\mu_1(x) = 13 + 2x \) (a constant effect of 3), and the sample has \( x = 0, 1, 2, 5 \). Predicted untreated outcomes: 10, 12, 14, 20; treated: 13, 15, 17, 23; differences all 3, so \( \widehat{\text{ATE}} = 3 \).</p>
+          <p class="lead">With an interaction, \( \hat\mu_1(x) = 11 + 3x \): treated predictions 11, 14, 17, 26; differences \( 1, 2, 3, 6 \); \( \widehat{\text{ATE}} = 12/4 = 3 \) again for this sample, but the effect now grows with \( x \), and a sample with larger \( x \) values would have a larger ATE. The average depends on whom you average over.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="linear" class="section has-note">
+        <h1>The Linear Case: What the Coefficient on T Means</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Y = α + τT + βX + ε: τ is the ATE if the model is right</li>
+            <li>The coefficient is a comparison holding X fixed</li>
+            <li>Other coefficients are not causal effects (Table 2 fallacy)</li>
+            <li>Interactions T × X allow the effect to vary</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The most common version is a single linear regression,
+        </p>
+        <div class="math-center">
+          $$ Y_i = \alpha + \tau\,T_i + \beta^\top X_i + \varepsilon_i . $$
+        </div>
+        <p class="lead">
+          If this model is correct, \( \mu_1(x) - \mu_0(x) = \tau \) for every \( x \), so the g-formula reduces to the coefficient: \( \widehat{\text{ATE}} = \hat\tau \). The coefficient compares treated and untreated people <i>with the same</i> \( X \), which is exactly the adjustment we want, provided \( X \) blocks every backdoor path. Two warnings. First, the coefficients on the covariates are not causal effects of those covariates: \( X \) was chosen to deconfound \( T \), not to be deconfounded itself, and reporting every coefficient in a results table as an effect is a common error (the "Table 2 fallacy"). Second, a single \( \tau \) assumes the effect is the same for everyone; adding interaction terms \( T \times X \) relaxes that, and then the ATE is the average of \( \hat\tau + \hat\gamma^\top x_i \) over the sample.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="fwl" class="section has-note">
+        <h1>Partialling Out: the Frisch–Waugh–Lovell Theorem</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>The coefficient on T = slope of residualized Y on residualized T</li>
+            <li>Residualize: remove the part predicted by X</li>
+            <li>Only variation in T not explained by X identifies the effect</li>
+            <li>The idea behind double machine learning</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          What does "holding \( X \) fixed" mean for a continuous treatment that varies with \( X \)? The <b>Frisch–Waugh–Lovell</b> (FWL) theorem gives an exact answer. The coefficient \( \hat\tau \) in the regression of \( Y \) on \( T \) and \( X \) equals the slope obtained by (1) regressing \( T \) on \( X \) and keeping the residuals \( \tilde T = T - \hat E[T \mid X] \), (2) regressing \( Y \) on \( X \) and keeping \( \tilde Y = Y - \hat E[Y \mid X] \), and (3) regressing \( \tilde Y \) on \( \tilde T \):
+        </p>
+        <div class="math-center">
+          $$ \hat\tau = \frac{\sum_i \tilde T_i\,\tilde Y_i}{\sum_i \tilde T_i^{\,2}} . $$
+        </div>
+        <p class="lead">
+          The residual \( \tilde T \) is the part of the treatment that the covariates do not explain, the "as good as random" part if \( X \) contains all confounders, and the effect is estimated only from it. If \( X \) predicts \( T \) almost perfectly, \( \tilde T \) has little variance left and the estimate is noisy: that is positivity failing in a linear model.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Partialling out, step by step, on 200 simulated points (true effect 0.5; X raises both T and Y).</p>
+          <div class="ctrl-row"><button class="pill-btn" id="fwNext">Next step ▶</button></div>
+          <div class="viz-row one"><div id="fwPlot" style="min-height:360px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="fwOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: FWL with three points</p>
+          <p class="lead">Take \( X = (0, 1, 2) \), \( T = (0, 2, 2) \), \( Y = (1, 4, 6) \). Regress \( T \) on \( X \): slope 1, intercept \( 1/3 \), fitted \( (0.33, 1.33, 2.33) \), residuals \( \tilde T = (-0.33, 0.67, -0.33) \). Regress \( Y \) on \( X \): slope 2.5, intercept \( 1.17 \), fitted \( (1.17, 3.67, 6.17) \), residuals \( \tilde Y = (-0.17, 0.33, -0.17) \).</p>
+          <p class="lead">Then \( \hat\tau \) \( = \tfrac{(-0.33)(-0.17) + (0.67)(0.33) + (-0.33)(-0.17)}{0.11 + 0.44 + 0.11} \) \( = \tfrac{0.333}{0.667} \) \( = 0.5 \). Fitting \( Y = \alpha + \tau T + \beta X \) directly through the three points (\( \alpha = 1 \), \( \tau = 0.5 \), \( \beta = 2 \)) gives the same 0.5.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="models" class="section has-note">
+        <h1>When the Outcome Model Is Wrong</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A misspecified model leaves residual confounding</li>
+            <li>Flexible models fix the shape, if the data cover it</li>
+            <li>Without overlap, any model extrapolates</li>
+            <li>Linear OLS weights effects by the variance of T within X</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Regression adjustment removes confounding only if the outcome model is right. If \( Y \) depends on a confounder nonlinearly and the model is linear in it, the part of the confounding the line cannot capture stays in the estimate. More flexible models (polynomials, splines, random forests, gradient boosting) reduce this risk, but they bring another: they fit each treatment arm only where that arm has data. When treated and untreated people occupy different parts of covariate space, predicting \( \mu_0 \) for a treated person means extrapolating into a region with no untreated data, and a flexible model extrapolates wildly.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">400 simulated people with a nonlinear outcome and an effect that grows with X. The slider sets how strongly X drives treatment (0 = randomized). Dotted: the true curves.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">outcome model</span><button class="pill-btn active" data-omm="linear">linear, no interaction</button><button class="pill-btn" data-omm="inter">linear with T × X</button><button class="pill-btn" data-omm="flex">cubic, separate per arm</button></span></div>
+          <div class="slider-row"><label for="omOv">selection strength: <b id="omOvv"></b></label><input type="range" id="omOv" min="0" max="5" step="0.1" value="1.5" /></div>
+          <div class="viz-row one"><div id="omPlot" style="min-height:440px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="omOut"></span></p>
+        </div>
+        <p class="lead">
+          Runs of this simulation (true ATE 0.88) show both failure modes. With moderate selection (strength 1.5) the naive difference is 2.31; the linear model gives 0.93 and the flexible cubic model 0.87, close to the truth. At strength 3 the naive difference is 2.96, the linear model 1.54 (its shape is wrong), and the cubic model <i>−0.12</i>: almost no untreated people have large \( X \), so its \( \hat\mu_0 \) there is a wild extrapolation. More flexibility without overlap is not a cure. Check the overlap first (the next chapter's propensity scores make that easy), and restrict the question to the region where both treatments occur if it is poor.
+        </p>
+        <p class="lead">
+          A subtler point concerns the plain linear regression when effects vary. If the true effect differs across \( X \) but the model has no interaction, \( \hat\tau \) is not the ATE. It converges to a weighted average of the conditional effects \( \tau(x) \), with weights proportional to the variance of treatment within each \( x \), \( P(T = 1 \mid x)\,(1 - P(T = 1 \mid x)) \): strata where treatment is close to 50/50 count most, strata where nearly everyone (or no one) is treated count little, whatever their size. Adding \( T \times X \) interactions, or using the g-formula with separate models, recovers the ATE.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="controls" class="section has-note">
+        <h1>Good and Bad Controls</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Adjust for confounders: required</li>
+            <li>Predictors of Y only: harmless, and they shrink the error</li>
+            <li>Predictors of T only: harmless for bias, but they inflate the error</li>
+            <li>Never: mediators, colliders, or anything caused by T</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Which covariates belong in \( X \)? The backdoor criterion of the Causal Graphs chapter settles the bias question, and the variance question adds nuance. In the simulation below, \( X \) confounds \( T \) and \( Y \); \( P \) affects only \( Y \); \( I \) affects only \( T \); \( M \) is a mediator (\( T \rightarrow M \rightarrow Y \)); \( C \) is a collider (\( T \rightarrow C \leftarrow Y \)). The true total effect of \( T \) on \( Y \) is 0.8 (0.4 direct plus 0.8 × 0.5 through \( M \)).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">The coefficient of T in a regression of Y on T and the listed controls (3,000 simulated people), its standard error, and its bias against the true 0.8. Green: no meaningful bias.</p>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>controls</th><th>estimate</th><th>standard error</th><th>bias</th></tr></thead><tbody id="gcTab"></tbody></table></div>
+        </div>
+        <p class="lead">
+          The table shows every case. Without controls the estimate is biased (1.065) by the confounder. Adjusting for \( X \) removes the bias (0.792). Adding \( P \), a pure predictor of the outcome, leaves the estimate unbiased and cuts its standard error from 0.022 to 0.013, because it explains noise in \( Y \): always worth including. Adding \( I \), a pure predictor of treatment, also leaves it unbiased but raises the standard error to 0.035, because it removes variation in \( T \) that was as good as random (by FWL, less residual variance in \( T \)); with unmeasured confounding such variables can even amplify bias, so leave them out. The mediator halves the estimate to 0.391 (it blocks part of the effect) and the collider reverses it to −0.378.
+        </p>
+        <p class="lead">
+          A practical rule, consistent with the criterion: adjust for pre-treatment common causes of treatment and outcome, add strong pre-treatment predictors of the outcome, and never adjust for anything that the treatment could have affected. Throwing every available variable into the regression is not conservative; it can introduce bias that was not there.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="inference" class="section has-note">
+        <h1>Uncertainty and Reporting</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Standard errors: robust (heteroskedasticity-consistent) by default</li>
+            <li>For g-formula averages, bootstrap the whole procedure</li>
+            <li>Report the estimand, the adjustment set and the overlap</li>
+            <li>Check sensitivity to unmeasured confounding</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A point estimate needs an uncertainty interval. For the coefficient of a linear regression, use heteroskedasticity-robust standard errors (the usual textbook formula assumes equal noise for everyone, rarely true); with clustered data (patients within hospitals, customers within regions), cluster them. For the g-formula with a flexible model, the simplest valid approach is the <b>bootstrap</b>: resample individuals with replacement, redo the fitting and averaging, and take the spread of the results. If model selection was part of the analysis, it has to be repeated inside each bootstrap sample too.
+        </p>
+        <p class="lead">
+          Finally, report enough for a reader to judge the causal claim, not only the number: the estimand (ATE, ATT or a subgroup effect), the adjustment set and why (ideally the graph), how well the treated and untreated overlap, and how the estimate changes across reasonable models. Regression adjustment rests on no unmeasured confounding, which data cannot confirm; the Sensitivity Analysis chapter shows how to ask how strong a hidden confounder would have to be to change the conclusion. The next chapter attacks the same problem from the other side, by modeling treatment instead of the outcome.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>With \( \hat\mu_0(x) = 5 + x \), \( \hat\mu_1(x) = 4 + 2x \) and a sample with \( x = 0, 2, 4 \), compute the ATE estimate.</summary>
+            <p>Differences \( -1 + x \): \( -1, 1, 3 \), average 1.</p></details>
+          <details><summary>In FWL, what happens to the estimate's precision if \( X \) explains 99% of the variance of \( T \)?</summary>
+            <p>The residual \( \tilde T \) keeps only 1% of the variance, so the standard error is about ten times larger than if \( T \) were unrelated to \( X \) (it scales with \( 1/\sqrt{\text{Var}(\tilde T)} \)).</p></details>
+          <details><summary>A regression of wages on a training program, age and current job title gives a program coefficient of 0. Why might the program still raise wages?</summary>
+            <p>Job title may be a mediator (training → promotion → wages); adjusting for it blocks that path and removes part of the effect.</p></details>
+          <details><summary>Two strata: in A, 50% are treated and τ = 1; in B (same size), 95% are treated and τ = 5. What does a linear regression without interaction roughly estimate, and what is the ATE?</summary>
+            <p>Weights ∝ p(1 − p): A 0.25, B 0.0475; estimate ≈ \( (0.25 \times 1 + 0.0475 \times 5)/0.2975 = 1.64 \). The ATE is 3.</p></details>
+          <details><summary>Why is adding a strong predictor of the outcome that is measured before treatment a good idea even in a randomized experiment?</summary>
+            <p>It does not change the expected estimate (no confounding to remove) but explains outcome noise and shrinks the standard error; this is also the idea behind CUPED in A/B testing.</p></details>
+          <details><summary>A model of hospital mortality adjusts for treatment, age and "number of complications during the stay". What is wrong?</summary>
+            <p>Complications during the stay happen after treatment and may be caused by it: a post-treatment variable (mediator or collider) that should not be adjusted for.</p></details>
+        </div>
+        <p class="takeaway">
+          Regression adjustment estimates a causal effect by modeling the outcome given
+          treatment and covariates, predicting each person's outcome under both
+          treatments and averaging the difference: the g-formula. In a correctly
+          specified linear model the treatment coefficient is the effect, and by the
+          Frisch–Waugh–Lovell theorem it uses only the variation in treatment not
+          explained by the covariates. A wrong functional form leaves residual
+          confounding, while flexible models extrapolate badly where treated and
+          untreated do not overlap; without interactions, OLS averages heterogeneous
+          effects with variance weights rather than population weights. Adjust for
+          confounders and outcome predictors, avoid pure treatment predictors, and never
+          adjust for mediators, colliders or other consequences of treatment.
+        </p>
+        <p class="refs">
+          <b>References:</b> Hernán &amp; Robins, <i>Causal Inference: What If</i>,
+          Chapman &amp; Hall/CRC (2020, revised 2026), chapters 11–13 and 18; Neal,
+          <i>Introduction to Causal Inference</i>, course notes (2020), chapter 7;
+          Angrist &amp; Pischke, <i>Mostly Harmless Econometrics</i>, Princeton University
+          Press (2009), chapter 3; Facure, <i>Causal Inference for the Brave and True</i>,
+          chapters 5–7 (matheusfacure.github.io/python-causality-handbook); Cunningham,
+          <i>Causal Inference: The Mixtape</i>, Yale University Press (2021), chapter 2;
+          Frisch &amp; Waugh, "Partial time regressions as compared with individual
+          trends", <i>Econometrica</i> 1, 387–401 (1933); Lovell, "Seasonal adjustment of
+          economic time series", <i>JASA</i> 58, 993–1010 (1963); Robins, "A new approach
+          to causal inference in mortality studies with a sustained exposure period",
+          <i>Mathematical Modelling</i> 7, 1393–1512 (1986); Angrist, "Estimating the labor
+          market impact of voluntary military service using social security data",
+          <i>Econometrica</i> 66, 249–288 (1998); Cinelli, Forney &amp; Pearl, "A crash
+          course in good and bad controls", <i>Sociological Methods &amp; Research</i> 53,
+          1071–1104 (2024); Westreich &amp; Greenland, "The Table 2 fallacy",
+          <i>American Journal of Epidemiology</i> 177, 292–298 (2013).
+        </p>
+        <nav class="page-nav">
+          <a href="../causal-graphs/causal-graphs.html">← Causal Graphs</a>
+          <a href="../propensity/propensity.html">Next: Propensity Scores →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="regression-adjustment.js?v=20270102a"></script>
+  </body>
+</html>

@@ -259,7 +259,7 @@
       
         <div class="worked">
           <p class="wt">By hand: binomial and Poisson</p>
-          <p class="lead">20% of flights are delayed, independently. Out of 10, the chance of exactly 2 delays is \( \binom{10}{2}(0.2)^2(0.8)^8 = 45 \times 0.04 \times 0.1678 = 0.302 \). The mean is \( np = 2 \) and the variance \( np(1 - p) = 1.6 \).</p>
+          <p class="lead">20% of flights are delayed, independently. Out of 10, the chance of exactly 2 delays is \( \binom{10}{2}(0.2)^2(0.8)^8 \) \( = 45 \times 0.04 \times 0.1678 \) \( = 0.302 \). The mean is \( np = 2 \) and the variance \( np(1 - p) = 1.6 \).</p>
           <p class="lead">A runway sees on average 3 go-arounds a day. As a Poisson count, \( P(0) = e^{-3} = 0.050 \) and \( P(\text{at least one}) = 0.95 \); \( P(3) = e^{-3}3^3/3! = 0.224 \).</p>
         </div>
       </section>
@@ -510,7 +510,7 @@
         <p class="lead">
           Diagonalize the covariance, \( \Sigma = U\Lambda U^\top \), with
           orthonormal eigenvectors \( \mathbf{u}_i \) and eigenvalues \( \lambda_i
-          \). In rotated coordinates \( y_i = \mathbf{u}_i^\top(\mathbf{x} -
+          \). In rotated coordinates \( y_i \) \( = \mathbf{u}_i^\top(\mathbf{x} -
           \boldsymbol{\mu}) \),
         </p>
         <div class="math-center">
@@ -525,7 +525,7 @@
           <b>PCA</b>. The same view gives a sampler: with a factorization \(
           \Sigma = LL^\top \) (Cholesky), \( \mathbf{x} = \boldsymbol{\mu} +
           L\mathbf{z} \) with \( \mathbf{z} \sim \mathcal{N}(\mathbf{0}, I) \).
-          More generally, \( A\mathbf{x} + \mathbf{b} \sim
+          More generally, \( A\mathbf{x} \) \( + \mathbf{b} \sim
           \mathcal{N}(A\boldsymbol{\mu} + \mathbf{b},\, A\Sigma A^\top) \).
         </p>
         <p class="lead">
@@ -552,8 +552,7 @@
           <li>
             The conditional mean is a <b>linear</b> function of \( \mathbf{x}_b
             \). For jointly Gaussian data, linear regression is not an
-            approximation: it is the exact best predictor \(
-            \mathbb{E}[\mathbf{x}_a \mid \mathbf{x}_b] \). In 2-D the slope is \(
+            approximation: it is the exact best predictor \( \mathbb{E}[\mathbf{x}_a \mid \mathbf{x}_b] \). In 2-D the slope is \(
             \rho\,\sigma_2/\sigma_1 \).
           </li>
           <li>
@@ -618,7 +617,7 @@
         <div class="worked">
           <p class="wt">By hand: conditioning a bivariate Gaussian</p>
           <p class="lead">Let \( (X, Y) \) be standard Gaussians with correlation 0.8. Given \( X = 1 \), \( Y \) is Gaussian with mean \( \rho x = 0.8 \) and variance \( 1 - \rho^2 = 0.36 \) (standard deviation 0.6).</p>
-          <p class="lead">So knowing \( X \) shrinks the uncertainty about \( Y \) from 1 to 0.6 standard deviations. The general formula, \( \boldsymbol{\mu}_{y|x} = \boldsymbol{\mu}_y + \Sigma_{yx}\Sigma_{xx}^{-1}(\mathbf{x} - \boldsymbol{\mu}_x) \), reduces to exactly this for one variable each.</p>
+          <p class="lead">So knowing \( X \) shrinks the uncertainty about \( Y \) from 1 to 0.6 standard deviations. The general formula, \( \boldsymbol{\mu}_{y|x} \) \( = \boldsymbol{\mu}_y \) \( + \Sigma_{yx}\Sigma_{xx}^{-1}(\mathbf{x} - \boldsymbol{\mu}_x) \), reduces to exactly this for one variable each.</p>
         </div>
       </section>
 
@@ -733,8 +732,7 @@
         <h2>Dirichlet: the K-category version</h2>
         <p class="lead">
           For a probability vector \( \boldsymbol{\mu} = (\mu_1, \dots, \mu_K) \)
-          on the simplex, the <b>Dirichlet</b> prior is \(
-          \mathrm{Dir}(\boldsymbol{\mu} \mid \boldsymbol{\alpha}) \propto
+          on the simplex, the <b>Dirichlet</b> prior is \( \mathrm{Dir}(\boldsymbol{\mu} \mid \boldsymbol{\alpha}) \propto
           \prod_k \mu_k^{\alpha_k - 1} \). After observing counts \( m_k \), the
           posterior is \( \mathrm{Dir}(\boldsymbol{\alpha} + \mathbf{m}) \):
           again, add the counts. It smooths word probabilities in Naive Bayes,
@@ -793,9 +791,7 @@
         </div>
         <p class="lead">
           where \( \boldsymbol{\eta} \) is the <b>natural parameter</b>, \( T(x)
-          \) the <b>sufficient statistic</b>, \( h(x) \) a base measure, and \(
-          A(\boldsymbol{\eta}) = \log\int h(x)\,e^{\boldsymbol{\eta}^\top T(x)}\,dx
-          \) the <b>log-partition function</b> that makes everything integrate to
+          \) the <b>sufficient statistic</b>, \( h(x) \) a base measure, and \( A(\boldsymbol{\eta}) \) \( = \log\int h(x)\,e^{\boldsymbol{\eta}^\top T(x)}\,dx \) the <b>log-partition function</b> that makes everything integrate to
           1. (Some books write the normalizer as \( g(\boldsymbol{\eta}) =
           e^{-A(\boldsymbol{\eta})} \); it is the same thing.) Rewriting the
           Bernoulli shows where the sigmoid comes from:
@@ -893,8 +889,7 @@
           <li>
             <b>Conjugate priors for free.</b> Every exponential family has a
             conjugate prior of the form \( p(\boldsymbol{\eta}) \propto
-            \exp(\boldsymbol{\eta}^\top\boldsymbol{\chi} - \nu A(\boldsymbol{\eta}))
-            \): \( \nu \) pseudo-observations with total statistic \(
+            \exp(\boldsymbol{\eta}^\top\boldsymbol{\chi} - \nu A(\boldsymbol{\eta})) \): \( \nu \) pseudo-observations with total statistic \(
             \boldsymbol{\chi} \). The Beta and Gamma pairs above are special cases.
           </li>
           <li>
@@ -937,7 +932,7 @@
       
         <div class="worked">
           <p class="wt">By hand: the Bernoulli in exponential-family form</p>
-          <p class="lead">\( p^x(1 - p)^{1 - x} = \exp\big(x\log\tfrac{p}{1 - p} + \log(1 - p)\big) \): natural parameter \( \eta = \log\frac{p}{1 - p} \) (the log-odds), sufficient statistic \( x \), and log-partition \( A(\eta) = \log(1 + e^\eta) \).</p>
+          <p class="lead">\( p^x(1 - p)^{1 - x} \) \( = \exp\big(x\log\tfrac{p}{1 - p} + \log(1 - p)\big) \): natural parameter \( \eta = \log\frac{p}{1 - p} \) (the log-odds), sufficient statistic \( x \), and log-partition \( A(\eta) = \log(1 + e^\eta) \).</p>
           <p class="lead">For \( p = 0.8 \): \( \eta = \log 4 = 1.386 \) and \( A = \log 5 = 1.609 \). The derivative \( A'(\eta) = e^\eta/(1 + e^\eta) = 4/5 = 0.8 \) is the mean, and \( A''(\eta) = 0.8 \times 0.2 = 0.16 \) the variance, as the exponential-family identities promise.</p>
         </div>
       </section>

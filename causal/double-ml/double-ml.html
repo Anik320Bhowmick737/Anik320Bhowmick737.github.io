@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Double Machine Learning | AI Notes</title>
+    <meta name="description" content="Double machine learning from first principles: the partially linear model, partialling out and the Frisch–Waugh–Lovell theorem, why plugging machine learning into regression gives biased effects, Neyman orthogonality and the product of errors, cross-fitting, confidence intervals, extensions to binary treatments, heterogeneous effects and instruments, and the same methods in EconML and DoubleML." />
+    <meta property="og:title" content="Double Machine Learning: Orthogonality and Cross-Fitting | AI Beyond the Surface" />
+    <meta property="og:description" content="Use any machine-learning model to adjust for confounders and still get an unbiased effect with a valid confidence interval: residualize both sides, and never predict a person with a model that saw them." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+      .codebox { margin: 18px 0 22px; border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 10px; background: rgba(2, 6, 23, 0.55); overflow: hidden; }
+      .codebox .cb-title { font-size: 0.85rem; font-weight: 600; padding: 8px 14px; color: #93c5fd; border-bottom: 1px solid rgba(148, 163, 184, 0.2); }
+      .codebox pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 0.84rem; line-height: 1.55; color: #e2e8f0; }
+      .codebox pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+      .codebox .c { color: #94a3b8; }
+      [data-theme="light"] .codebox { background: #f8fafc; border-color: #cbd5e1; }
+      [data-theme="light"] .codebox .cb-title { color: #1d4ed8; border-color: #e2e8f0; }
+      [data-theme="light"] .codebox pre { color: #0f172a; }
+      [data-theme="light"] .codebox .c { color: #64748b; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Double Machine Learning</h2>
+      <a href="#problem" class="nav">Machine Learning for Confounding</a>
+      <a href="#partial" class="nav">Partialling Out</a>
+      <a href="#orthogonal" class="nav">Neyman Orthogonality</a>
+      <a href="#crossfit" class="nav">Cross-Fitting</a>
+      <a href="#lab" class="nav">A Repeated-Study Lab</a>
+      <a href="#beyond" class="nav">Beyond One Coefficient</a>
+      <a href="#code" class="nav">In EconML and DoubleML</a>
+      <a href="#practice" class="nav">In Practice</a>
+      <a href="../index.html#causalml" class="nav back-link">← All Causal Inference</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Causal Inference</a>
+        <span>›</span>
+        <a href="../index.html#causalml">Causal ML</a>
+        <span>›</span>
+        <span>Double Machine Learning</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="problem" class="section has-note">
+        <h1>Machine Learning for Confounding</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Confounders can affect T and Y in complicated, unknown ways</li>
+            <li>Linear controls are then misspecified</li>
+            <li>Plugging a machine-learning fit into regression biases the effect</li>
+            <li>Goal: ML flexibility with a √n-consistent, unbiased effect and a valid interval</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Regression adjustment and propensity scores both need models: of the outcome given the confounders, or of the treatment given the confounders. With a few confounders and simple relations, linear models do. With many confounders (hundreds of customer features) or nonlinear relations, they are misspecified, and the Regression Adjustment chapter showed that a misspecified model leaves bias behind. Machine-learning models fit such relations well, so the natural idea is to use them. Done naively, it does not work.
+        </p>
+        <p class="lead">
+          Consider the <b>partially linear model</b>, in which the treatment \( T \) (binary or continuous) has a constant effect \( \theta \) and the confounders \( X \) enter through unknown functions:
+        </p>
+        <div class="math-center">
+          $$ Y = \theta\,T + g(X) + \varepsilon, \qquad T = m(X) + v, \qquad E[\varepsilon \mid X, T] = 0,\quad E[v \mid X] = 0 . $$
+        </div>
+        <p class="lead">
+          Here \( g \) is the confounders' effect on the outcome, \( m(x) = E[T \mid X = x] \) is how the confounders drive the treatment, and \( \varepsilon \), \( v \) are noise. The functions \( g \) and \( m \) are <b>nuisance functions</b>: needed to get \( \theta \) right, not of interest in themselves. The condition \( E[\varepsilon \mid X, T] = 0 \) is unconfoundedness in this model: given \( X \), the remaining variation in \( T \) is unrelated to the outcome noise.
+        </p>
+        <p class="lead">
+          A direct, <b>plug-in</b> approach fits \( \hat g \) with a machine-learning model (for example by alternating: fit \( \hat g \) to \( Y - \hat\theta T \) on \( X \), then re-estimate \( \hat\theta \) by regressing \( Y - \hat g(X) \) on \( T \)). Its error contains the term
+        </p>
+        <div class="math-center">
+          $$ \hat\theta - \theta \approx \frac{\frac{1}{n}\sum_i T_i\,\big(g(X_i) - \hat g(X_i)\big)}{\frac{1}{n}\sum_i T_i^2} + \text{noise} . $$
+        </div>
+        <p class="lead">
+          Machine-learning models deliberately trade bias for variance (regularization: shrinkage, limited depth, smoothing), so \( g - \hat g \) is systematically nonzero, and because \( T \) depends on \( X \), the average of \( T\,(g - \hat g) \) does not cancel. This <b>regularization bias</b> shrinks more slowly than \( 1/\sqrt n \), the rate of the noise, so confidence intervals centred on \( \hat\theta \) miss the truth more and more often as the sample grows. Double machine learning (Chernozhukov, Chetverikov, Demirer, Duflo, Hansen, Newey and Robins, 2018) fixes this with two ideas: an <b>orthogonal</b> estimating equation, and <b>cross-fitting</b>.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="partial" class="section has-note">
+        <h1>Partialling Out</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Frisch–Waugh–Lovell: residualize Y and T on X, regress residual on residual</li>
+            <li>Works with any predictor of Y and T from X</li>
+            <li>ℓ(x) = E[Y | X = x] and m(x) = E[T | X = x]</li>
+            <li>Two machine-learning fits: hence 'double'</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The Regression Adjustment chapter introduced the Frisch–Waugh–Lovell (FWL) theorem: in a linear regression of \( Y \) on \( T \) and \( X \), the coefficient of \( T \) equals the slope from regressing the residuals of \( Y \) on \( X \) against the residuals of \( T \) on \( X \). The same idea works with nonlinear predictions. Let \( \ell(x) = E[Y \mid X = x] \), the average outcome given the confounders. Taking \( E[\cdot \mid X] \) of the outcome equation gives \( \ell(X) = \theta\,m(X) + g(X) \). Subtracting it from the outcome equation removes the unknown \( g \):
+        </p>
+        <div class="math-center">
+          $$ Y - \ell(X) = \theta\,\big(T - m(X)\big) + \varepsilon . $$
+        </div>
+        <p class="lead">
+          So \( \theta \) is the slope of a regression of the outcome residual \( \tilde Y = Y - \ell(X) \) on the treatment residual \( \tilde T = T - m(X) \), through the origin:
+        </p>
+        <div class="math-center">
+          $$ \theta = \frac{E[\tilde T\,\tilde Y]}{E[\tilde T^{\,2}]}, \qquad \hat\theta = \frac{\sum_i \tilde T_i\,\tilde Y_i}{\sum_i \tilde T_i^{\,2}} \ \text{ with } \ \tilde T_i = T_i - \hat m(X_i),\ \tilde Y_i = Y_i - \hat\ell(X_i) . $$
+        </div>
+        <p class="lead">
+          Both \( \hat\ell \) and \( \hat m \) are ordinary prediction problems (predict \( Y \) from \( X \), predict \( T \) from \( X \)), so any machine-learning model can be used, tuned by ordinary cross-validation for prediction accuracy. The treatment residual \( \tilde T \) is the part of the treatment that the confounders cannot explain, the "as good as random" part, and the effect is read only from it. This is the same decomposition behind the R-learner (Uplift & Meta-Learners chapter), which allows \( \theta \) to depend on \( x \).
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: four residuals</p>
+          <p class="lead">After the two fits, four people have treatment residuals \( \tilde T = (1, -1, 2, -2) \) and outcome residuals \( \tilde Y = (0.6, -0.4, 1.0, -1.2) \). Products: \( 0.6, 0.4, 2.0, 2.4 \), summing to \( 5.4 \). Squares of \( \tilde T \): \( 1, 1, 4, 4 \), summing to \( 10 \). \( \hat\theta = 5.4/10 = 0.54 \).</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="orthogonal" class="section has-note">
+        <h1>Neyman Orthogonality</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>An estimating equation whose solution is insensitive to small nuisance errors</li>
+            <li>Derivative with respect to each nuisance function is zero at the truth</li>
+            <li>Bias depends on the product of the two fits' errors</li>
+            <li>Each fit may converge slowly; their product still vanishes fast</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Why does residualizing both sides help? Write each estimator as the solution of an estimating equation \( \frac{1}{n}\sum_i \psi(W_i; \theta, \eta) = 0 \), where \( W_i = (Y_i, T_i, X_i) \) is one person's data and \( \eta \) the nuisance functions. The plug-in estimator uses \( \psi = \big(Y - \theta T - g(X)\big)\,T \) with \( \eta = g \); double ML uses
+        </p>
+        <div class="math-center">
+          $$ \psi(W; \theta, \eta) = \Big(Y - \ell(X) - \theta\,\big(T - m(X)\big)\Big)\big(T - m(X)\big), \qquad \eta = (\ell, m) . $$
+        </div>
+        <p class="lead">
+          A score is <b>Neyman orthogonal</b> if its expectation does not change, to first order, when the nuisance functions move slightly away from the truth. Move \( \ell \) in some direction \( h(X) \): the derivative of \( E[\psi] \) is \( E\big[-h(X)\,(T - m(X))\big] \) \( = -E\big[h(X)\,E[T - m(X) \mid X]\big] \) \( = 0 \), because \( E[T - m(X) \mid X] = 0 \). Move \( m \) in direction \( h \): using \( Y - \ell(X) - \theta(T - m(X)) = \varepsilon \) at the truth, the derivative is \( E[\theta\,h\,v] - E[\varepsilon\,h] = 0 \), since both \( v \) and \( \varepsilon \) have mean zero given \( X \). For the plug-in score, moving \( g \) in direction \( h \) gives \( -E[h(X)\,T] = -E[h(X)\,m(X)] \), which is not zero whenever treatment depends on the confounders.
+        </p>
+        <p class="lead">
+          The consequence is exact in this model. Suppose the fits are off by \( a(X) = \hat\ell(X) - \ell(X) \) and \( b(X) = \hat m(X) - m(X) \), errors that do not depend on the person's own noise (the job of cross-fitting, next section). Then \( Y - \hat\ell \) \( = \theta\,(T - \hat m) + \theta\,b + \varepsilon - a \), and the population version of \( \hat\theta \) is off by
+        </p>
+        <div class="math-center">
+          $$ \hat\theta - \theta = \frac{E\big[(v - b)(\theta\,b + \varepsilon - a)\big]}{E\big[(v - b)^2\big]} = \frac{E[a\,b] - \theta\,E[b^2]}{E\big[(v - b)^2\big]} , $$
+        </div>
+        <p class="lead">
+          using \( E[v\,b] = 0 \) and \( E[\varepsilon\,(v - b)] = 0 \). Every term is a product of two errors. If each fit's error shrinks like \( n^{-1/4} \), slower than the \( n^{-1/2} \) of parametric models, the product shrinks like \( n^{-1/2} \), fast enough not to distort the confidence interval. That is the formal sense in which "moderately good" machine learning is good enough.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">20,000 simulated people with one confounder (true θ = 0.5). Both nuisance functions are replaced by the truth plus an error δ·x; the curves show how each estimator's bias responds.</p>
+          <div class="slider-row"><label for="ogD">nuisance error δ: <b id="ogDv"></b></label><input type="range" id="ogD" min="-1" max="1" step="0.05" value="0.3" /></div>
+          <div class="viz-row one"><div id="ogPlot" style="min-height:360px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="ogOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: linear against quadratic</p>
+          <p class="lead">Suppose each fit is off by about 10% of its typical size. The plug-in estimator's bias is then of the order of 10% of the confounding it was meant to remove. Double ML's bias is of the order of the product, \( 10\% \times 10\% = 1\% \). Halving both errors halves the first bias but divides the second by four.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="crossfit" class="section has-note">
+        <h1>Cross-Fitting</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Fitting and predicting on the same people lets models absorb their noise</li>
+            <li>Split into K folds; fit on K − 1, residualize the held-out fold</li>
+            <li>Every person gets out-of-fold residuals; all data are used</li>
+            <li>Standard errors from the orthogonal score</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The product formula assumed that the fitting errors \( a, b \) do not depend on the person's own noise \( \varepsilon_i, v_i \). A flexible model fitted on all the data violates this: it partly memorizes each person's outcome and treatment, so \( \hat\ell(X_i) \) contains a piece of \( \varepsilon_i \) and \( \hat m(X_i) \) a piece of \( v_i \), and terms such as \( E[\varepsilon\,a] \) no longer vanish. This <b>overfitting bias</b> is avoided by <b>sample splitting</b>: fit the nuisance models on one part of the data and compute residuals on the other. Splitting once wastes half the data, so double ML uses <b>cross-fitting</b>: split into \( K \) folds (typically 5), and for each fold fit \( \hat\ell \) and \( \hat m \) on the other \( K - 1 \) folds and residualize the held-out fold. Then regress all residuals together.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Cross-fitting with five folds. Press the button to step through the rounds.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="cfRun">▶ Cross-fit</button></div>
+          <svg class="svgfig" id="cfSvg" viewBox="0 0 560 276" style="max-width: 640px"></svg>
+        </div>
+        <p class="lead">
+          Because the score is orthogonal and the residuals are out-of-fold, \( \hat\theta \) is approximately normal around \( \theta \) with a standard error computed from the score itself:
+        </p>
+        <div class="math-center">
+          $$ \widehat{\operatorname{SE}}(\hat\theta) = \frac{1}{\sqrt n}\,\frac{\sqrt{\frac{1}{n}\sum_i \tilde T_i^{\,2}\,\big(\tilde Y_i - \hat\theta\,\tilde T_i\big)^2}}{\frac{1}{n}\sum_i \tilde T_i^{\,2}} , $$
+        </div>
+        <p class="lead">
+          the heteroskedasticity-robust standard error of the residual regression, and \( \hat\theta \pm 1.96\,\widehat{\operatorname{SE}} \) is a 95% interval. Since the split is random, repeating cross-fitting with several splits and taking the median estimate reduces the dependence on one particular split.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="lab" class="section has-note">
+        <h1>A Repeated-Study Lab</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Same study, drawn 100 times</li>
+            <li>Linear controls: biased by misspecification</li>
+            <li>Plug-in ML: biased by regularization</li>
+            <li>Double ML: centred on the truth, with honest intervals</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The lab draws 100 independent studies of 400 people with one confounder \( x \) that affects both treatment and outcome nonlinearly (\( m(x) = \tanh 2x + 0.4 \sin 3x \), \( g(x) = 1.5 \tanh 2x + \cos 2x \), true \( \theta = 0.5 \)). The machine-learning model for every method is a kernel smoother (a weighted average of nearby people's values, with Gaussian weights whose width is the bandwidth); more smoothing means more regularization.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Histograms of the estimates from 100 simulated studies. Choose how much the machine-learning model smooths, then run.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">smoothing</span><button class="pill-btn" data-dmh="0.1">wiggly</button><button class="pill-btn active" data-dmh="0.3">smooth</button><button class="pill-btn" data-dmh="0.6">very smooth</button></span><button class="pill-btn" id="dmRun">▶ Run 100 studies</button></div>
+          <div class="viz-row one"><div id="dmPlot" style="min-height:360px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="dmOut"></span></p>
+        </div>
+        <p class="lead">
+          Two lessons carry over to real projects. First, the nuisance models still have to be reasonably good: orthogonality turns their errors into a product, it does not make them irrelevant, so tune them for predictive accuracy and compare several model families. Second, the improvement from orthogonality is largest exactly where machine learning is most tempting, when regularization is needed to fit many confounders.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="beyond" class="section has-note">
+        <h1>Beyond One Coefficient</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Binary treatment, heterogeneous effects: AIPW score with ML nuisances</li>
+            <li>Effects that vary with X: LinearDML, CausalForestDML</li>
+            <li>Unmeasured confounding with an instrument: partially linear IV</li>
+            <li>The recipe: orthogonal score + cross-fitting + any ML</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The recipe (find an orthogonal score, fit its nuisance functions with machine learning and cross-fitting, solve for the parameter) applies well beyond the partially linear model.
+        </p>
+        <ul>
+          <li><b>Binary treatment with effects that differ between people</b> (the interactive regression model): the ATE's orthogonal score is the AIPW score of the Propensity Scores chapter, \( \hat\mu_1 - \hat\mu_0 \) \( + T(Y - \hat\mu_1)/\hat e - (1 - T)(Y - \hat\mu_0)/(1 - \hat e) \), averaged. Double ML for the ATE is AIPW with machine-learning nuisance models and cross-fitting.</li>
+          <li><b>Heterogeneous effects</b>: letting \( \theta \) depend on \( X \) in the residual equation \( \tilde Y = \theta(X)\,\tilde T + \varepsilon \) gives the R-learner. With \( \theta(x) = \beta^\top \phi(x) \) for chosen features \( \phi \), it is still a linear regression of \( \tilde Y \) on \( \tilde T\,\phi(X) \), with standard errors (EconML's <code>LinearDML</code>); with a forest for \( \theta(x) \), it is a causal forest (<code>CausalForestDML</code>, next chapter).</li>
+          <li><b>Instrumental variables</b>: in the partially linear IV model, the treatment is confounded by unmeasured factors but an instrument \( Z \) is available; residualize \( Y \), \( T \) and \( Z \) on \( X \) and take the IV ratio of residual covariances, \( \sum \tilde Z \tilde Y / \sum \tilde Z \tilde T \).</li>
+          <li><b>Continuous treatments and several treatments</b>: \( T \) can be a vector; each component is residualized and the residual regression is multivariate.</li>
+        </ul>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="code" class="section has-note">
+        <h1>In EconML and DoubleML</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>EconML: LinearDML, NonParamDML, CausalForestDML, DRLearner</li>
+            <li>DoubleML: DoubleMLPLR, DoubleMLIRM, DoubleMLPLIV</li>
+            <li>Any scikit-learn regressor or classifier for the nuisances</li>
+            <li>Check the nuisance models' out-of-fold accuracy</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Two Python libraries implement double ML. EconML focuses on effects that vary with \( X \); DoubleML follows the original paper's models closely and reports the nuisance models' cross-fitted losses. In both, the nuisance models are any scikit-learn estimators; <code>cv</code> or <code>n_folds</code> sets the number of cross-fitting folds.
+        </p>
+        <div class="codebox">
+          <div class="cb-title">Partially linear model (Python)</div>
+<pre><code>from econml.dml import LinearDML
+from sklearn.ensemble import GradientBoostingRegressor as GBR
+
+est = LinearDML(model_y=GBR(), model_t=GBR(), cv=5)   <span class="c"># cross-fitting with 5 folds</span>
+est.fit(Y, T, X=None, W=W)                            <span class="c"># W: confounders; no effect modifiers</span>
+print(est.effect(), est.effect_interval(alpha=0.05))  <span class="c"># theta-hat and 95% interval</span>
+
+est = LinearDML(model_y=GBR(), model_t=GBR(), cv=5)
+est.fit(Y, T, X=X, W=W)                               <span class="c"># theta(x) linear in X</span>
+print(est.summary())                                  <span class="c"># coefficients with standard errors</span></code></pre>
+        </div>
+        <div class="codebox">
+          <div class="cb-title">The same with DoubleML (Python)</div>
+<pre><code>import doubleml as dml
+from sklearn.ensemble import RandomForestRegressor as RFR, RandomForestClassifier as RFC
+
+data = dml.DoubleMLData(df, y_col="y", d_cols="t", x_cols=confounders)
+plr = dml.DoubleMLPLR(data, ml_l=RFR(), ml_m=RFR(), n_folds=5, n_rep=3)   <span class="c"># 3 random splits</span>
+plr.fit(); print(plr.summary)
+
+irm = dml.DoubleMLIRM(data, ml_g=RFR(), ml_m=RFC(), n_folds=5)          <span class="c"># binary T: AIPW score</span>
+irm.fit(); print(irm.summary)</code></pre>
+        </div>
+        <div class="codebox">
+          <div class="cb-title">Double ML by hand (scikit-learn)</div>
+<pre><code>from sklearn.model_selection import cross_val_predict
+import numpy as np
+
+t_res = T - cross_val_predict(GBR(), W, T, cv=5)      <span class="c"># out-of-fold predictions = cross-fitting</span>
+y_res = Y - cross_val_predict(GBR(), W, Y, cv=5)
+theta = (t_res @ y_res) / (t_res @ t_res)
+se = np.sqrt(np.mean(t_res**2 * (y_res - theta * t_res)**2) / np.mean(t_res**2)**2 / len(Y))</code></pre>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="practice" class="section has-note">
+        <h1>In Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>The identifying assumption is still: no unmeasured confounding given X</li>
+            <li>Choose X by the causal graph, not by predictive power</li>
+            <li>Report nuisance models' out-of-fold accuracy and the residual variance of T</li>
+            <li>Repeat with several splits and model families</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Double ML solves an estimation problem, not an identification problem. It lets flexible models adjust for many measured confounders without biasing the effect; it does nothing about unmeasured ones, and it happily adjusts for variables that should not be adjusted for. Mediators, colliders and instruments in \( X \) bias the estimate exactly as in the Regression Adjustment chapter, and machine learning makes it easy to include hundreds of such variables unnoticed. Choose the covariates with the causal graph first.
+        </p>
+        <p class="lead">
+          A careful analysis reports the out-of-fold accuracy of both nuisance models (a model that explains almost all of \( T \) leaves little residual variation and signals an overlap problem), tries two or three nuisance model families, repeats cross-fitting with several random splits, and follows up with the checks of the Sensitivity Analysis chapter. Double ML is a natural default when there are many confounders: it reduces to ordinary regression when linear models are adequate and degrades gracefully when they are not.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>Treatment residuals (2, −1, 1, −2) and outcome residuals (1.2, −0.3, 0.4, −0.9). Compute θ̂.</summary>
+            <p>\( (2.4 + 0.3 + 0.4 + 1.8)/(4 + 1 + 1 + 4) \) \( = 4.9/10 \) \( = 0.49 \).</p></details>
+          <details><summary>Why may the nuisance models be tuned by ordinary cross-validation for prediction accuracy?</summary>
+            <p>They are ordinary prediction problems (Y from X, T from X); orthogonality makes the effect insensitive to their small errors, so the best predictors are the right choice.</p></details>
+          <details><summary>Show that E[T − m(X) | X] = 0 implies the DML score's derivative in the direction of ℓ is zero.</summary>
+            <p>The derivative is \( E[-h(X)(T - m(X))] = -E[h(X)\,E[T - m(X) \mid X]] = 0 \) for any direction \( h \).</p></details>
+          <details><summary>If each nuisance fit's error halves when the sample size quadruples, how does DML's bias term change?</summary>
+            <p>Each error falls by a factor 2, so the product falls by 4 when \( n \) grows 4-fold, i.e. like \( 1/n \), faster than the standard error \( 1/\sqrt n \).</p></details>
+          <details><summary>What goes wrong if the treatment is almost perfectly predictable from X?</summary>
+            <p>The residuals \( \tilde T \) are tiny, so the denominator is near zero and the estimate is very noisy: the overlap problem in another form. Check the variance of \( \tilde T \).</p></details>
+          <details><summary>A colleague fits the nuisance models on all data and residualizes in-sample with a deep random forest. What bias do you warn about?</summary>
+            <p>Overfitting bias: the forest partly memorizes each person's own T and Y, so residuals carry less of their own noise and terms like \( E[\varepsilon\,a] \) no longer vanish; use cross-fitting.</p></details>
+        </div>
+        <p class="takeaway">
+          In the partially linear model Y = θT + g(X) + ε with T = m(X) + v, the effect θ is
+          the slope of the outcome residual Y − E[Y | X] on the treatment residual
+          T − E[T | X]. Double machine learning fits both conditional means with any
+          machine-learning model and regresses residual on residual. This score is Neyman
+          orthogonal: small errors in the two fits do not move the estimate to first
+          order, and the remaining bias is a product of their errors, so moderately
+          accurate models suffice. Plugging a single machine-learning fit into the outcome
+          equation instead inherits its regularization bias. Cross-fitting (residualizing
+          each fold with models fitted on the others) removes the bias from models that
+          memorize their training data and keeps all data in use. The recipe extends to
+          binary treatments (AIPW), effects that vary with X and instruments; it does not
+          remove unmeasured confounding.
+        </p>
+        <p class="refs">
+          <b>References:</b> Frisch &amp; Waugh, "Partial time regressions as compared with
+          individual trends", <i>Econometrica</i> 1, 387–401 (1933); Lovell, "Seasonal
+          adjustment of economic time series and multiple regression analysis",
+          <i>JASA</i> 58, 993–1010 (1963); Robinson, "Root-N-consistent semiparametric
+          regression", <i>Econometrica</i> 56, 931–954 (1988); Neyman, "C(α) tests and their
+          use", <i>Sankhyā A</i> 41, 1–21 (1979); Chernozhukov, Chetverikov, Demirer, Duflo,
+          Hansen, Newey &amp; Robins, "Double/debiased machine learning for treatment and
+          structural parameters", <i>The Econometrics Journal</i> 21, C1–C68 (2018);
+          Belloni, Chernozhukov &amp; Hansen, "Inference on treatment effects after selection
+          among high-dimensional controls", <i>Review of Economic Studies</i> 81, 608–650
+          (2014); Kennedy, "Semiparametric doubly robust targeted double machine learning:
+          a review", arXiv:2203.06469 (2022); Bach, Chernozhukov, Kurz &amp; Spindler,
+          "DoubleML: An object-oriented implementation of double machine learning in
+          Python", <i>Journal of Machine Learning Research</i> 23(53), 1–6 (2022); Battocchi
+          et al., EconML, github.com/py-why/EconML; Facure, <i>Causal Inference for the
+          Brave and True</i>, chapter 22; Chernozhukov, Hansen, Kallus, Spindler &amp;
+          Syrgkanis, <i>Applied Causal Inference Powered by ML and AI</i>,
+          causalml-book.org (2024), chapters on double ML.
+        </p>
+        <nav class="page-nav">
+          <a href="../uplift/uplift.html">← Uplift &amp; Meta-Learners</a>
+          <a href="../causal-forests/causal-forests.html">Next: Causal Forests →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="dml.js?v=20270102a"></script>
+  </body>
+</html>

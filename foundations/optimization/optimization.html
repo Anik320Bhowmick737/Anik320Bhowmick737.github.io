@@ -115,7 +115,7 @@
         </div>
         <p class="lead">
           For differentiable \( f \) this is equivalent to \( f(\mathbf{y}) \ge
-          f(\mathbf{x}) + \nabla f(\mathbf{x})^\top(\mathbf{y} - \mathbf{x}) \): every
+          f(\mathbf{x}) \) \( + \nabla f(\mathbf{x})^\top(\mathbf{y} - \mathbf{x}) \): every
           tangent plane lies <i>below</i> the function. Set \( \nabla f(\mathbf{x}) =
           \mathbf{0} \) in that inequality and you get \( f(\mathbf{y}) \ge f(\mathbf{x}) \)
           for every \( \mathbf{y} \). So for a convex function, <b>any point with
@@ -162,7 +162,7 @@
         <aside class="key-note" aria-label="Key points">
           <div class="key-note-title">📌 Key points</div>
           <ul>
-            <li>\( \mathbf{x}_{k+1} = \mathbf{x}_k - \eta\nabla f(\mathbf{x}_k) \)</li>
+            <li>\( \mathbf{x}_{k+1} \) \( = \mathbf{x}_k - \eta\nabla f(\mathbf{x}_k) \)</li>
             <li>Stable only if \( \eta &lt; 2/L \), with \( L = \lambda_{\max} \)</li>
             <li>Speed set by the condition number \( \kappa = \lambda_{\max}/\lambda_{\min} \)</li>
             <li>Large \( \kappa \): zigzag across the valley, crawl along it</li>
@@ -174,7 +174,7 @@
           training points, \( (x, y) = (0.5, 0.2) \) and \( (2.5, 0.9) \). We
           want the S-curve to pass through both, so we minimize the squared
           error
-          \( L(w, b) = \tfrac12 \sum_{i=1}^{2} \big(f(x_i) - y_i\big)^2 \).
+          \( L(w, b) \) \( = \tfrac12 \sum_{i=1}^{2} \big(f(x_i) - y_i\big)^2 \).
           There are only two parameters, so we can try guessing:
         </p>
         <div class="table-wrap">
@@ -198,12 +198,12 @@
           $$ L(\boldsymbol{\theta} + \eta\mathbf{u}) \approx L(\boldsymbol{\theta}) + \eta\, \mathbf{u}^{\top} \nabla L(\boldsymbol{\theta}) , $$
         </div>
         <p class="lead">
-          where \( \nabla L = (\partial L/\partial w,\ \partial L/\partial b) \)
+          where \( \nabla L \) \( = (\partial L/\partial w,\ \partial L/\partial b) \)
           is the gradient (the higher-order terms carry \( \eta^2, \eta^3, \dots \)
           and are negligible for small \( \eta \)). The step helps when
           \( \mathbf{u}^{\top}\nabla L < 0 \). Writing \( \beta \) for the
           angle between \( \mathbf{u} \) and \( \nabla L \),
-          \( \mathbf{u}^{\top}\nabla L = \lVert\mathbf{u}\rVert\,\lVert\nabla L\rVert \cos\beta \),
+          \( \mathbf{u}^{\top}\nabla L \) \( = \lVert\mathbf{u}\rVert\,\lVert\nabla L\rVert \cos\beta \),
           which for a fixed step length is most negative when \( \cos\beta = -1 \),
           that is \( \beta = 180^\circ \): move exactly opposite to the
           gradient.
@@ -226,14 +226,14 @@
           <b>The gradient for our neuron.</b> For one point, by the chain rule
           and the sigmoid's derivative \( \sigma' = \sigma(1 - \sigma) \) (the
           Logistic Regression page),
-          \( \partial L/\partial w = (f(x) - y)\, f(x)\,(1 - f(x))\, x \) and
+          \( \partial L/\partial w \) \( = (f(x) - y)\, f(x)\,(1 - f(x))\, x \) and
           \( \partial L/\partial b = (f(x) - y)\, f(x)\,(1 - f(x)) \); for two
           points, add the two. At the first guess \( (0.5, 0) \):
           \( f(0.5) = \sigma(0.25) = 0.562 \) and \( f(2.5) = \sigma(1.25) = 0.777 \), so
           the per-point factors \( (f - y) f (1 - f) \) are
           \( (0.362)(0.562)(0.438) = 0.0891 \) and
           \( (-0.123)(0.777)(0.223) = -0.0212 \). Then
-          \( \partial L/\partial w = 0.0891 \times 0.5 - 0.0212 \times 2.5 = -0.0085 \)
+          \( \partial L/\partial w \) \( = 0.0891 \times 0.5 - 0.0212 \times 2.5 \) \( = -0.0085 \)
           and \( \partial L/\partial b = 0.0891 - 0.0212 = 0.0679 \). A step with
           \( \eta = 1 \) moves to \( (0.5 + 0.0085,\ 0 - 0.0679) = (0.509, -0.068) \).
           Repeat that and you have gradient descent.
@@ -453,7 +453,7 @@
         </aside>
         <p class="lead">
           ML losses are averages over the training set, \( L(\boldsymbol{\theta}) =
-          \frac1N\sum_{i=1}^{N}\ell_i(\boldsymbol{\theta}) \), so an exact gradient
+          \tfrac1N\sum_{i=1}^{N}\ell_i(\boldsymbol{\theta}) \), so an exact gradient
           means a pass over all \( N \) examples, which is expensive when \( N \) is
           in the millions. <b>Stochastic gradient descent</b> estimates the
           gradient from a small random <b>minibatch</b> \( \mathcal{B} \):
@@ -675,7 +675,7 @@
         </div>
         <p class="lead">
           and its Lagrangian \( \mathcal{L}(\mathbf{x}, \boldsymbol{\lambda}, \boldsymbol{\nu}) =
-          f(\mathbf{x}) + \sum_i \lambda_i g_i(\mathbf{x}) + \sum_j \nu_j h_j(\mathbf{x}) \), with \(
+          f(\mathbf{x}) \) \( + \sum_i \lambda_i g_i(\mathbf{x}) \) \( + \sum_j \nu_j h_j(\mathbf{x}) \), with \(
           \lambda_i \ge 0 \) for the inequalities and \( \nu_j \) of either sign for the
           equalities. Fix \( \mathbf{x} \) and let the multipliers make \( \mathcal{L} \)
           as large as possible:
@@ -710,15 +710,13 @@
         <p class="lead">
           <b>The dual swaps the order.</b> For fixed multipliers, minimizing over \(
           \mathbf{x} \) has no constraints left, so it is often easy: set the gradient
-          to zero and substitute back. The result is the <b>dual function</b> \(
-          D(\boldsymbol{\lambda}, \boldsymbol{\nu}) = \min_{\mathbf{x}}\mathcal{L} \). It is always
+          to zero and substitute back. The result is the <b>dual function</b> \( D(\boldsymbol{\lambda}, \boldsymbol{\nu}) \) \( = \min_{\mathbf{x}}\mathcal{L} \). It is always
           concave (a minimum of functions that are each linear in the
           multipliers), even when the original problem is not convex, so it has
           a single peak.
         </p>
         <p class="lead">
-          <b>Weak duality: every dual value is a floor.</b> Take any \(
-          \boldsymbol{\lambda} \ge 0, \boldsymbol{\nu} \) and any allowed \( \mathbf{x} \). There \(
+          <b>Weak duality: every dual value is a floor.</b> Take any \( \boldsymbol{\lambda} \ge 0, \boldsymbol{\nu} \) and any allowed \( \mathbf{x} \). There \(
           \lambda_i g_i(\mathbf{x}) \le 0 \) and \( h_j(\mathbf{x}) = 0 \), so
         </p>
         <div class="math-center">
@@ -761,8 +759,7 @@
             multipliers. See the SVM page.
           </li>
           <li>
-            <b>Lasso and ridge</b> can be written as constrained problems, \(
-            \min\|\mathbf{y} - X\boldsymbol{\beta}\|^2 \) subject to \( \|\boldsymbol{\beta}\|_1 \le t
+            <b>Lasso and ridge</b> can be written as constrained problems, \( \min\|\mathbf{y} - X\boldsymbol{\beta}\|^2 \) subject to \( \|\boldsymbol{\beta}\|_1 \le t
             \) or \( \|\boldsymbol{\beta}\|_2^2 \le t \). The penalty weight \( \lambda \) is the
             Lagrange multiplier, which is the "diamond vs circle" picture on the
             linear regression page.

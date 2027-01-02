@@ -144,12 +144,12 @@
             <li>For \( m = 1, \dots, M \):
               <ul>
                 <li>fit a weak classifier \( G_m(\mathbf{x}) \) to the <b>weighted</b> data;</li>
-                <li>compute its weighted error \( \text{err}_m = \sum_i w_i\,\mathbb{1}(y_i \ne G_m(\mathbf{x}_i)) / \sum_i w_i \);</li>
-                <li>give it a vote \( \alpha_m = \log\big((1 - \text{err}_m)/\text{err}_m\big) \);</li>
+                <li>compute its weighted error \( \text{err}_m \) \( = \sum_i w_i\,\mathbb{1}(y_i \ne G_m(\mathbf{x}_i)) / \sum_i w_i \);</li>
+                <li>give it a vote \( \alpha_m \) \( = \log\big((1 - \text{err}_m)/\text{err}_m\big) \);</li>
                 <li>multiply the weight of every misclassified point by \( e^{\alpha_m} \).</li>
               </ul>
             </li>
-            <li>Predict with the weighted vote \( G(\mathbf{x}) = \mathrm{sign}\big(\sum_m \alpha_m G_m(\mathbf{x})\big) \).</li>
+            <li>Predict with the weighted vote \( G(\mathbf{x}) \) \( = \mathrm{sign}\big(\sum_m \alpha_m G_m(\mathbf{x})\big) \).</li>
           </ol>
         </div>
         <p class="lead">
@@ -210,7 +210,7 @@
           to 0.167 while the other seven shrink to 0.071, and round 2's best stump is forced to get
           them right, at the price of missing \( x = 3, 4, 5 \). Round 3 then
           fixes those. The committee's vote at \( x = 4 \), for example, is
-          \( 0.847 \cdot (-1) + 1.299 \cdot (+1) + 1.504 \cdot (-1) = -1.05 \): correctly
+          \( 0.847 \cdot (-1) + 1.299 \cdot (+1) + 1.504 \cdot (-1) \) \( = -1.05 \): correctly
           negative.
         </p>
       </section>
@@ -230,7 +230,7 @@
         </aside>
         <p class="lead">
           The committee is an <b>additive model</b>: a sum of simple "basis
-          functions", here stumps, \( f(\mathbf{x}) = \sum_{m=1}^{M} \beta_m\,b(\mathbf{x};
+          functions", here stumps, \( f(\mathbf{x}) \) \( = \sum_{m=1}^{M} \beta_m\,b(\mathbf{x};
           \gamma_m) \). Fitting all of them jointly is hard, so boosting adds them
           <b>one at a time</b>, never revisiting earlier ones:
         </p>
@@ -323,7 +323,7 @@
         </p>
         <div class="viz-box important-box">
           <ol class="lead">
-            <li>Start from a constant, \( f_0(\mathbf{x}) = \arg\min_\gamma\sum_i L(y_i, \gamma) \) (the mean, for squared loss).</li>
+            <li>Start from a constant, \( f_0(\mathbf{x}) \) \( = \arg\min_\gamma\sum_i L(y_i, \gamma) \) (the mean, for squared loss).</li>
             <li>For \( m = 1, \dots, M \): compute the pseudo-residuals \( r_{im} \); fit a regression tree to them; set each leaf's value to the best constant for the loss in that leaf; add the tree, \( f_m = f_{m-1} + \nu\cdot\text{tree}_m \).</li>
           </ol>
         </div>

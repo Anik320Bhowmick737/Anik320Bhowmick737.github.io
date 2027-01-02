@@ -306,9 +306,9 @@
         <aside class="key-note" aria-label="Key points">
           <div class="key-note-title">📌 Key points</div>
           <ul>
-            <li>\( \mathbf{y} = \mathbf{X}\boldsymbol{\beta} + \boldsymbol{\varepsilon},\; \mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{X}] = 0 \)</li>
+            <li>\( \mathbf{y} \) \( = \mathbf{X}\boldsymbol{\beta} \) \( + \boldsymbol{\varepsilon},\; \mathbb{E}[\boldsymbol{\varepsilon}\mid\mathbf{X}] \) \( = 0 \)</li>
             <li>Loss: \( \|\mathbf{y} - \mathbf{X}\boldsymbol{\beta}\|^2 \)</li>
-            <li>\( \hat{\boldsymbol{\beta}} = (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{y} \)</li>
+            <li>\( \hat{\boldsymbol{\beta}} \) \( = (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{y} \)</li>
             <li>Needs linearly independent columns</li>
           </ul>
         </aside>
@@ -384,7 +384,7 @@
         <p style="font-size: 1.15rem; line-height: 1.7">
           Since \( f\mathbf{(X)} \) is deterministic given \( \mathbf{X} \), and
           using the assumption \( \mathbb{E}[\boldsymbol{\varepsilon} \mid
-          \mathbf{X}] = 0 \):
+          \mathbf{X}] \) \( = 0 \):
         </p>
 
         <div class="math-center">
@@ -592,7 +592,7 @@
           <div class="rv"><p class="lead"><b>3. Solve.</b> \( \hat{\boldsymbol{\beta}} = \frac{1}{20}\begin{pmatrix} 30 \cdot 16 - 10 \cdot 47 \\ -10 \cdot 16 + 4 \cdot 47 \end{pmatrix} = \frac{1}{20}\begin{pmatrix} 10 \\ 28 \end{pmatrix} = \begin{pmatrix} 0.5 \\ 1.4 \end{pmatrix} \): \( \hat y = 0.5 + 1.4x \), 1.4 extra minutes of delay per unit of wind.</p></div>
           <div class="rv"><p class="lead"><b>4. Predictions and residuals.</b> \( \hat{\mathbf{y}} = (1.9, 3.3, 4.7, 6.1) \), \( \mathbf{e} = (0.1, -0.3, 0.3, -0.1) \), \( \text{RSS} = 0.01 + 0.09 + 0.09 + 0.01 = 0.2 \). The residuals are orthogonal to both columns of \( \mathbf{X} \): they sum to 0, and \( 1(0.1) + 2(-0.3) + 3(0.3) + 4(-0.1) = 0 \). That is the normal equation \( \mathbf{X}^T\mathbf{e} = \mathbf{0} \), the projection of the next section.</p></div>
           <div class="rv"><p class="lead"><b>5. How good?</b> The total sum of squares around the mean 4 is \( 4 + 1 + 1 + 4 = 10 \), so \( R^2 = 1 - 0.2/10 = 0.98 \). The noise variance is estimated as \( \hat\sigma^2 = \text{RSS}/(n - p - 1) = 0.2/2 = 0.1 \).</p></div>
-          <div class="rv"><p class="lead"><b>6. Leverage.</b> The hat matrix's diagonal, \( h_{ii} = (1, x_i)(\mathbf{X}^T\mathbf{X})^{-1}(1, x_i)^T = (30 - 20x_i + 4x_i^2)/20 \), is \( 0.7, 0.3, 0.3, 0.7 \): the end points pull the line hardest. They add up to \( 2 = p + 1 \), the trace of \( \mathbf{H} \).</p></div>
+          <div class="rv"><p class="lead"><b>6. Leverage.</b> The hat matrix's diagonal, \( h_{ii} \) \( = (1, x_i)(\mathbf{X}^T\mathbf{X})^{-1}(1, x_i)^T \) \( = (30 - 20x_i + 4x_i^2)/20 \), is \( 0.7, 0.3, 0.3, 0.7 \): the end points pull the line hardest. They add up to \( 2 = p + 1 \), the trace of \( \mathbf{H} \).</p></div>
           <div class="rv-bar"><button class="pill-btn rv-next">Next step ▶</button><button class="pill-btn rv-all">Show all</button></div>
         </div>
       </section>
@@ -610,8 +610,7 @@
         </aside>
         <p style="font-size: 1.15rem; line-height: 1.7">
           Now the time has come to understand why Linear Regression is actually
-          a projection. Recall the model prediction is given by \(
-          \hat{\mathbf{y}} = \mathbf{X}\hat{\boldsymbol{\beta}} \). This means
+          a projection. Recall the model prediction is given by \( \hat{\mathbf{y}} \) \( = \mathbf{X}\hat{\boldsymbol{\beta}} \). This means
           that the predicted values \( \hat{\mathbf{y}} \) are in the column
           space of \( \mathbf{X} \). We can see it precisely as follows, :
         </p>
@@ -689,7 +688,7 @@
         <aside class="key-note" aria-label="Key points">
           <div class="key-note-title">📌 Key points</div>
           <ul>
-            <li>\( \mathbf{H} = \mathbf{X}(\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T \)</li>
+            <li>\( \mathbf{H} \) \( = \mathbf{X}(\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T \)</li>
             <li>Symmetric and idempotent: \( \mathbf{H}^2 = \mathbf{H} \)</li>
             <li>\( \mathbf{H}\mathbf{X} = \mathbf{X} \); \( h_{ii} \) is the leverage</li>
             <li>\( \mathrm{trace}(\mathbf{H}) = p+1 \), eigenvalues are 0 or 1</li>
@@ -1027,7 +1026,7 @@
 
         <h2>Step 4: How uncertain is \( \hat{\boldsymbol{\beta}} \)?</h2>
         <p class="lead">
-          Substitute \( \mathbf{y} = \mathbf{X}\boldsymbol{\beta} +
+          Substitute \( \mathbf{y} \) \( = \mathbf{X}\boldsymbol{\beta} +
           \boldsymbol{\varepsilon} \) into the closed-form solution:
         </p>
         <div class="math-center">
@@ -1248,8 +1247,7 @@
         <h2>The hat matrix tells us the price of each feature</h2>
         <p class="lead">
           For least squares we can compute the variance term exactly. Since \(
-          \hat{\mathbf{y}} = \mathbf{H}\mathbf{y} \) and \(
-          \mathrm{Cov}(\mathbf{y}) = \sigma^2\mathbf{I} \), using the symmetry
+          \hat{\mathbf{y}} = \mathbf{H}\mathbf{y} \) and \( \mathrm{Cov}(\mathbf{y}) \) \( = \sigma^2\mathbf{I} \), using the symmetry
           and idempotence of \( \mathbf{H} \):
         </p>
         <div class="math-center">
@@ -1371,8 +1369,7 @@
           </li>
           <li>
             The ridge "hat matrix" \( \mathbf{H}_\lambda =
-            \mathbf{X}(\mathbf{X}^T\mathbf{X}+\lambda\mathbf{I})^{-1}\mathbf{X}^T
-            \) is no longer idempotent. Ridge is a <b>shrinkage</b>, not a
+            \mathbf{X}(\mathbf{X}^T\mathbf{X}+\lambda\mathbf{I})^{-1}\mathbf{X}^T \) is no longer idempotent. Ridge is a <b>shrinkage</b>, not a
             projection.
           </li>
         </ul>
@@ -1537,10 +1534,8 @@
           Watch which way α points. Different sources define it differently:
           some put α on the ridge term, others on the lasso term. Here α is the
           ridge weight. And scikit-learn's
-          <code>ElasticNet(alpha, l1_ratio)</code> minimizes \(
-          \frac{1}{2n}\|\mathbf{y} - \mathbf{X}\mathbf{w}\|^2 +
-          \alpha\,\rho\,\|\mathbf{w}\|_1 + \frac{\alpha(1-\rho)}{2}\|\mathbf{w}\|_2^2
-          \), where \( \rho \) = <code>l1_ratio</code> is the <i>lasso</i>
+          <code>ElasticNet(alpha, l1_ratio)</code> minimizes \( \tfrac{1}{2n}\|\mathbf{y} - \mathbf{X}\mathbf{w}\|^2 +
+          \alpha\,\rho\,\|\mathbf{w}\|_1 \) \( + \tfrac{\alpha(1-\rho)}{2}\|\mathbf{w}\|_2^2 \), where \( \rho \) = <code>l1_ratio</code> is the <i>lasso</i>
           share and its <code>alpha</code> is the overall strength λ.
         </div>
 
@@ -1578,12 +1573,12 @@
         <ul class="lead">
           <li>
             <code>Ridge(alpha)</code> minimizes \( \|\mathbf{y} -
-            \mathbf{X}\mathbf{w}\|^2 + \alpha\|\mathbf{w}\|_2^2 \), which is
+            \mathbf{X}\mathbf{w}\|^2 \) \( + \alpha\|\mathbf{w}\|_2^2 \), which is
             our formula with \( \alpha = \lambda \).
           </li>
           <li>
-            <code>Lasso(alpha)</code> minimizes \( \frac{1}{2n}\|\mathbf{y} -
-            \mathbf{X}\mathbf{w}\|^2 + \alpha\|\mathbf{w}\|_1 \). Note the \(
+            <code>Lasso(alpha)</code> minimizes \( \tfrac{1}{2n}\|\mathbf{y} -
+            \mathbf{X}\mathbf{w}\|^2 \) \( + \alpha\|\mathbf{w}\|_1 \). Note the \(
             1/2n \), so \( \alpha = \lambda / 2n \). The same \( \alpha \)
             means very different things in the two classes.
           </li>
@@ -1616,7 +1611,7 @@
         <div class="exercises">
           <p class="lead"><b>Check yourself</b></p>
           <details><summary>Add a fifth flight, x = 5, y = 7.5, to the four above. What are the new sums X<sup>T</sup>X and X<sup>T</sup>y?</summary>
-            <p>\( \mathbf{X}^T\mathbf{X} = \begin{pmatrix} 5 & 15 \\ 15 & 55 \end{pmatrix} \), \( \mathbf{X}^T\mathbf{y} = (23.5, 84.5) \). Solving: determinant 50, \( \hat{\boldsymbol{\beta}} = (55 \cdot 23.5 - 15 \cdot 84.5,\; -15 \cdot 23.5 + 5 \cdot 84.5)/50 = (0.5, 1.4) \): the new point lies exactly on the old line, so nothing changes.</p></details>
+            <p>\( \mathbf{X}^T\mathbf{X} = \begin{pmatrix} 5 & 15 \\ 15 & 55 \end{pmatrix} \), \( \mathbf{X}^T\mathbf{y} = (23.5, 84.5) \). Solving: determinant 50, \( \hat{\boldsymbol{\beta}} \) \( = (55 \cdot 23.5 - 15 \cdot 84.5,\; -15 \cdot 23.5 + 5 \cdot 84.5)/50 \) \( = (0.5, 1.4) \): the new point lies exactly on the old line, so nothing changes.</p></details>
           <details><summary>Why can OLS not be solved when two features are exact copies?</summary>
             <p>\( \mathbf{X}^T\mathbf{X} \) has two identical columns, so its determinant is 0 and it has no inverse: infinitely many \( \boldsymbol{\beta} \) fit equally well. Ridge's \( \mathbf{X}^T\mathbf{X} + \lambda\mathbf{I} \) is always invertible.</p></details>
           <details><summary>A model has 10 features plus an intercept, fitted to 100 points. What is the average leverage?</summary>

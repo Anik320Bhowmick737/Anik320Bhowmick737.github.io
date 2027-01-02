@@ -214,7 +214,7 @@
         <p class="lead">
           A query \( \mathbf{q} \) (a tf-idf vector over terms) is mapped into
           the same space the way a document would be:
-          \( \hat{\mathbf{q}} = \Sigma_k^{-1} U_k^{\top} \mathbf{q} \) gives its
+          \( \hat{\mathbf{q}} \) \( = \Sigma_k^{-1} U_k^{\top} \mathbf{q} \) gives its
           coordinates in \( V \)'s units, and documents are ranked by the cosine
           between \( \Sigma_k \hat{\mathbf{q}} \) and their rows of
           \( V_k \Sigma_k \). That is <b>latent semantic indexing</b>, the
@@ -407,7 +407,7 @@
         </div>
         <p class="lead">
           Where does it come from? By the generative story,
-          \( P(z_{di} = k, w_{di} \mid \text{everything else}) = P(z_{di} = k \mid \boldsymbol{\theta}_d)\, P(w_{di} \mid \boldsymbol{\varphi}_k) \).
+          \( P(z_{di} = k, w_{di} \mid \text{everything else}) \) \( = P(z_{di} = k \mid \boldsymbol{\theta}_d)\, P(w_{di} \mid \boldsymbol{\varphi}_k) \).
           Averaging \( \theta_{dk} \) over its posterior, a Dirichlet with the
           document's other counts added to \( \alpha \), gives
           \( (n^{-i}_{dk} + \alpha) / (n^{-i}_{d} + K\alpha) \); the denominator
@@ -494,7 +494,7 @@
           together, they should appear in the same documents more often than
           chance. One version averages the normalized PMI of every pair of top
           words, using document co-occurrence:
-          \( \mathrm{NPMI}(w_i, w_j) = \log\frac{P(w_i, w_j)}{P(w_i)P(w_j)} \big/ \big(-\log P(w_i, w_j)\big) \),
+          \( \mathrm{NPMI}(w_i, w_j) \) \( = \log\tfrac{P(w_i, w_j)}{P(w_i)P(w_j)} \big/ \big(-\log P(w_i, w_j)\big) \),
           which runs from −1 (never together) through 0 (independent) to 1
           (always together). The readout of the sampler reports it; try
           \( K = 2 \), 4 and 6 on this collection, which was written about four

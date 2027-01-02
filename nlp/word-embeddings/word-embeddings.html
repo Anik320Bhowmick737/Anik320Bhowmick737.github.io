@@ -145,7 +145,7 @@
           <i>automobile</i> = (0, 1, 0), <i>banana</i> = (0, 0, 1). The
           <b>dot product</b> of two vectors multiplies them position by
           position and adds the results:
-          \( \mathbf{a} \cdot \mathbf{b} = a_1 b_1 + a_2 b_2 + \dots + a_n b_n \).
+          \( \mathbf{a} \cdot \mathbf{b} \) \( = a_1 b_1 + a_2 b_2 + \dots + a_n b_n \).
           For <i>car</i> and <i>automobile</i> it is
           \( 1 \cdot 0 + 0 \cdot 1 + 0 \cdot 0 = 0 \), and for <i>car</i> and
           <i>banana</i> it is also 0. Geometrically the three vectors point
@@ -335,7 +335,7 @@
           everything are big. The fix is to divide by the <b>length</b> of each
           vector, \( |\mathbf{v}| = \sqrt{\sum_i v_i^2} \) (Pythagoras in
           \( N \) dimensions). Since
-          \( \mathbf{v} \cdot \mathbf{w} = |\mathbf{v}|\,|\mathbf{w}| \cos\theta \),
+          \( \mathbf{v} \cdot \mathbf{w} \) \( = |\mathbf{v}|\,|\mathbf{w}| \cos\theta \),
           where \( \theta \) is the angle between the vectors, the result is the
           cosine of that angle:
         </p>
@@ -467,7 +467,7 @@
           word seen twice, both times near \( w \), gets a huge ratio. A common
           fix raises the column counts to a power \( \alpha = 0.75 \) before
           turning them into probabilities:
-          \( P_\alpha(c) = \#(c)^{\alpha} / \sum_{c'} \#(c')^{\alpha} \). Take
+          \( P_\alpha(c) \) \( = \#(c)^{\alpha} / \sum_{c'} \#(c')^{\alpha} \). Take
           two context words with probabilities 0.99 and 0.01. Then
           \( 0.99^{0.75} = 0.9925 \) and \( 0.01^{0.75} = 0.0316 \), and
           dividing each by their sum 1.0241 gives 0.969 and 0.031. The rare
@@ -640,8 +640,8 @@
           arranges the vocabulary as the leaves of a binary tree and gives each
           inner node a vector \( \mathbf{u}_n \). Predicting a word becomes
           predicting the path from the root to its leaf, one left/right decision
-          per node, each a sigmoid: \( P(\text{left at } n) = \sigma(\mathbf{u}_n \cdot \mathbf{h}) \)
-          and \( P(\text{right at } n) = 1 - \sigma(\mathbf{u}_n \cdot \mathbf{h}) \).
+          per node, each a sigmoid: \( P(\text{left at } n) \) \( = \sigma(\mathbf{u}_n \cdot \mathbf{h}) \)
+          and \( P(\text{right at } n) \) \( = 1 - \sigma(\mathbf{u}_n \cdot \mathbf{h}) \).
           A word's probability is the product along its path, which costs about
           \( \log_2 |V| \approx 17 \) sigmoids instead of 100,000 exponentials,
           and the leaf probabilities still add up to 1, because at every node
@@ -741,7 +741,7 @@
         </div>
         <p class="lead">
           The last equality holds because
-          \( 1 - \frac{1}{1 + e^{-x}} = \frac{e^{-x}}{1 + e^{-x}} = \frac{1}{e^{x} + 1} = \sigma(-x) \).
+          \( 1 - \tfrac{1}{1 + e^{-x}} \) \( = \tfrac{e^{-x}}{1 + e^{-x}} \) \( = \tfrac{1}{e^{x} + 1} \) \( = \sigma(-x) \).
         </p>
         <div class="viz-box">
           <p class="viz-caption">
@@ -812,12 +812,12 @@
         <p class="lead">
           <b>Fact 3, the flipped version.</b> Apply Fact 2 at \( -x \) and
           multiply by the inner derivative \( -1 \):
-          \( \frac{\partial}{\partial x} \log \sigma(-x) = -\big(1 - \sigma(-x)\big) = -\sigma(x) \),
+          \( \tfrac{\partial}{\partial x} \log \sigma(-x) \) \( = -\big(1 - \sigma(-x)\big) \) \( = -\sigma(x) \),
           since \( 1 - \sigma(-x) = \sigma(x) \).
         </p>
         <p class="lead">
           <b>Fact 4, dot products.</b> Since
-          \( \mathbf{c} \cdot \mathbf{w} = c_1 w_1 + \dots + c_d w_d \), the
+          \( \mathbf{c} \cdot \mathbf{w} \) \( = c_1 w_1 + \dots + c_d w_d \), the
           partial derivative with respect to \( c_j \) is \( w_j \). Collected
           over all \( j \): the gradient of \( \mathbf{c} \cdot \mathbf{w} \)
           with respect to \( \mathbf{c} \) is \( \mathbf{w} \), and with respect
@@ -945,7 +945,7 @@
           same difference everywhere. That makes <b>analogies</b> computable. To
           solve "man is to king as woman is to ?", take the arrow from
           <i>man</i> to <i>king</i>, place it at <i>woman</i>, and look at what
-          is there: \( \mathbf{v}_{\text{king}} - \mathbf{v}_{\text{man}} + \mathbf{v}_{\text{woman}} \).
+          is there: \( \mathbf{v}_{\text{king}} - \mathbf{v}_{\text{man}} \) \( + \mathbf{v}_{\text{woman}} \).
           The four points form a parallelogram.
         </p>
         <div class="viz-box">
@@ -1053,7 +1053,7 @@
           (the co-occurrence count \( \#(w, c) \)). Then a difference of two
           word vectors dotted with a context vector gives a difference of logs,
           which is the log of a ratio:
-          \( (\mathbf{v}_{\text{king}} - \mathbf{v}_{\text{boy}}) \cdot \mathbf{u}_k \approx \log \frac{X_{\text{king},k}}{X_{\text{boy},k}} + \text{offsets} \).
+          \( (\mathbf{v}_{\text{king}} - \mathbf{v}_{\text{boy}}) \cdot \mathbf{u}_k \approx \log \tfrac{X_{\text{king},k}}{X_{\text{boy},k}} \) \( + \text{offsets} \).
           The fit is by weighted least squares:
         </p>
         <div class="math-center">
@@ -1069,7 +1069,7 @@
           Counting and predicting turn out to be two faces of one idea. In 2014
           Levy and Goldberg showed that skip-gram with \( k \) negatives reaches
           its best possible loss when every dot product equals a shifted PMI,
-          \( \mathbf{c} \cdot \mathbf{w} = \mathrm{PMI}(w, c) - \log k \). So
+          \( \mathbf{c} \cdot \mathbf{w} \) \( = \mathrm{PMI}(w, c) - \log k \). So
           word2vec implicitly factorizes the same kind of matrix that PPMI + SVD
           factorizes explicitly, with a different weighting of the entries. With
           comparable settings the methods perform similarly, as the two options

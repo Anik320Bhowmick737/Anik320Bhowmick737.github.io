@@ -143,7 +143,7 @@
         </div>
         <p class="lead">
           The reason is in the log-odds: \( \log\frac{\pi_1 f_1(x)}{\pi_0 f_0(x)} \)
-          contains \( -\frac{(x - \mu_1)^2}{2\sigma_1^2} + \frac{(x - \mu_0)^2}{2\sigma_0^2} \). With
+          contains \( -\tfrac{(x - \mu_1)^2}{2\sigma_1^2} + \tfrac{(x - \mu_0)^2}{2\sigma_0^2} \). With
           \( \sigma_0 = \sigma_1 \) the \( x^2 \) terms cancel and the log-odds is a
           straight line in \( x \); otherwise it is a parabola, which can cross zero
           twice. Moving the prior shifts the boundary toward the rarer class.
@@ -162,7 +162,7 @@
           With equal priors the threshold would sit halfway, at 1.5; making
           delays rarer pushes it 0.46 toward the delayed class. A flight at
           \( x = 2 \) is just past it:
-          \( P(\text{delayed} \mid x = 2) = \dfrac{0.2\,e^{-1/2}}{0.2\,e^{-1/2} + 0.8\,e^{-2}} = \dfrac{0.1213}{0.1213 + 0.1083} = 0.53 \).
+          \( P(\text{delayed} \mid x = 2) \) \( = \dfrac{0.2\,e^{-1/2}}{0.2\,e^{-1/2} + 0.8\,e^{-2}} \) \( = \dfrac{0.1213}{0.1213 + 0.1083} \) \( = 0.53 \).
         </p>
       </section>
 
@@ -173,7 +173,7 @@
           <div class="key-note-title">📌 Key points</div>
           <ul>
             <li>Shared covariance \( \Sigma \) ⇒ linear boundaries</li>
-            <li>\( \delta_k(\mathbf{x}) = \mathbf{x}^\top\Sigma^{-1}\boldsymbol{\mu}_k - \tfrac12\boldsymbol{\mu}_k^\top\Sigma^{-1}\boldsymbol{\mu}_k + \log\pi_k \)</li>
+            <li>\( \delta_k(\mathbf{x}) \) \( = \mathbf{x}^\top\Sigma^{-1}\boldsymbol{\mu}_k - \tfrac12\boldsymbol{\mu}_k^\top\Sigma^{-1}\boldsymbol{\mu}_k \) \( + \log\pi_k \)</li>
             <li>= nearest mean in Mahalanobis distance, plus priors</li>
             <li>Fit by class means, pooled covariance, class shares</li>
           </ul>
@@ -181,8 +181,7 @@
         <p class="lead">
           <b>LDA</b> assumes every class is Gaussian with its own mean \(
           \boldsymbol{\mu}_k \) but a <b>common covariance matrix</b> \( \Sigma \). In the log
-          of \( \pi_k f_k(\mathbf{x}) \), the quadratic term \( -\tfrac12\mathbf{x}^\top\Sigma^{-1}\mathbf{x}
-          \) is the same for every class and drops out of any comparison. What remains, the <b>linear discriminant function</b>, is linear in \(
+          of \( \pi_k f_k(\mathbf{x}) \), the quadratic term \( -\tfrac12\mathbf{x}^\top\Sigma^{-1}\mathbf{x} \) is the same for every class and drops out of any comparison. What remains, the <b>linear discriminant function</b>, is linear in \(
           \mathbf{x} \):
         </p>
         <div class="math-center">
@@ -197,7 +196,7 @@
           in units of the shared spread, as on the Distributions page), adjusted
           by \( \log\pi_k \). Fitting is just counting and averaging: the class
           shares \( \hat\pi_k = N_k/N \), the class means, and the <b>pooled</b>
-          within-class covariance \( \hat\Sigma = \sum_k\sum_{y_i = k}(\mathbf{x}_i -
+          within-class covariance \( \hat\Sigma \) \( = \sum_k\sum_{y_i = k}(\mathbf{x}_i -
           \hat{\boldsymbol{\mu}}_k)(\mathbf{x}_i - \hat{\boldsymbol{\mu}}_k)^\top/(N - K) \).
         </p>
         <div class="viz-box">
@@ -243,7 +242,7 @@
           <ul>
             <li>QDA: one covariance per class ⇒ curved boundaries</li>
             <li>Many more parameters: about \( K\,d^2/2 \)</li>
-            <li>RDA: \( \hat\Sigma_k(\alpha) = \alpha\hat\Sigma_k + (1 - \alpha)\hat\Sigma \)</li>
+            <li>RDA: \( \hat\Sigma_k(\alpha) \) \( = \alpha\hat\Sigma_k + (1 - \alpha)\hat\Sigma \)</li>
             <li>Little data: lean toward LDA</li>
           </ul>
         </aside>
@@ -339,8 +338,8 @@
           two scatter matrices, \( \begin{pmatrix} 4 & 2 \\ 2 & 4 \end{pmatrix} \),
           and \( \boldsymbol{\mu}_1 - \boldsymbol{\mu}_0 = (1, 4) \). For two
           classes the between-class part is
-          \( \mathbf{a}^\top S_B \mathbf{a} = (\mathbf{a}^\top(\boldsymbol{\mu}_1 - \boldsymbol{\mu}_0))^2 \),
-          so the criterion is \( J(\mathbf{a}) = (\mathbf{a} \cdot (1, 4))^2 / \mathbf{a}^\top S_W \mathbf{a} \).
+          \( \mathbf{a}^\top S_B \mathbf{a} \) \( = (\mathbf{a}^\top(\boldsymbol{\mu}_1 - \boldsymbol{\mu}_0))^2 \),
+          so the criterion is \( J(\mathbf{a}) \) \( = (\mathbf{a} \cdot (1, 4))^2 / \mathbf{a}^\top S_W \mathbf{a} \).
           Along the line joining the means, \( \mathbf{a} = (1, 4) \):
           \( J = 17^2 / 84 = 3.44 \) (since \( S_W(1, 4) = (12, 18) \) and
           \( (1, 4) \cdot (12, 18) = 84 \)). Along LDA's normal,

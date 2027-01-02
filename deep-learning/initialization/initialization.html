@@ -177,7 +177,7 @@
           (its <b>fan-in</b>). Its pre-activation
           \( z = \sum_{i=1}^{n} w_i h_i \) (bias 0 at the start) is a sum of
           \( n \) terms. Each term has mean
-          \( \mathbb{E}[w_i h_i] = \mathbb{E}[w_i]\,\mathbb{E}[h_i] = 0 \),
+          \( \mathbb{E}[w_i h_i] \) \( = \mathbb{E}[w_i]\,\mathbb{E}[h_i] \) \( = 0 \),
           because the weight is independent of its input and has mean zero.
           The terms are uncorrelated for the same reason, so the variance of the
           sum is the sum of the variances, and
@@ -196,15 +196,15 @@
             <b>Linear, or tanh in its near-linear middle</b>
             (\( \tanh z \approx z \) for small \( z \)): \( h \approx z \), so
             \( \mathbb{E}[h^2] = \mathrm{Var}(z_{\text{prev}}) \) and
-            \( \mathrm{Var}(z) = n\sigma^2\,\mathrm{Var}(z_{\text{prev}}) \). The
+            \( \mathrm{Var}(z) \) \( = n\sigma^2\,\mathrm{Var}(z_{\text{prev}}) \). The
             variance stays the same from layer to layer exactly when
             \( \sigma^2 = 1/n \).
           </li>
           <li>
             <b>ReLU</b>: \( z_{\text{prev}} \) is symmetric around 0, so half the
             time it is negative and \( h = 0 \); the other half \( h = z \). So
-            \( \mathbb{E}[h^2] = \tfrac12 \mathbb{E}[z_{\text{prev}}^2] = \tfrac12\mathrm{Var}(z_{\text{prev}}) \),
-            and \( \mathrm{Var}(z) = \tfrac{n\sigma^2}{2}\,\mathrm{Var}(z_{\text{prev}}) \).
+            \( \mathbb{E}[h^2] \) \( = \tfrac12 \mathbb{E}[z_{\text{prev}}^2] \) \( = \tfrac12\mathrm{Var}(z_{\text{prev}}) \),
+            and \( \mathrm{Var}(z) \) \( = \tfrac{n\sigma^2}{2}\,\mathrm{Var}(z_{\text{prev}}) \).
             ReLU throws away half the signal's energy, so the weights must make
             up for it: \( \sigma^2 = 2/n \).
           </li>
@@ -458,7 +458,7 @@
           <b>Orthogonal initialization</b> goes a step further than matching the
           variance. An <b>orthogonal matrix</b> \( Q \) (one with
           \( Q^\top Q = I \)) satisfies
-          \( \lVert Q\mathbf{h} \rVert^2 = \mathbf{h}^\top Q^\top Q\,\mathbf{h} = \lVert \mathbf{h} \rVert^2 \):
+          \( \lVert Q\mathbf{h} \rVert^2 \) \( = \mathbf{h}^\top Q^\top Q\,\mathbf{h} \) \( = \lVert \mathbf{h} \rVert^2 \):
           it rotates vectors without stretching any of them. A random Gaussian
           matrix with the right variance preserves lengths only on average,
           stretching some directions and squashing others, and over many layers

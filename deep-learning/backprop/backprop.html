@@ -131,8 +131,8 @@
         <p class="lead">
           A computer evaluates it as a sequence of elementary steps, each
           producing an intermediate value \( v_i \) from earlier ones:
-          \( v_1 = x_1,\; v_2 = x_2,\; v_3 = v_1 v_2,\; v_4 = \sin v_2,\;
-          v_5 = e^{v_3},\; v_6 = v_3 - v_4,\; v_7 = v_5 + v_6 = f \). Drawing an
+          \( v_1 \) \( = x_1,\; v_2 \) \( = x_2,\; v_3 \) \( = v_1 v_2,\; v_4 \) \( = \sin v_2,\;
+          v_5 \) \( = e^{v_3},\; v_6 \) \( = v_3 - v_4,\; v_7 \) \( = v_5 + v_6 \) \( = f \). Drawing an
           arrow from each value to the steps that use it gives a
           <b>computational graph</b>. The values that feed a node are its
           <b>parents</b>, and the nodes it feeds are its <b>children</b>.
@@ -255,7 +255,7 @@
         <p class="lead">
           Take one sigmoid output \( \hat y = \sigma(z) \) with the
           cross-entropy loss
-          \( \mathcal{L} = -[\,y \ln \hat y + (1 - y)\ln(1 - \hat y)\,] \) for
+          \( \mathcal{L} \) \( = -[\,y \ln \hat y + (1 - y)\ln(1 - \hat y)\,] \) for
           a target \( y \in \{0, 1\} \). The chain rule through \( \hat y \),
           using \( \sigma'(z) = \hat y (1 - \hat y) \) from the
           <a href="../activations/activations.html#sigmoid">Activations chapter</a>, gives
@@ -354,7 +354,7 @@
           The weight gradient is an <b>outer product</b>: a column of errors
           times a row of inputs gives a matrix whose entry \( (j, i) \) is
           \( \delta_j h_i \), Step 1 for every weight at once. Compare the
-          forward pass, \( \mathbf{z}^{(l+1)} = W^{(l+1)} \mathbf{h}^{(l)} + \mathbf{b}^{(l+1)} \):
+          forward pass, \( \mathbf{z}^{(l+1)} \) \( = W^{(l+1)} \mathbf{h}^{(l)} + \mathbf{b}^{(l+1)} \):
           backward uses the same matrix, transposed.
         </p>
         <p class="lead">
@@ -416,7 +416,7 @@
           <li><b>Backward:</b> for \( l = L, \dots, 1 \), record the gradient
             \( \tfrac1B \Delta^{(l)} H^{(l-1)\top} \) (and the row sums of
             \( \Delta^{(l)} \) for the biases), then, if \( l &gt; 1 \), pass the
-            error down: \( \Delta^{(l-1)} = a'(Z^{(l-1)}) \odot W^{(l)\top}\Delta^{(l)} \).</li>
+            error down: \( \Delta^{(l-1)} \) \( = a'(Z^{(l-1)}) \odot W^{(l)\top}\Delta^{(l)} \).</li>
         </ol>
         <p class="lead">
           Step 1's "keep them" is the hidden price. The backward pass needs
@@ -485,7 +485,7 @@
           numerical estimate on a small network (a <b>gradient check</b>)
           catches the bugs. How small should \( \varepsilon \) be? Expanding
           \( \mathcal{L}(w \pm \varepsilon) \) in a Taylor series,
-          \( \mathcal{L}(w) \pm \varepsilon \mathcal{L}' + \tfrac{\varepsilon^2}{2}\mathcal{L}'' \pm \tfrac{\varepsilon^3}{6}\mathcal{L}''' + \cdots \),
+          \( \mathcal{L}(w) \pm \varepsilon \mathcal{L}' \) \( + \tfrac{\varepsilon^2}{2}\mathcal{L}'' \pm \tfrac{\varepsilon^3}{6}\mathcal{L}''' \) \( + \cdots \),
           the even-order terms cancel in the difference, so the central
           estimate is off by about \( \tfrac{\varepsilon^2}{6}\mathcal{L}''' \):
           shrinking \( \varepsilon \) tenfold cuts the error a hundredfold. The

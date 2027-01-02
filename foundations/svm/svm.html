@@ -161,7 +161,7 @@
         </p>
         <h2>Distance from a point to the hyperplane</h2>
         <p class="lead">
-          Write \( \mathbf{n} = \boldsymbol{\beta}/\|\boldsymbol{\beta}\| \) for the
+          Write \( \mathbf{n} \) \( = \boldsymbol{\beta}/\|\boldsymbol{\beta}\| \) for the
           <b>unit normal</b>: the same direction as \( \boldsymbol{\beta} \), but length
           1. Take any point \( x \), and let \( x_0 \) be the point of the
           hyperplane closest to it, the <b>foot</b> of the perpendicular. To get
@@ -184,7 +184,7 @@
           The first part is \( f(x_0) \), which is 0 because \( x_0 \) lies on the
           hyperplane. The second needs \( \boldsymbol{\beta}^T\mathbf{n} =
           \boldsymbol{\beta}^T\boldsymbol{\beta}/\|\boldsymbol{\beta}\| =
-          \|\boldsymbol{\beta}\|^2/\|\boldsymbol{\beta}\| = \|\boldsymbol{\beta}\| \). So
+          \|\boldsymbol{\beta}\|^2/\|\boldsymbol{\beta}\| \) \( = \|\boldsymbol{\beta}\| \). So
         </p>
         <div class="math-center">
           $$ f(x) = d\,\|\boldsymbol{\beta}\| \qquad\Longrightarrow\qquad d =
@@ -452,8 +452,7 @@
         <h2>Step 2: substitute back to get the dual</h2>
         <p class="lead">
           Expand \( L_P \) and plug in both results. The term with \( \beta_0
-          \) disappears because \( \sum_i \alpha_i y_i = 0 \), and \(
-          \|\boldsymbol{\beta}\|^2 = \sum_i\sum_j \alpha_i\alpha_j y_i y_j
+          \) disappears because \( \sum_i \alpha_i y_i = 0 \), and \( \|\boldsymbol{\beta}\|^2 \) \( = \sum_i\sum_j \alpha_i\alpha_j y_i y_j
           x_i^T x_j \):
         </p>
         <div class="math-center">
@@ -534,8 +533,7 @@
         <ul class="lead">
           <li>The first equality says \( (\boldsymbol{\beta}^*, \beta_0^*) \) minimizes
             \( L_P(\cdot, \boldsymbol{\alpha}^*) \), so the gradient of \( L_P \) is zero
-            there: \( \partial L_P/\partial\boldsymbol{\beta} = 0 \) gives \(
-            \boldsymbol{\beta}^* = \sum_i \alpha_i^* y_i x_i \) and \( \partial
+            there: \( \partial L_P/\partial\boldsymbol{\beta} = 0 \) gives \( \boldsymbol{\beta}^* \) \( = \sum_i \alpha_i^* y_i x_i \) and \( \partial
             L_P/\partial\beta_0 = 0 \) gives \( \sum_i \alpha_i^* y_i = 0 \). These are
             the <b>stationarity</b> results of Step 1.</li>
           <li>The second equality says \( \sum_i \alpha_i^*[\,y_i f(x_i) - 1\,] = 0
@@ -556,7 +554,7 @@
           <table class="data-table">
             <thead><tr><th>Condition</th><th>Statement</th><th>Meaning</th></tr></thead>
             <tbody>
-              <tr><td>Stationarity</td><td>\( \boldsymbol{\beta} = \sum_i \alpha_i y_i x_i,\; \sum_i \alpha_i y_i = 0 \)</td><td>gradient of \( L_P \) is zero</td></tr>
+              <tr><td>Stationarity</td><td>\( \boldsymbol{\beta} \) \( = \sum_i \alpha_i y_i x_i,\; \sum_i \alpha_i y_i \) \( = 0 \)</td><td>gradient of \( L_P \) is zero</td></tr>
               <tr><td>Primal feasibility</td><td>\( y_i f(x_i) \ge 1 \)</td><td>every point is outside the street</td></tr>
               <tr><td>Dual feasibility</td><td>\( \alpha_i \ge 0 \)</td><td>multipliers of "≥" constraints are non-negative</td></tr>
               <tr class="win"><td>Complementary slackness</td><td>\( \alpha_i\,[y_i f(x_i) - 1] = 0 \)</td><td>for each point, at least one of the two is zero</td></tr>
@@ -582,9 +580,9 @@
         <p class="lead"><b>A whole SVM by hand, on three points.</b> Positive: \( x_1 = (3, 3) \), \( x_2 = (4, 3) \); negative: \( x_3 = (1, 1) \).</p>
         <div class="viz-box reveal-steps">
           <div class="rv"><p class="lead"><b>1. Guess the support vectors.</b> The closest opposite pair is \( x_1 \) and \( x_3 \); \( x_2 \) sits further back. If only they are support vectors, \( \alpha_2 = 0 \), and the equality constraint \( \sum_i \alpha_i y_i = \alpha_1 - \alpha_3 = 0 \) forces \( \alpha_1 = \alpha_3 = \alpha \).</p></div>
-          <div class="rv"><p class="lead"><b>2. Solve the dual.</b> The dual objective \( \sum_i \alpha_i - \tfrac12\sum_{i,j}\alpha_i\alpha_j y_i y_j x_i^T x_j \) needs \( x_1^T x_1 = 18 \), \( x_3^T x_3 = 2 \) and \( x_1^T x_3 = 6 \): it becomes \( 2\alpha - \tfrac12\alpha^2(18 - 2 \cdot 6 + 2) = 2\alpha - 4\alpha^2 \), maximized at \( \alpha = 0.25 \).</p></div>
-          <div class="rv"><p class="lead"><b>3. Recover the weights.</b> \( \boldsymbol{\beta} = \sum_i \alpha_i y_i x_i = 0.25(3, 3) - 0.25(1, 1) = (0.5, 0.5) \). On a support vector \( y_i(\boldsymbol{\beta}^T x_i + \beta_0) = 1 \); at \( x_1 \): \( 3 + \beta_0 = 1 \), so \( \beta_0 = -2 \). (At \( x_3 \): \( -(1 - 2) = 1 \), consistent.)</p></div>
-          <div class="rv"><p class="lead"><b>4. Check everything.</b> The boundary is \( 0.5x_1 + 0.5x_2 - 2 = 0 \), i.e. \( x_1 + x_2 = 4 \). The point \( x_2 \) has \( y(\boldsymbol{\beta}^Tx + \beta_0) = 3.5 - 2 = 1.5 \ge 1 \): outside the margin, so \( \alpha_2 = 0 \) was right. The margin width is \( 2/\|\boldsymbol{\beta}\| = 2/0.707 = 2.83 \), exactly the distance from \( (1, 1) \) to \( (3, 3) \). The primal \( \tfrac12\|\boldsymbol{\beta}\|^2 = 0.25 \) equals the dual value \( 2(0.25) - 4(0.25)^2 = 0.25 \): no duality gap.</p></div>
+          <div class="rv"><p class="lead"><b>2. Solve the dual.</b> The dual objective \( \sum_i \alpha_i - \tfrac12\sum_{i,j}\alpha_i\alpha_j y_i y_j x_i^T x_j \) needs \( x_1^T x_1 = 18 \), \( x_3^T x_3 = 2 \) and \( x_1^T x_3 = 6 \): it becomes \( 2\alpha - \tfrac12\alpha^2(18 - 2 \cdot 6 + 2) \) \( = 2\alpha - 4\alpha^2 \), maximized at \( \alpha = 0.25 \).</p></div>
+          <div class="rv"><p class="lead"><b>3. Recover the weights.</b> \( \boldsymbol{\beta} \) \( = \sum_i \alpha_i y_i x_i \) \( = 0.25(3, 3) - 0.25(1, 1) \) \( = (0.5, 0.5) \). On a support vector \( y_i(\boldsymbol{\beta}^T x_i + \beta_0) = 1 \); at \( x_1 \): \( 3 + \beta_0 = 1 \), so \( \beta_0 = -2 \). (At \( x_3 \): \( -(1 - 2) = 1 \), consistent.)</p></div>
+          <div class="rv"><p class="lead"><b>4. Check everything.</b> The boundary is \( 0.5x_1 + 0.5x_2 - 2 = 0 \), i.e. \( x_1 + x_2 = 4 \). The point \( x_2 \) has \( y(\boldsymbol{\beta}^Tx + \beta_0) \) \( = 3.5 - 2 \) \( = 1.5 \ge 1 \): outside the margin, so \( \alpha_2 = 0 \) was right. The margin width is \( 2/\|\boldsymbol{\beta}\| = 2/0.707 = 2.83 \), exactly the distance from \( (1, 1) \) to \( (3, 3) \). The primal \( \tfrac12\|\boldsymbol{\beta}\|^2 = 0.25 \) equals the dual value \( 2(0.25) - 4(0.25)^2 = 0.25 \): no duality gap.</p></div>
           <div class="rv-bar"><button class="pill-btn rv-next">Next step ▶</button><button class="pill-btn rv-all">Show all</button></div>
         </div>
       </section>
@@ -602,8 +600,7 @@
           </ul>
         </aside>
         <p class="lead">
-          The dual gives us \( \boldsymbol{\alpha} \), hence \(
-          \boldsymbol{\beta} = \sum_i \alpha_i y_i x_i \). But \( \beta_0 \)
+          The dual gives us \( \boldsymbol{\alpha} \), hence \( \boldsymbol{\beta} \) \( = \sum_i \alpha_i y_i x_i \). But \( \beta_0 \)
           vanished from the dual, so where does it come from?
         </p>
         <p class="lead">
@@ -853,10 +850,9 @@
         </div>
         <p class="lead">
           The clipping keeps both multipliers in the box \( [0, C] \) while
-          staying on the line: \( L = \max(0, \alpha_2 - \alpha_1),\; H =
+          staying on the line: \( L \) \( = \max(0, \alpha_2 - \alpha_1),\; H =
           \min(C, C + \alpha_2 - \alpha_1) \) if \( y_1 \ne y_2 \), and \( L =
-          \max(0, \alpha_1 + \alpha_2 - C),\; H = \min(C, \alpha_1 + \alpha_2)
-          \) if \( y_1 = y_2 \). After each step \( \beta_0 \) is refreshed
+          \max(0, \alpha_1 + \alpha_2 - C),\; H \) \( = \min(C, \alpha_1 + \alpha_2) \) if \( y_1 = y_2 \). After each step \( \beta_0 \) is refreshed
           from whichever of the two points is now on the margin, using the
           rule from the β₀ section.
         </p>
@@ -982,7 +978,7 @@
         </div>
         <p class="lead">
           An inner product of <b>infinite-dimensional</b> feature vectors,
-          computed in one line. The fitted function \( \hat{f}(x) = \sum \alpha_i
+          computed in one line. The fitted function \( \hat{f}(x) \) \( = \sum \alpha_i
           y_i e^{-\gamma\|x_i - x\|^2} + \beta_0 \) is a sum of Gaussian bumps
           centred on the support vectors. \( \gamma \) sets the bump width (about
           \( 1/\sqrt{\gamma} \)): a large \( \gamma \) gives narrow bumps that can
@@ -1052,7 +1048,7 @@
           \( x = (1, 2) \) and \( z = (3, 1) \): \( x^T z = 5 \), so
           \( K = 36 \), in two multiplications and a square. The same number
           comes from the explicit 6-dimensional features
-          \( \phi(x) = (1, \sqrt2 x_1, \sqrt2 x_2, x_1^2, x_2^2, \sqrt2 x_1x_2) \):
+          \( \phi(x) \) \( = (1, \sqrt2 x_1, \sqrt2 x_2, x_1^2, x_2^2, \sqrt2 x_1x_2) \):
           \( \phi(x) = (1, 1.414, 2.828, 1, 4, 2.828) \),
           \( \phi(z) = (1, 4.243, 1.414, 9, 1, 4.243) \), and their dot product is
           \( 1 + 6 + 4 + 9 + 4 + 12 = 36 \). For degree \( d \) in \( p \)

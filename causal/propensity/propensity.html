@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Propensity Scores | AI Notes</title>
+    <meta name="description" content="Propensity scores from first principles: the balancing property, estimating the score and checking overlap, propensity-score matching with calipers and balance diagnostics, inverse probability weighting (Horvitz–Thompson and normalized), extreme weights and trimming, and doubly robust (AIPW) estimation, with live simulations." />
+    <meta property="og:title" content="Propensity Scores: Matching, IPW and Doubly Robust Estimation | AI Beyond the Surface" />
+    <meta property="og:description" content="Model who gets treated instead of what happens to them: match, reweight, and combine both models so that either one being right is enough." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Propensity Scores</h2>
+      <a href="#score" class="nav">The Propensity Score</a>
+      <a href="#overlap" class="nav">Checking Overlap</a>
+      <a href="#matching" class="nav">Matching</a>
+      <a href="#ipw" class="nav">Inverse Probability Weighting</a>
+      <a href="#dr" class="nav">Doubly Robust Estimation</a>
+      <a href="#practice" class="nav">In Practice</a>
+      <a href="../index.html#estimation" class="nav back-link">← All Causal Inference</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Causal Inference</a>
+        <span>›</span>
+        <a href="../index.html#estimation">Estimation</a>
+        <span>›</span>
+        <span>Propensity Scores</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="score" class="section has-note">
+        <h1>The Propensity Score</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>e(x) = P(T = 1 | X = x): the probability of treatment given covariates</li>
+            <li>Balancing: given e(X), treatment is independent of X</li>
+            <li>Adjusting for e(X) is enough: one number instead of many</li>
+            <li>Estimated with logistic regression or any classifier</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Regression adjustment models the outcome. The other main strategy models the treatment instead. The <b>propensity score</b> is each person's probability of being treated given their covariates,
+        </p>
+        <div class="math-center">
+          $$ e(x) = P(T = 1 \mid X = x) . $$
+        </div>
+        <p class="lead">
+          Rosenbaum and Rubin (1983) proved two facts that make it useful. First, it is a <b>balancing score</b>: among people with the same \( e(x) \), the covariates have the same distribution in the treated and untreated groups, \( X \perp T \mid e(X) \). Second, if treatment is unconfounded given \( X \), \( (Y(0), Y(1)) \perp T \mid X \), it is also unconfounded given the single number \( e(X) \). So instead of matching or stratifying on many covariates at once, which quickly runs out of data, we can match or stratify on one.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: why people with the same score are balanced</p>
+          <p class="lead">Take two kinds of patients: older ones with \( e = 0.6 \) and younger ones with \( e = 0.2 \), and a third kind, smokers, also with \( e = 0.6 \). Among all people with \( e = 0.6 \), each older patient and each smoker had the same 60% chance of treatment. So within that group the treated are a 60% random draw from the older patients and a 60% random draw from the smokers: the mix of older patients and smokers is the same among the treated as among the untreated. Comparing treated and untreated within a propensity level compares like with like, whichever covariates produced that level.</p>
+        </div>
+        <p class="lead">
+          In practice \( e(x) \) is unknown and estimated, classically by a logistic regression of \( T \) on \( X \), today also with gradient boosting or other classifiers. The goal is not to predict treatment as accurately as possible but to balance the confounders: a model that includes strong predictors of treatment that are not confounders (instruments) pushes scores towards 0 and 1 and makes every method below noisier.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="overlap" class="section has-note">
+        <h1>Checking Overlap</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Plot the estimated scores of treated and untreated</li>
+            <li>Positivity needs both groups at every score level</li>
+            <li>Scores near 0 or 1 mean one treatment was almost certain</li>
+            <li>Poor overlap: change the question, not the method</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The propensity score gives a direct picture of positivity. Plot the distribution of \( \hat e(x) \) separately for treated and untreated people. Where both histograms have mass, there are comparable people in both groups. Where only one does, typically at the extremes, the data contain no comparison, and any estimate there is borrowed from a model.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">1,500 simulated people (two covariates, nonlinear assignment). The slider scales how strongly the covariates drive treatment.</p>
+          <div class="slider-row"><label for="ovS">selection strength: <b id="ovSv"></b></label><input type="range" id="ovS" min="0.2" max="3" step="0.1" value="1" /></div>
+          <div class="viz-row one"><div id="ovPlot" style="min-height:340px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="ovOut"></span></p>
+        </div>
+        <p class="lead">
+          If overlap is poor, no estimator fixes it: matching discards the unmatched, weighting produces enormous weights, regression extrapolates. The honest response is to change the estimand, for example to the effect among people whose score lies between 0.1 and 0.9 (those for whom either treatment was plausible), and to say so.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="matching" class="section has-note">
+        <h1>Matching</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>For each treated person, find an untreated one with a close score</li>
+            <li>Compare outcomes within pairs: estimates the ATT</li>
+            <li>A caliper rejects matches that are too far</li>
+            <li>Check balance afterwards: standardized mean differences</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Propensity-score matching</b> builds a comparison group that looks like the treated group. For each treated person, find the untreated person with the closest estimated score (with replacement, so a good control can be used more than once, or without), drop treated people whose nearest control is farther than a <b>caliper</b> (often 0.2 standard deviations of the logit of the score), and average the outcome differences within pairs:
+        </p>
+        <div class="math-center">
+          $$ \widehat{\text{ATT}} = \frac{1}{n_1^{\text{matched}}} \sum_{i:\,T_i = 1} \big(Y_i - Y_{j(i)}\big), $$
+        </div>
+        <p class="lead">
+          where \( j(i) \) is the control matched to \( i \). Because the comparison group is built around the treated, this estimates the effect on the treated. Matching is transparent (you can inspect the pairs) but the check that matters is <b>balance</b>: after matching, each covariate should have similar means in both groups. The usual measure is the <b>standardized mean difference</b> \( (\bar x_{\text{treated}} - \bar x_{\text{control}})/\sqrt{(s_t^2 + s_c^2)/2} \), with values below 0.1 considered good.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">500 simulated people placed by their estimated propensity score (axis from 0 to 1): treated above, untreated below. Each treated person is matched to the nearest untreated one.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">caliper</span><button class="pill-btn" data-mtc="0.01">0.01</button><button class="pill-btn active" data-mtc="0.05">0.05</button><button class="pill-btn" data-mtc="1">none</button></span><button class="pill-btn" id="mtRun">▶ Match</button></div>
+          <svg class="svgfig" id="mtSvg" viewBox="0 0 760 200" style="max-width: 800px"></svg>
+          <p class="viz-caption below"><span class="readout" id="mtOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: a standardized mean difference</p>
+          <p class="lead">Before matching, treated people have mean age 58 (SD 10) and untreated 50 (SD 12): SMD \( = (58 - 50)/\sqrt{(100 + 144)/2} = 8/11.0 = 0.72 \), a large imbalance. After matching, the matched controls have mean 57 (SD 10): SMD \( = 1/\sqrt{(100 + 100)/2} = 0.1 \), acceptable. Unlike a p-value, the SMD does not shrink just because the sample is large, which is why it is preferred for judging balance.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="ipw" class="section has-note">
+        <h1>Inverse Probability Weighting</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Weight treated by 1/e(x), untreated by 1/(1 − e(x))</li>
+            <li>The weighted sample mimics a randomized trial</li>
+            <li>Normalized (Hájek) weights are more stable</li>
+            <li>Extreme weights: high variance; trimming changes the estimand</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Matching throws data away; weighting uses all of it. As in the Potential Outcomes chapter, weight each treated person by \( 1/e(x_i) \) and each untreated one by \( 1/(1 - e(x_i)) \). A treated person who was unlikely to be treated stands in for the many similar people who were not. The <b>Horvitz–Thompson</b> IPW estimator is
+        </p>
+        <div class="math-center">
+          $$ \widehat{\text{ATE}}_{\text{IPW}} = \frac{1}{n}\sum_{i=1}^{n}\left(\frac{T_i Y_i}{\hat e(x_i)} - \frac{(1 - T_i) Y_i}{1 - \hat e(x_i)}\right) . $$
+        </div>
+        <p class="lead">
+          Why it works, in one line: for the treated term, \( E\big[T Y / e(X) \mid X\big] \) \( = P(T = 1 \mid X)\,E[Y(1) \mid X] / e(X) \) \( = E[Y(1) \mid X] \), using consistency and unconfoundedness, so averaging over \( X \) gives \( E[Y(1)] \). The <b>normalized</b> (Hájek) version divides each weighted sum by the sum of its weights instead of by \( n \); it is slightly biased but much more stable. The weak point is the weights themselves: a treated person with \( \hat e = 0.01 \) gets weight 100 and can dominate the estimate. Common fixes are <b>stabilized weights</b> (multiplying by the marginal probability of treatment), <b>trimming</b> people with extreme scores, and <b>overlap weights</b> \( 1 - e \) for the treated and \( e \) for the untreated, which target the effect in the region of overlap.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">IPW on 2,000 simulated people with strong selection (true ATE 2). Bubble area shows each person's weight. Trim people with extreme estimated scores.</p>
+          <div class="slider-row"><label for="ipTr">trim scores outside [a, 1 − a], a = <b id="ipTrv"></b></label><input type="range" id="ipTr" min="0" max="0.2" step="0.01" value="0" /></div>
+          <div class="viz-row one"><div id="ipPlot" style="min-height:380px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="ipOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: effective sample size</p>
+          <p class="lead">Weights \( w_i \) reduce the information in a sample; the <b>effective sample size</b> \( (\sum w_i)^2 / \sum w_i^2 \) says how many equally weighted people it is worth. Four treated people with weights \( 1, 1, 1, 1 \): \( 16/4 = 4 \). With weights \( 1, 1, 1, 10 \): \( 13^2/103 = 1.6 \). One large weight makes four people worth fewer than two.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="dr" class="section has-note">
+        <h1>Doubly Robust Estimation</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Combine an outcome model and a propensity model</li>
+            <li>Consistent if either one is correct</li>
+            <li>Regression prediction + IPW-weighted residual correction</li>
+            <li>The basis of double machine learning</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Regression adjustment is right if the outcome model is right; IPW is right if the propensity model is right. The <b>augmented IPW</b> (AIPW) estimator combines them so that <i>either</i> being right is enough:
+        </p>
+        <div class="math-center">
+          $$ \widehat{\text{ATE}}_{\text{DR}} = \frac{1}{n}\sum_{i=1}^{n}\left[\hat\mu_1(x_i) - \hat\mu_0(x_i) + \frac{T_i\,\big(Y_i - \hat\mu_1(x_i)\big)}{\hat e(x_i)} - \frac{(1 - T_i)\,\big(Y_i - \hat\mu_0(x_i)\big)}{1 - \hat e(x_i)}\right] . $$
+        </div>
+        <p class="lead">
+          Read it as the regression estimate plus a correction. The correction is an IPW average of the outcome model's residuals. If the outcome model is correct, the residuals average to zero in every covariate region, the weights do not matter, and the correction vanishes. If instead the propensity model is correct, the weighted residuals estimate exactly the outcome model's bias and cancel it. It is also efficient when both are right, and its error is governed by the <i>product</i> of the two models' errors, which is what later lets machine-learning models be plugged in (Double Machine Learning chapter).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">The three estimators under four combinations of correct and misspecified models: mean ± standard deviation over 40 simulated studies of 1,000 people (true ATE 2). Green: unbiased.</p>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>propensity model</th><th>outcome model</th><th>regression</th><th>IPW</th><th>doubly robust</th></tr></thead><tbody id="drTab"></tbody></table></div>
+        </div>
+        <p class="lead">
+          The table (true ATE 2) shows the property at work. With both models correct all three estimators are unbiased, and the doubly robust one is as precise as regression (±0.07) and more precise than IPW (±0.16). With a misspecified outcome model (missing the interaction and squared terms), regression is biased (2.39) while IPW and the doubly robust estimator are not (2.05, 2.03). With a misspecified propensity model (missing the squared term), IPW is biased (2.51) while regression and the doubly robust estimator are not. With both wrong, there is nothing to rescue it: 2.41. Doubly robust means two chances, not immunity.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="practice" class="section has-note">
+        <h1>In Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Choose covariates by the causal graph, not by prediction accuracy</li>
+            <li>Check overlap and balance before looking at outcomes</li>
+            <li>Prefer doubly robust estimators; bootstrap the whole pipeline</li>
+            <li>Still assumes no unmeasured confounding</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A sound propensity-score analysis follows a fixed order, ideally written down before any outcome is examined: choose the covariates from the causal graph (confounders and outcome predictors, no instruments, nothing after treatment); estimate the score; inspect overlap and trim or redefine the population if needed; check covariate balance after matching or weighting; only then compute the effect, preferably with a doubly robust estimator, and bootstrap the whole pipeline for confidence intervals. Designing the comparison before seeing the outcomes, as a randomized trial would, protects against choosing the analysis that gives the answer one hoped for.
+        </p>
+        <p class="lead">
+          None of this removes the fundamental assumption. Propensity scores balance the covariates you measured; an unmeasured confounder stays unbalanced, exactly as in regression. When a confounder is believed to be unmeasured, the designs of the next chapters (instruments, difference-in-differences, discontinuities) use other sources of variation, and the Sensitivity Analysis chapter quantifies how wrong the estimate could be.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>A treated person has ê = 0.25 and an untreated person ê = 0.9. What are their IPW weights?</summary>
+            <p>\( 1/0.25 = 4 \) and \( 1/(1 - 0.9) = 10 \).</p></details>
+          <details><summary>Why does propensity-score matching usually estimate the ATT rather than the ATE?</summary>
+            <p>It finds a control for each treated person, so the comparison group mirrors the treated population; matching each control to a treated person as well would target the ATE.</p></details>
+          <details><summary>Weights 2, 2, 2, 2, 20 for five treated people: effective sample size?</summary>
+            <p>\( 28^2/(4 \times 4 + 400) = 784/416 = 1.9 \).</p></details>
+          <details><summary>Your propensity model reaches an AUC of 0.99. Is that good news?</summary>
+            <p>No: it means treated and untreated are nearly perfectly separable, so overlap is poor and weights or matches will be extreme; it may also contain instruments that should be dropped.</p></details>
+          <details><summary>In the AIPW formula, show that the correction term has mean zero if μ̂₁ is the true E[Y | T = 1, X].</summary>
+            <p>Given X, \( E[T(Y - \mu_1(X))/e(X) \mid X] \) \( = P(T = 1 \mid X)\,E[Y - \mu_1(X) \mid T \) \( = 1, X]/e(X) \) \( = 0 \), since the residual has conditional mean zero.</p></details>
+          <details><summary>After matching, one covariate has SMD 0.35. What do you do?</summary>
+            <p>Balance is inadequate: improve the propensity model (add that covariate's interactions or nonlinear terms), tighten the caliper, or add that covariate to an outcome regression on the matched sample.</p></details>
+        </div>
+        <p class="takeaway">
+          The propensity score, the probability of treatment given covariates, balances
+          every covariate that went into it, so unconfoundedness given many covariates
+          implies unconfoundedness given one number. Its distribution in the two groups
+          shows overlap directly. Matching on it builds a comparison group for the
+          treated and estimates the ATT; its success is judged by standardized mean
+          differences. Inverse probability weighting reweights everyone into a
+          pseudo-population where treatment looks randomized, at the cost of unstable
+          extreme weights, which normalization, stabilization, trimming or overlap
+          weights tame. Doubly robust AIPW adds an IPW-weighted residual correction to a
+          regression estimate and is consistent if either the outcome or the propensity
+          model is correct. All of it still assumes no unmeasured confounding.
+        </p>
+        <p class="refs">
+          <b>References:</b> Rosenbaum &amp; Rubin, "The central role of the propensity
+          score in observational studies for causal effects", <i>Biometrika</i> 70,
+          41–55 (1983); Horvitz &amp; Thompson, "A generalization of sampling without
+          replacement from a finite universe", <i>JASA</i> 47, 663–685 (1952); Robins,
+          Rotnitzky &amp; Zhao, "Estimation of regression coefficients when some regressors
+          are not always observed", <i>JASA</i> 89, 846–866 (1994); Austin, "An
+          introduction to propensity score methods for reducing the effects of
+          confounding in observational studies", <i>Multivariate Behavioral Research</i>
+          46, 399–424 (2011); Stuart, "Matching methods for causal inference: A review
+          and a look forward", <i>Statistical Science</i> 25, 1–21 (2010); Li, Morgan &amp;
+          Zaslavsky, "Balancing covariates via propensity score weighting" (overlap
+          weights), <i>JASA</i> 113, 390–400 (2018); Crump, Hotz, Imbens &amp; Mitnik,
+          "Dealing with limited overlap in estimation of average treatment effects",
+          <i>Biometrika</i> 96, 187–199 (2009); Kish, <i>Survey Sampling</i>, Wiley (1965)
+          (effective sample size); Hernán &amp; Robins, <i>Causal Inference: What If</i>
+          (2020, revised 2026), chapters 12–13 and 15; Neal, <i>Introduction to Causal
+          Inference</i> (2020), chapter 7; Facure, <i>Causal Inference for the Brave and
+          True</i>, chapters 10–12.
+        </p>
+        <nav class="page-nav">
+          <a href="../regression-adjustment/regression-adjustment.html">← Regression Adjustment</a>
+          <a href="../instrumental-variables/instrumental-variables.html">Next: Instrumental Variables →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="propensity.js?v=20270102a"></script>
+  </body>
+</html>

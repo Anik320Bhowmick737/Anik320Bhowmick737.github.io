@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Learning-Rate Schedules | AI Notes</title>
+    <meta name="description" content="Learning-rate schedules from first principles: why a constant learning rate stalls in a noise ball, step and exponential decay, cosine annealing and warm restarts, warmup and the linear scaling rule, the transformer inverse-square-root schedule, 1cycle and the learning-rate range test, and warmup–stable–decay for large language models, with a live training lab." />
+    <meta property="og:title" content="Learning-Rate Schedules: Step, Cosine, Warmup &amp; WSD | AI Beyond the Surface" />
+    <meta property="og:description" content="Why the learning rate should change during training, how each popular schedule works, and a network you can train live under each." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+      canvas.map { width: 220px; height: 220px; image-rendering: pixelated; border-radius: 8px; display: block; margin: 10px auto 0; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Learning-Rate Schedules</h2>
+      <a href="#why" class="nav">Why Change the Rate</a>
+      <a href="#decay" class="nav">Step &amp; Exponential Decay</a>
+      <a href="#cosine" class="nav">Cosine Annealing</a>
+      <a href="#warmup" class="nav">Warmup</a>
+      <a href="#onecycle" class="nav">1cycle &amp; the Range Test</a>
+      <a href="#wsd" class="nav">Warmup–Stable–Decay</a>
+      <a href="#lab" class="nav">The Lab</a>
+      <a href="#recipes" class="nav">Recipes</a>
+      <a href="../index.html#training" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#training">Training</a>
+        <span>›</span>
+        <span>Learning-Rate Schedules</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>Learning-Rate Schedules: Why the Rate Should Change</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>SGD's gradient is noisy, so a fixed step never settles</li>
+            <li>It rattles in a noise ball whose size grows with η</li>
+            <li>Large η: fast progress, high floor</li>
+            <li>Start large, then decay: the point of a schedule</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Every optimizer on the Optimizers page has a learning rate \( \eta \), the size of its steps, and it matters more than any other setting. Too large and training diverges; too small and it crawls. But there is a subtler problem: even a good constant rate is wrong for most of training. Stochastic gradient descent estimates the gradient from a minibatch, so each step is the true gradient plus noise. Far from a minimum the true gradient dominates and big steps make fast progress. Near the minimum the gradient is small and the noise dominates, and steps of a fixed size keep kicking the weights around instead of letting them settle.
+        </p>
+        <p class="lead">
+          The effect can be computed exactly for the simplest loss. Take one weight \( x \) with loss \( f(x) = \tfrac12 h x^2 \) (curvature \( h \)), and a gradient estimate \( hx + \xi \), where the noise \( \xi \) has mean 0 and variance \( \sigma^2 \). One SGD step is
+        </p>
+        <div class="math-center">
+          $$ x_{t+1} = x_t - \eta\,(h x_t + \xi_t) = (1 - \eta h)\,x_t - \eta\,\xi_t . $$
+        </div>
+        <p class="lead">
+          Two things happen. The mean shrinks by the factor \( (1 - \eta h) \) per step, fast when \( \eta h \) is large (and stable only if \( \eta < 2/h \)). And the noise keeps adding variance \( \eta^2\sigma^2 \) each step. In the long run the variance \( v \) stops changing when what the contraction removes equals what the noise adds, \( v = (1 - \eta h)^2 v + \eta^2\sigma^2 \), which gives
+        </p>
+        <div class="math-center">
+          $$ v = \frac{\eta\,\sigma^2}{h\,(2 - \eta h)} \approx \frac{\eta\,\sigma^2}{2h}, \qquad \mathbb{E}[f] = \tfrac12 h v \approx \frac{\eta\,\sigma^2}{4} . $$
+        </div>
+        <p class="lead">
+          The weights end up in a <b>noise ball</b> around the minimum, and its size, and the loss floor with it, is proportional to the learning rate. A large rate converges quickly to a high floor; a small rate reaches a low floor slowly. No constant rate gets both, which is what a <b>schedule</b> \( \eta_t \) is for: large steps early, small steps late.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">SGD on a two-weight quadratic loss (curvatures 1 and 4) with noisy gradients (σ = 1.2), 400 steps from the same start. Left: the path on the loss contours. Right: the loss on a log scale, with its 25-step moving average.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">learning rate</span><button class="pill-btn active" data-nbm="hi">constant 0.2</button><button class="pill-btn" data-nbm="lo">constant 0.02</button><button class="pill-btn" data-nbm="decay">0.2, decayed from step 100</button></span><button class="pill-btn" id="nbRun">▶ Run SGD</button></div>
+          <div class="viz-row one"><div id="nbPlot" style="min-height:360px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="nbOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: the trade-off in numbers</p>
+          <p class="lead">With \( h = 1 \), \( \sigma = 1 \): at \( \eta = 0.1 \) the floor is \( v = 0.1/(1 \times 1.9) = 0.053 \) (a spread of \( \sqrt{0.053} = 0.23 \) around the minimum), and the mean shrinks by 0.9 per step, so it takes 50 steps to fall to \( 0.9^{50} = 0.5\% \) of its start. At \( \eta = 0.01 \) the floor is ten times lower, \( v = 0.01/1.99 = 0.005 \), but the mean shrinks by only 0.99 per step and needs 527 steps for the same reduction. Start at 0.1 for 50 steps and then switch to 0.01: about 80 steps for the low floor, against 527.</p>
+        </div>
+        <p class="lead">
+          Real losses are not quadratics, and a high rate does more than add noise: it keeps the weights out of sharp, narrow minima that generalize poorly, acting as a regularizer. That is one reason the best schedules stay high for a long time before decaying, rather than decaying as early as the noise-ball argument alone would suggest.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="decay" class="section has-note">
+        <h1>Step and Exponential Decay</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Step decay: divide by 10 at fixed epochs</li>
+            <li>The classic ResNet recipe: ×0.1 at epochs 30, 60 (and 80)</li>
+            <li>Exponential: multiply by a constant every step</li>
+            <li>Loss drops sharply at each step down</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The oldest schedule is <b>step decay</b>: keep the rate constant, then cut it by a factor (usually 10) at a few fixed points. The ResNet paper trained ImageNet models with SGD at 0.1, divided by 10 each time the validation error stopped improving, and Goyal et al. fixed the points at epochs 30, 60 and 80 of 90. Plotted, the training loss of such runs is a staircase: a plateau at each rate, and a sudden drop right after each cut, as the noise ball shrinks by about ten times.
+        </p>
+        <p class="lead">
+          Smooth versions replace the jumps with a curve. <b>Exponential decay</b> multiplies the rate by a constant \( \gamma < 1 \) every step or epoch, \( \eta_t = \eta_0\,\gamma^t \); <b>polynomial</b> (or linear) decay falls from \( \eta_0 \) to a final value along a power of \( 1 - t/T \), where \( T \) is the total number of steps:
+        </p>
+        <div class="math-center">
+          $$ \eta_t^{\text{step}} = \eta_0 \cdot 0.1^{\lfloor t / s \rfloor}, \qquad \eta_t^{\text{exp}} = \eta_0\,\gamma^{t}, \qquad \eta_t^{\text{poly}} = \eta_{\min} + (\eta_0 - \eta_{\min})\Big(1 - \frac{t}{T}\Big)^{p} . $$
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: exponential decay to a target</p>
+          <p class="lead">To fall from \( \eta_0 = 0.1 \) to 0.001 over \( T = 10{,}000 \) steps, \( \gamma \) must satisfy \( \gamma^{10{,}000} = 0.01 \), so \( \gamma \) \( = 0.01^{1/10{,}000} \) \( = e^{\ln(0.01)/10{,}000} \) \( = e^{-0.00046} \) \( = 0.99954 \). Halfway, at step 5,000, the rate is \( 0.1 \times 0.01^{0.5} = 0.01 \): exponential decay spends as many steps between 0.1 and 0.01 as between 0.01 and 0.001.</p>
+        </div>
+        <p class="lead">
+          Step schedules work well but come with extra choices (where to cut, by how much) that interact with the length of training: stretch the run and every cut point has to move.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="cosine" class="section has-note">
+        <h1>Cosine Annealing</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>η follows half a cosine from η_max to η_min</li>
+            <li>Stays high for long, falls fastest in the middle, lands gently</li>
+            <li>Only one choice: the total length T</li>
+            <li>Warm restarts: jump back up and anneal again</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Loshchilov and Hutter's <b>cosine annealing</b> (2016) replaced the staircase with one smooth curve that has no cut points to tune:
+        </p>
+        <div class="math-center">
+          $$ \eta_t = \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})\Big(1 + \cos\frac{\pi t}{T}\Big) . $$
+        </div>
+        <p class="lead">
+          At \( t = 0 \) the cosine is 1 and the rate is \( \eta_{\max} \); at \( t = T \) it is \( -1 \) and the rate is \( \eta_{\min} \). In between it lingers near the top (the slope of a cosine is zero at 0), falls fastest at the halfway point and flattens out again at the end, so the final steps are spent at a low rate refining the solution. It has become the default for most vision and language training, usually with \( \eta_{\min} \) at 0 or at a tenth of the peak.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: the cosine schedule at a few points</p>
+          <p class="lead">With \( \eta_{\max} = 0.1 \), \( \eta_{\min} = 0 \), \( T = 100 \): at \( t = 25 \), \( 0.05\,(1 + \cos(\pi/4)) = 0.05 \times 1.707 = 0.085 \); at \( t = 50 \), \( 0.05\,(1 + 0) = 0.05 \); at \( t = 75 \), \( 0.05 \times (1 - 0.707) = 0.015 \). A linear decay would give 0.075, 0.05 and 0.025: cosine stays higher early and lower late.</p>
+        </div>
+        <p class="lead">
+          The original paper used the curve with <b>warm restarts</b> (SGDR): after annealing for \( T_0 \) steps, jump back to \( \eta_{\max} \) and anneal again, often with each cycle twice as long as the last. Each restart kicks the weights out of the current basin, and every cycle end gives a well-converged snapshot (which can be averaged into an ensemble). On CIFAR-10 and CIFAR-100 it reached 3.14% and 16.21% error, the best results at the time.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Compare schedules over a run of 1,000 steps. Toggle schedules on and off; the sliders set the warmup length (where used) and the final rate as a fraction of the peak.</p>
+          <div class="ctrl-row"><span class="pill-group"><button class="pill-btn" data-sxk="constant">constant</button><button class="pill-btn" data-sxk="step">step</button><button class="pill-btn" data-sxk="exp">exponential</button><button class="pill-btn" data-sxk="linear">linear</button><button class="pill-btn" data-sxk="cosine">cosine</button><button class="pill-btn" data-sxk="restarts">restarts</button><button class="pill-btn" data-sxk="warmcos">warmup+cosine</button><button class="pill-btn" data-sxk="invsqrt">1/√t</button><button class="pill-btn" data-sxk="onecycle">1cycle</button><button class="pill-btn" data-sxk="wsd">WSD</button></span></div>
+          <div class="slider-row"><label for="sxW">warmup: <b id="sxWv"></b> of the run</label><input type="range" id="sxW" min="1" max="30" step="1" value="5" /></div>
+          <div class="slider-row"><label for="sxF">final rate: <b id="sxFv"></b> of peak</label><input type="range" id="sxF" min="0" max="30" step="1" value="0" /></div>
+          <div class="viz-row one"><div id="sxPlot" style="min-height:400px"></div></div>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="warmup" class="section has-note">
+        <h1>Warmup</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Start at a tiny rate and ramp up over the first steps</li>
+            <li>Early on, the network and Adam's statistics are unreliable</li>
+            <li>Large batches need it: the linear scaling rule</li>
+            <li>Transformers: warmup then decay, e.g. ∝ 1/√t</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Almost every modern schedule begins with a <b>warmup</b>: the rate starts near zero and rises, usually linearly, to its peak over the first few percent of training, \( \eta_t = \eta_{\max}\,t/W \) for \( t < W \). It looks backwards (why crawl when the loss is highest?), but the first steps are special in several ways.
+        </p>
+        <p class="lead">
+          At initialization the weights are random, the gradients are large and point in erratic directions, and normalization statistics have not settled, so a full-size step can throw the network into a region it never recovers from (with ReLUs, units pushed permanently negative simply die). For Adam the problem is sharper: its step divides by \( \sqrt{\hat v_t} \), the running average of squared gradients (Optimizers page), and in the first steps that average rests on only a handful of gradients. Where it happens to be small the effective step is enormous. Warmup keeps steps small until the averages mean something; RAdam builds the same correction into the optimizer.
+        </p>
+        <p class="lead">
+          Warmup is also what makes large batches work. A batch \( k \) times larger gives a gradient estimate with \( k \) times less variance, so each step can be \( k \) times larger for the same progress per example. Goyal and colleagues' <b>linear scaling rule</b>: when the minibatch is multiplied by \( k \), multiply the learning rate by \( k \). It held on ImageNet up to batches of about 8,192, but only with a gradual warmup from the small-batch rate to the large one over the first 5 epochs; a constant small warmup followed by a jump made the error spike and training never fully recovered. With it, ResNet-50 trained in one hour on 256 GPUs with no loss of accuracy.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: the linear scaling rule with warmup</p>
+          <p class="lead">The reference is \( \eta = 0.1 \) for a batch of 256. For a batch of 8,192, \( k = 32 \), so the peak rate is \( 3.2 \). An epoch of ImageNet's 1.28 million images is \( 1{,}281{,}167/8{,}192 = 156 \) steps, so the 5-epoch warmup is 782 steps, each raising the rate by \( (3.2 - 0.1)/782 = 0.004 \). Top-1 error: 23.60% at batch 256 and 23.74% at 8,192.</p>
+        </div>
+        <p class="lead">
+          The original transformer used warmup followed by an inverse-square-root decay, with model width \( d_{\text{model}} \) and \( W = 4{,}000 \) warmup steps:
+        </p>
+        <div class="math-center">
+          $$ \eta_t = d_{\text{model}}^{-1/2}\,\min\big(t^{-1/2},\; t\,W^{-3/2}\big) . $$
+        </div>
+        <p class="lead">
+          The second term grows linearly during warmup; the first takes over at \( t = W \), where the two are equal. For \( d_{\text{model}} = 512 \) the peak is \( 512^{-1/2} \times 4{,}000^{-1/2} \) \( = 0.0442 \times 0.0158 \) \( = 7.0 \times 10^{-4} \). Post-layer-norm transformers (the original layout) often fail to train at all without warmup; the pre-norm layout of the ResNets chapter is far more forgiving, but warmup remains standard.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="onecycle" class="section has-note">
+        <h1>1cycle and the Learning-Rate Range Test</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Range test: raise η every step and watch the loss</li>
+            <li>The best peak is just below where the loss blows up</li>
+            <li>1cycle: up to that peak, then down far below</li>
+            <li>Fewer steps to the same accuracy (super-convergence)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          How large should the peak be? Smith's <b>learning-rate range test</b> answers it with one short run: start at a tiny rate and increase it a little every step (linearly or exponentially) while recording the loss. At first nothing happens; then the loss falls faster and faster; then, past some rate, it turns upward and explodes. A good peak is a little below the point where the loss is still falling fastest, a good minimum a tenth or less of it.
+        </p>
+        <p class="lead">
+          Smith's <b>1cycle</b> policy uses those numbers: ramp the rate up from the minimum to the maximum over part of training, bring it back down, and spend the last steps at a rate several orders of magnitude lower; momentum is cycled in the opposite direction (high when the rate is low). With very large peak rates he observed <b>super-convergence</b>: ResNet-56 on CIFAR-10 reached 92.4% in about 10,000 iterations, where a piecewise-constant schedule peaked at 91.2% after about 80,000. Because large rates regularize, other regularization must be reduced: weight decay \( 10^{-3} \) prevented super-convergence while \( 10^{-4} \) worked.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="wsd" class="section has-note">
+        <h1>Warmup–Stable–Decay</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Warm up, hold the peak for most of training, decay at the end</li>
+            <li>About 10% of the run in the decay is enough</li>
+            <li>Loss drops sharply during the decay</li>
+            <li>Any stable checkpoint can be decayed or continued</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Cosine has one awkward property: the whole curve depends on \( T \), so the run length must be fixed in advance, and a run cannot be extended without restarting the schedule. For large language models, trained for trillions of tokens and often continued later, the <b>warmup–stable–decay</b> (WSD) schedule has become common:
+        </p>
+        <div class="math-center">
+          $$ \eta_t = \begin{cases} \eta\,t/W & t < W \;\;(\text{warmup}) \\ \eta & W \le t < S \;\;(\text{stable}) \\ \eta\,f(t - S) & S \le t \le T \;\;(\text{decay}), \end{cases} $$
+        </div>
+        <p class="lead">
+          with \( f \) decreasing from 1 towards 0 (linear, cosine or exponential). In the MiniCPM study, decaying over about 10% of the total tokens was enough to match or beat a cosine schedule tuned to the same length, while 2.5% fell short, and the loss dropped steeply as soon as the decay began: exactly the noise ball collapsing. The stable phase is reusable: a checkpoint from it can be trained further at the same rate, or decayed at any point to get a finished model for that budget, which makes it cheap to measure how loss scales with training length.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="lab" class="section has-note">
+        <h1>The Lab: One Network, Many Schedules</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A small MLP learns three interleaved spirals</li>
+            <li>SGD with momentum 0.9, batch 32, 1,500 steps</li>
+            <li>Same start and same batches for every run</li>
+            <li>Change one thing at a time: schedule or peak rate</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Time to try them. The network below has two hidden layers of 48 ReLU units and learns to separate three noisy spirals from 600 points. Every run starts from the same weights and sees the same sequence of minibatches, so differences come from the schedule alone. The training loss (top, smoothed) and the learning rate (bottom) are drawn as it trains, and earlier runs stay on the chart.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Train the spiral classifier under a schedule and peak learning rate of your choice. The map shows the decision regions after training, with half of the training points.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">schedule</span><button class="pill-btn" data-labk="constant">constant</button><button class="pill-btn" data-labk="step">step</button><button class="pill-btn" data-labk="cosine">cosine</button><button class="pill-btn active" data-labk="warmcos">warmup+cosine</button><button class="pill-btn" data-labk="onecycle">1cycle</button><button class="pill-btn" data-labk="wsd">WSD</button></span></div>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">peak rate</span><button class="pill-btn" data-labp="0.03">0.03</button><button class="pill-btn" data-labp="0.1">0.1</button><button class="pill-btn active" data-labp="0.3">0.3</button><button class="pill-btn" data-labp="0.6">0.6</button></span><button class="pill-btn" id="labRun">▶ Train</button><button class="pill-btn" id="labClear">Clear chart</button></div>
+          <div class="viz-row one"><div id="labPlot" style="min-height:520px"></div></div>
+          <canvas class="map" id="labMap"></canvas>
+          <p class="viz-caption below"><span class="readout" id="labOut"></span></p>
+        </div>
+        <p class="lead">
+          Runs we made in Chrome with exactly this setup show the pattern. At a small peak (0.03) the schedule hardly matters: every run ends near 99% test accuracy with a training loss around 0.02. At 0.3 decay matters: with a constant rate the loss stays at 0.19 (the noise ball), with cosine it falls to 0.004, and test accuracy rises from 97.7% to 98.7% (the task is easy, so the loss shows the difference more clearly than the accuracy). At 0.6, the edge of stability, the constant rate collapses to 33%, predicting one class everywhere because its ReLUs died in the first steps, plain cosine reaches 56% and warmup plus cosine 61%. So close to instability tiny numerical differences change the outcome, and your browser may show somewhat different numbers at 0.6; the pattern is what to look for.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="recipes" class="section has-note">
+        <h1>Recipes</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>CNNs on ImageNet: SGD, linear scaling, warmup, step or cosine</li>
+            <li>Transformers: AdamW, warmup ~1–10%, cosine to ~10%</li>
+            <li>LLMs: AdamW, warmup, WSD or cosine</li>
+            <li>Tune the peak first; the shape matters less</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Some standard combinations, from well-known training runs and libraries:
+        </p>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>setting</th><th>optimizer</th><th>peak rate</th><th>warmup</th><th>decay</th></tr></thead><tbody><tr><td>ResNet on ImageNet (2017)</td><td>SGD, momentum 0.9</td><td>0.1 × batch/256</td><td>5 epochs (large batches)</td><td>÷10 at epochs 30, 60, 80 of 90</td></tr><tr><td>ResNet / ConvNeXt, modern recipe</td><td>AdamW or LAMB</td><td>≈ 4 × 10⁻³ at batch 4,096</td><td>20 epochs</td><td>cosine to ≈ 0 over 300 epochs</td></tr><tr><td>Transformer (2017)</td><td>Adam</td><td>7 × 10⁻⁴ at d = 512</td><td>4,000 steps</td><td>∝ 1/√t</td></tr><tr><td>Language-model pretraining</td><td>AdamW</td><td>10⁻⁴ to 10⁻³, lower for larger models</td><td>0.1–2% of steps</td><td>cosine to 10% of peak, or WSD</td></tr><tr><td>Fine-tuning a pretrained model</td><td>AdamW</td><td>10–100 × smaller than pretraining</td><td>a few % of steps</td><td>linear or cosine to 0</td></tr></tbody></table></div>
+        <p class="lead">
+          In practice the peak rate matters far more than the exact shape: a well-chosen peak with any sensible warmup and decay beats a perfect shape with the wrong peak. Find the peak first (a range test, or a few short runs at rates a factor of 3 apart), keep the schedule's length tied to the real training budget, and remember that the rate interacts with everything else: batch size (linear scaling), weight decay (AdamW's decay is multiplied by the rate in most implementations) and regularization (large rates regularize).
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>In the noise-ball formula, what happens to the loss floor if you halve the learning rate? If you double the batch size?</summary>
+            <p>Halving \( \eta \) halves the floor \( \eta\sigma^2/4 \). Doubling the batch halves \( \sigma^2 \), which also halves it: a larger batch acts like a smaller rate, the reasoning behind the linear scaling rule.</p></details>
+          <details><summary>For \( h = 4 \), which constant rates are stable on the quadratic?</summary>
+            <p>\( |1 - 4\eta| < 1 \), i.e. \( 0 < \eta < 0.5 \).</p></details>
+          <details><summary>A cosine schedule with \( \eta_{\max} = 3 \times 10^{-4} \), \( \eta_{\min} = 3 \times 10^{-5} \), \( T = 10{,}000 \). What is the rate at step 5,000?</summary>
+            <p>\( \eta_{\min} + \tfrac12(\eta_{\max} - \eta_{\min})(1 + 0) \) \( = 3 \times 10^{-5} + 1.35 \times 10^{-4} \) \( = 1.65 \times 10^{-4} \).</p></details>
+          <details><summary>You move from 8 GPUs with 32 images each (η = 0.1) to 64 GPUs with 32 each. New peak rate by the linear scaling rule?</summary>
+            <p>The batch grows from 256 to 2,048, \( k = 8 \): \( \eta = 0.8 \), reached by warmup.</p></details>
+          <details><summary>In the transformer schedule with \( d_{\text{model}} = 1{,}024 \) and \( W = 4{,}000 \), what is the rate at step 16,000?</summary>
+            <p>\( 1{,}024^{-1/2} \times 16{,}000^{-1/2} \) \( = 0.03125 \times 0.0079 \) \( = 2.5 \times 10^{-4} \), half the peak \( 4.9 \times 10^{-4} \) (the rate halves each time \( t \) quadruples).</p></details>
+          <details><summary>Why is it awkward to extend a finished cosine run by 50%, and how does WSD avoid it?</summary>
+            <p>The cosine run already decayed to \( \eta_{\min} \); continuing needs either a jump back up (a restart) or more steps at a tiny rate. WSD keeps a stable-phase checkpoint that can be trained further at the peak rate and decayed later.</p></details>
+        </div>
+        <p class="takeaway">
+          Stochastic gradients are noisy, so with a constant learning rate SGD settles
+          into a noise ball around the minimum whose size is proportional to the rate:
+          large rates progress fast but stall high, small rates end low but slowly. A
+          schedule starts high and decays: in steps, exponentially, or along a cosine
+          that lingers high and lands gently. Warmup ramps the rate up over the first
+          steps, while gradients and Adam's statistics are unreliable, and makes the
+          linear scaling rule for large batches work. 1cycle and the range test pick
+          the peak empirically, and warmup–stable–decay holds the peak for most of
+          training and decays in the last ~10%, so runs can be extended. The peak rate
+          matters most; the shape is second.
+        </p>
+        <p class="refs">
+          <b>References:</b> Robbins &amp; Monro, "A stochastic approximation method",
+          <i>Annals of Mathematical Statistics</i> 22, 400–407 (1951); He, Zhang, Ren
+          &amp; Sun, "Deep residual learning for image recognition", CVPR (2016);
+          Goyal et al., "Accurate, large minibatch SGD: Training ImageNet in 1 hour",
+          arXiv:1706.02677 (2017); Loshchilov &amp; Hutter, "SGDR: Stochastic gradient
+          descent with warm restarts", ICLR (2017), arXiv:1608.03983; Smith, "Cyclical
+          learning rates for training neural networks", WACV (2017), arXiv:1506.01186;
+          Smith &amp; Topin, "Super-convergence: Very fast training of neural networks
+          using large learning rates", arXiv:1708.07120 (2017); Vaswani et al.,
+          "Attention is all you need", NeurIPS (2017); Liu et al., "On the variance of
+          the adaptive learning rate and beyond" (RAdam), ICLR (2020); Xiong et al.,
+          "On layer normalization in the transformer architecture", ICML (2020); Hu et
+          al., "MiniCPM: Unveiling the potential of small language models with scalable
+          training strategies", arXiv:2404.06395 (2024); Liu et al., "A ConvNet for the
+          2020s", CVPR (2022); Mandt, Hoffman &amp; Blei, "Stochastic gradient descent as
+          approximate Bayesian inference", JMLR 18 (2017); Prince, <i>Understanding Deep
+          Learning</i>, MIT Press (2023), chapter 6.
+        </p>
+        <nav class="page-nav">
+          <a href="../optimizers/optimizers.html">← Optimizers</a>
+          <a href="../normalization/normalization.html">Next: Normalization →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="lr-schedules.js?v=20270102a"></script>
+  </body>
+</html>

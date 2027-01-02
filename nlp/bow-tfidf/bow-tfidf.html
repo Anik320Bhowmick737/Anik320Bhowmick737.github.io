@@ -221,7 +221,7 @@
         <p class="lead">
           Two documents about the same topic use many of the same terms, so
           their vectors have large entries in the same places. The <b>dot
-          product</b> \( \mathbf{u} \cdot \mathbf{v} = \sum_{i=1}^{|V|} u_i v_i \)
+          product</b> \( \mathbf{u} \cdot \mathbf{v} \) \( = \sum_{i=1}^{|V|} u_i v_i \)
           captures exactly that: each shared term adds the product of its two
           counts, and a term used by only one document adds nothing.
         </p>
@@ -230,7 +230,7 @@
           next to itself and every count doubles, so its dot product with
           anything doubles too, although it says nothing new. The fix is to
           compare only <i>directions</i>. Write
-          \( \lVert \mathbf{u} \rVert = \sqrt{\mathbf{u} \cdot \mathbf{u}} \)
+          \( \lVert \mathbf{u} \rVert \) \( = \sqrt{\mathbf{u} \cdot \mathbf{u}} \)
           for the length (Euclidean <b>norm</b>) of a vector and \( \theta \)
           for the angle between \( \mathbf{u} \) and \( \mathbf{v} \). The law
           of cosines for the triangle with sides \( \mathbf{u} \),
@@ -241,9 +241,9 @@
         </div>
         <p class="lead">
           while expanding the left side with the dot product gives
-          \( (\mathbf{u} - \mathbf{v}) \cdot (\mathbf{u} - \mathbf{v}) = \lVert \mathbf{u} \rVert^2 - 2\, \mathbf{u} \cdot \mathbf{v} + \lVert \mathbf{v} \rVert^2 \).
+          \( (\mathbf{u} - \mathbf{v}) \cdot (\mathbf{u} - \mathbf{v}) \) \( = \lVert \mathbf{u} \rVert^2 - 2\, \mathbf{u} \cdot \mathbf{v} \) \( + \lVert \mathbf{v} \rVert^2 \).
           The two right sides must agree, so
-          \( \mathbf{u} \cdot \mathbf{v} = \lVert \mathbf{u} \rVert \lVert \mathbf{v} \rVert \cos\theta \),
+          \( \mathbf{u} \cdot \mathbf{v} \) \( = \lVert \mathbf{u} \rVert \lVert \mathbf{v} \rVert \cos\theta \),
           and the <b>cosine similarity</b> is
         </p>
         <div class="math-center">
@@ -256,9 +256,9 @@
           counts are never negative, the angle is at most 90°, so the cosine
           runs from 0 (no terms in common) to 1 (same proportions of every
           term). In practice each vector is divided by its length once, giving
-          a unit vector \( \hat{\mathbf{u}} = \mathbf{u} / \lVert \mathbf{u} \rVert \);
+          a unit vector \( \hat{\mathbf{u}} \) \( = \mathbf{u} / \lVert \mathbf{u} \rVert \);
           then the cosine is just a dot product, and since
-          \( \lVert \hat{\mathbf{u}} - \hat{\mathbf{v}} \rVert^2 = 2 - 2\cos \),
+          \( \lVert \hat{\mathbf{u}} - \hat{\mathbf{v}} \rVert^2 \) \( = 2 - 2\cos \),
           ranking by cosine and by distance between unit vectors give the same
           order.
         </p>

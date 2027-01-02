@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Difference-in-Differences | AI Notes</title>
+    <meta name="description" content="Difference-in-differences from first principles: the 2×2 design, the parallel-trends assumption and the ATT, the regression form and two-way fixed effects, event studies and pre-trend checks, anticipation and Ashenfelter dips, and the problems of staggered adoption, with live simulations." />
+    <meta property="og:title" content="Difference-in-Differences: Parallel Trends, Event Studies and Staggered Adoption | AI Beyond the Surface" />
+    <meta property="og:description" content="Compare how the treated group changed with how a comparison group changed: the second difference removes fixed gaps and shared trends." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Difference-in-Differences</h2>
+      <a href="#idea" class="nav">Two Differences</a>
+      <a href="#trends" class="nav">Parallel Trends</a>
+      <a href="#regression" class="nav">The Regression Form</a>
+      <a href="#event" class="nav">Event Studies</a>
+      <a href="#staggered" class="nav">Staggered Adoption</a>
+      <a href="#practice" class="nav">In Practice</a>
+      <a href="../index.html#estimation" class="nav back-link">← All Causal Inference</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Causal Inference</a>
+        <span>›</span>
+        <a href="../index.html#estimation">Estimation</a>
+        <span>›</span>
+        <span>Difference-in-Differences</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="idea" class="section has-note">
+        <h1>Two Differences</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Panel data: the same groups observed before and after</li>
+            <li>After-only comparisons are biased by fixed gaps</li>
+            <li>Before-after comparisons are biased by shared trends</li>
+            <li>Subtracting the control group's change removes both</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Many treatments are not assigned to individuals but switch on at a point in time for some groups: a state raises its minimum wage, a city launches a program, a product ships a feature in one market first. We observe outcomes for the affected (<b>treated</b>) group and an unaffected (<b>control</b>) group, both <b>before</b> and <b>after</b> the change. Data that follow the same units over time are called <b>panel data</b>.
+        </p>
+        <p class="lead">
+          Two obvious comparisons both fail. Comparing treated and control groups <i>after</i> the change mixes the effect with any gap that existed between them all along (the treated state may simply be richer). Comparing the treated group <i>before and after</i> mixes the effect with everything else that changed over the same period (the economy grew). <b>Difference-in-differences</b> (DiD) takes the before-after change in the treated group and subtracts the before-after change in the control group:
+        </p>
+        <div class="math-center">
+          $$ \hat\delta_{\text{DiD}} = \big(\bar Y_{\text{treated, after}} - \bar Y_{\text{treated, before}}\big) - \big(\bar Y_{\text{control, after}} - \bar Y_{\text{control, before}}\big) . $$
+        </div>
+        <p class="lead">
+          The first difference (over time, within each group) removes any fixed gap between the groups; the second (between groups) removes any change that hit both groups alike.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">The classic picture (true effect 3). Step through the three estimators; the slider sets how far apart the two groups were before the treatment.</p>
+          <div class="slider-row"><label for="ddG">pre-existing gap: <b id="ddGv"></b></label><input type="range" id="ddG" min="0" max="6" step="0.5" value="3" /></div>
+          <div class="ctrl-row"><button class="pill-btn" id="ddStep">▶ After-only comparison</button></div>
+          <div class="viz-row one"><div id="ddPlot" style="min-height:360px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="ddOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: fast-food jobs and the minimum wage</p>
+          <p class="lead">In April 1992 New Jersey raised its minimum wage from \$4.25 to \$5.05 while neighboring eastern Pennsylvania did not. Surveys of fast-food restaurants before (February) and after (November) found average full-time-equivalent employment per store of 20.44 then 21.03 in New Jersey, and 23.33 then 21.17 in Pennsylvania. New Jersey changed by \( 21.03 - 20.44 = +0.59 \); Pennsylvania by \( 21.17 - 23.33 = -2.16 \). DiD: \( 0.59 - (-2.16) = +2.75 \) workers per store (2.76 in the published table, computed before rounding). An after-only comparison (\( 21.03 - 21.17 = -0.14 \)) or a before-after one (\( +0.59 \)) would have told different stories. The finding, no employment loss, was controversial and has been debated since, largely over the data and whether Pennsylvania is a good comparison.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="trends" class="section has-note">
+        <h1>Parallel Trends</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>DiD estimates the ATT: the effect on the treated, after treatment</li>
+            <li>Key assumption: without treatment, the groups would have changed equally</li>
+            <li>Levels may differ; changes must match</li>
+            <li>Also needs: no anticipation, no spillovers, stable groups</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Write the question in potential outcomes. Let \( Y_t(1) \) and \( Y_t(0) \) be a unit's outcome in period \( t \) with and without treatment, \( G = 1 \) for the treated group and \( G = 0 \) for the control group, and periods \( t = 0 \) (before) and \( t = 1 \) (after). The target is the <b>average treatment effect on the treated</b> (ATT) after treatment:
+        </p>
+        <div class="math-center">
+          $$ \text{ATT} = E[Y_1(1) - Y_1(0) \mid G = 1] = E[Y_1(1) \mid G = 1] - E[Y_1(0) \mid G = 1] . $$
+        </div>
+        <p class="lead">
+          The first term is observed: treated units after treatment. The second, what the treated would have looked like without treatment, is never observed. The <b>parallel-trends assumption</b> supplies it: without treatment, the treated group's average would have changed by the same amount as the control group's,
+        </p>
+        <div class="math-center">
+          $$ E[Y_1(0) - Y_0(0) \mid G = 1] = E[Y_1(0) - Y_0(0) \mid G = 0] . $$
+        </div>
+        <p class="lead">
+          Two more assumptions connect potential outcomes to data. <b>No anticipation</b>: before treatment starts, treated units' outcomes are untreated outcomes, \( Y_0(1) = Y_0(0) \) for the treated, so the before-period data show \( Y_0(0) \). <b>Consistency</b>: observed outcomes are the potential outcomes of the treatment actually received. Rearranging parallel trends,
+        </p>
+        <div class="math-center">
+          $$ E[Y_1(0) \mid G = 1] = E[Y_0 \mid G = 1] + \big(E[Y_1 \mid G = 0] - E[Y_0 \mid G = 0]\big) , $$
+        </div>
+        <p class="lead">
+          all observed quantities. Substituting into the ATT gives exactly the difference-in-differences formula. Notice what is <i>not</i> assumed: the groups may differ in level, and the treated may have been chosen for reasons related to their level. What matters is that their <i>changes</i> would have matched. That is a weaker assumption than unconfoundedness, but it is still an assumption, and it depends on scale: trends that are parallel in levels are usually not parallel in logarithms, so the choice of outcome scale is part of the assumption. Units must also not affect each other (a minimum wage in one state drawing workers from the other would violate this), and the groups' composition should not change because of the treatment.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="regression" class="section has-note">
+        <h1>The Regression Form</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Treat × Post interaction coefficient = DiD</li>
+            <li>Generalizes to unit and time fixed effects (TWFE)</li>
+            <li>Add covariates to make parallel trends more plausible</li>
+            <li>Cluster standard errors by unit</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The same estimate comes from a regression, which makes standard errors and covariates easy. With indicator variables \( \text{Treat}_i \) (unit \( i \) is in the treated group) and \( \text{Post}_t \) (period \( t \) is after the change), fit
+        </p>
+        <div class="math-center">
+          $$ Y_{it} = \alpha + \gamma\,\text{Treat}_i + \lambda\,\text{Post}_t + \delta\,(\text{Treat}_i \times \text{Post}_t) + \varepsilon_{it} . $$
+        </div>
+        <p class="lead">
+          Reading off the four group means: control before \( = \alpha \); control after \( = \alpha + \lambda \); treated before \( = \alpha + \gamma \); treated after \( = \alpha + \gamma + \lambda + \delta \). So \( \gamma \) is the fixed gap, \( \lambda \) the shared change, and
+        </p>
+        <div class="math-center">
+          $$ \big[(\alpha + \gamma + \lambda + \delta) - (\alpha + \gamma)\big] - \big[(\alpha + \lambda) - \alpha\big] = \delta , $$
+        </div>
+        <p class="lead">
+          the interaction coefficient is the DiD. With many units and periods, the group indicator is replaced by a separate intercept for every unit and the post indicator by one for every period, the <b>two-way fixed effects</b> (TWFE) model
+        </p>
+        <div class="math-center">
+          $$ Y_{it} = \alpha_i + \lambda_t + \delta\,D_{it} + \varepsilon_{it} , $$
+        </div>
+        <p class="lead">
+          where \( D_{it} = 1 \) if unit \( i \) is treated in period \( t \). Adding covariates \( X_{it} \) asks for parallel trends only among units with similar covariates, which is often more believable; doubly robust DiD estimators apply the ideas of the Propensity Scores chapter to this conditional version. One technical point matters a great deal: a unit's outcomes are correlated over time, so standard errors must be <b>clustered by unit</b> (or by the level at which treatment was assigned). Ignoring this made a large share of published DiD studies report effects that are not there, as a simulation with placebo laws showed (Bertrand, Duflo and Mullainathan, 2004).
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="event" class="section has-note">
+        <h1>Event Studies</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Estimate one DiD per period relative to a reference period</li>
+            <li>Before treatment, estimates should be near zero (pre-trends)</li>
+            <li>After treatment, they trace the effect over time</li>
+            <li>Flat pre-trends support, but do not prove, parallel trends</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Parallel trends concerns the untreated path after treatment, which is never observed. But if trends were parallel <i>before</i> treatment, over several periods, it is more believable that they would have stayed so. An <b>event study</b> makes this visible: instead of one before-after comparison, estimate a separate DiD for each period \( k \) relative to the treatment date, against a reference period (usually \( k = -1 \), the last period before treatment):
+        </p>
+        <div class="math-center">
+          $$ \hat\beta_k = \big(\bar Y_{\text{treated}, k} - \bar Y_{\text{treated}, -1}\big) - \big(\bar Y_{\text{control}, k} - \bar Y_{\text{control}, -1}\big) . $$
+        </div>
+        <p class="lead">
+          Coefficients with \( k < -1 \) are <b>pre-trend</b> or placebo estimates: the treatment has not happened, so under parallel trends and no anticipation they should be near zero. Coefficients with \( k \ge 0 \) trace how the effect evolves after treatment. In regression form, the event study is TWFE with an indicator for each relative period instead of the single \( D_{it} \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">60 treated and 60 control units over 12 periods, treatment starting in period 7 (true effect 2). Left: group averages. Right: event-study estimates, one per period. Pick a scenario.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">scenario</span><button class="pill-btn active" data-esc="parallel">parallel trends</button><button class="pill-btn" data-esc="trend">diverging trend</button><button class="pill-btn" data-esc="antic">anticipation</button><button class="pill-btn" data-esc="dip">Ashenfelter dip</button></span></div>
+          <div class="viz-row one"><div id="esPlot" style="min-height:440px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="esOut"></span></p>
+        </div>
+        <p class="lead">
+          The scenarios show the common failures. A <b>diverging trend</b> shows up as sloped pre-period coefficients. <b>Anticipation</b> (people react to an announced change before it takes effect) makes the last pre-periods jump. An <b>Ashenfelter dip</b>, named after the observation that people entering job-training programs had unusually low earnings just before, makes the reference period itself atypical. Flat pre-trends are reassuring but not proof: a shock that coincides with the treatment, or trends that diverge only afterwards, leave no trace in the pre-periods, and pre-trend tests have little power when data are noisy. Recent work proposes sensitivity analysis that asks how far post-treatment trends could deviate, relative to the largest pre-trend seen, before the conclusion changes (Rambachan and Roth, 2023).
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="staggered" class="section has-note">
+        <h1>Staggered Adoption</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Units start treatment at different times</li>
+            <li>TWFE then uses already-treated units as controls</li>
+            <li>With effects that change over time, TWFE can be badly biased</li>
+            <li>Fix: compare each cohort only with clean controls</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Often treatment starts at different times for different units: states adopt a law in different years, markets get a feature in waves. Group units into <b>cohorts</b> by their start date. It was long assumed that the TWFE regression above handles this automatically. It does not, in general. Goodman-Bacon (2021) showed that the TWFE coefficient is a weighted average of every possible 2×2 DiD between pairs of cohorts, including comparisons in which a cohort that was <i>already treated</i> serves as the control for a later cohort.
+        </p>
+        <p class="lead">
+          That comparison is harmless if the effect is constant. But if the effect grows (or shrinks) over time, the already-treated cohort's outcome is still changing because of its own treatment, and the later-cohort comparison subtracts that change as if it were a time trend. The bias can be large enough to flip the sign, and some weights on cells can even be negative (de Chaisemartin and D'Haultfœuille, 2020).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Three cohorts of 30 units over 12 periods. The lower panel shows the four 2×2 comparisons that TWFE averages; red is the comparison against an already-treated cohort.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">treatment effect</span><button class="pill-btn active" data-sgh="const">constant (2)</button><button class="pill-btn" data-sgh="dyn">grows over time</button></span></div>
+          <div class="viz-row one"><div id="sgPlot" style="min-height:560px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="sgOut"></span></p>
+        </div>
+        <p class="lead">
+          The remedy is to never use already-treated units as controls. <b>Callaway and Sant'Anna (2021)</b> estimate a separate ATT for each cohort and each period, each a clean 2×2 comparison against never-treated (or not-yet-treated) units, and then average those with explicit weights; <b>Sun and Abraham (2021)</b> do the same for event studies; imputation estimators (<b>Borusyak, Jaravel and Spiess, 2024</b>) fit the untreated outcome model on untreated cells only and impute the counterfactual for treated cells. With staggered timing, one of these should be the default rather than plain TWFE.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="practice" class="section has-note">
+        <h1>In Practice</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Choose controls that plausibly share the treated group's trend</li>
+            <li>Show raw trends and an event study before any estimate</li>
+            <li>Cluster standard errors; with few clusters, use wild bootstrap</li>
+            <li>With staggered timing, use a heterogeneity-robust estimator</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          DiD is among the most widely used designs for policy and product changes, because it needs neither randomization nor measurement of every confounder, only a comparison group whose untreated changes track the treated group's. Its history starts with John Snow's 1855 study of cholera in London, comparing death rates before and after one water company moved its intake upstream of the sewage with those of a company that did not.
+        </p>
+        <p class="lead">
+          A careful analysis plots the raw averages over time for both groups first; chooses the comparison group for similar pre-treatment trends, not similar levels; presents an event study with its pre-trend coefficients; clusters standard errors at the level of treatment assignment, using the wild cluster bootstrap when there are few clusters (a DiD with one treated state has effectively one treated observation of the policy); runs placebo tests on outcomes the treatment cannot affect and on fake treatment dates; and, with staggered timing, uses one of the clean-comparison estimators. When no single control group tracks the treated one well, a weighted combination of many control units can be built to do so, which is the idea of synthetic control in the next chapter.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>Treated group: 50 before, 58 after. Control group: 45 before, 49 after. DiD estimate?</summary>
+            <p>\( (58 - 50) - (49 - 45) = 8 - 4 = 4 \).</p></details>
+          <details><summary>In the regression Y = α + γ·Treat + λ·Post + δ·Treat×Post, the fitted means are control-before 10, control-after 12, treated-before 15, treated-after 20. Find α, γ, λ, δ.</summary>
+            <p>\( \alpha = 10 \), \( \lambda = 2 \), \( \gamma = 5 \), \( \delta = 20 - 15 - 2 = 3 \).</p></details>
+          <details><summary>Treated average earnings grow from 100 to 110, control from 50 to 55. Is the effect positive in levels? In percentage growth?</summary>
+            <p>Levels: \( 10 - 5 = 5 \), positive. Growth: 10% for both, zero. Parallel trends holds on at most one of these scales, so the choice of scale is a substantive assumption.</p></details>
+          <details><summary>An event study shows pre-period coefficients of −0.9, −0.6, −0.3 at k = −4, −3, −2. What does this suggest?</summary>
+            <p>A trend: the treated group was catching up with the control group before treatment. Part of any post-treatment 'effect' may be that trend continuing.</p></details>
+          <details><summary>Why is using an already-treated cohort as a control harmless when the effect is constant?</summary>
+            <p>Its outcomes then change over the comparison window only through the shared time trend, because its (constant) effect is already fully present in both periods and cancels in the first difference.</p></details>
+          <details><summary>A city introduces congestion pricing; drivers shift to the neighboring city, which serves as the control. Which assumption fails, and in which direction is the estimate biased?</summary>
+            <p>No spillovers (no interference): the control group's traffic rises because of the treatment, so the control's change overstates the counterfactual change and the estimated reduction is exaggerated.</p></details>
+        </div>
+        <p class="takeaway">
+          Difference-in-differences subtracts the control group's change from the treated
+          group's change, which removes any fixed gap between the groups and any change
+          common to both. It estimates the average effect on the treated under parallel
+          trends (without treatment, the groups' averages would have moved together), no
+          anticipation and no spillovers, and the assumption depends on the outcome's
+          scale. The interaction coefficient in a regression with group and period
+          indicators, or two-way fixed effects in a larger panel, gives the same
+          estimate; standard errors must be clustered. Event studies estimate one
+          difference per period and use pre-treatment coefficients as a check on
+          parallel trends. When treatment starts at different times and effects change
+          over time, two-way fixed effects compares later-treated units with
+          already-treated ones and can be badly biased; clean-comparison estimators fix
+          this.
+        </p>
+        <p class="refs">
+          <b>References:</b> Snow, <i>On the Mode of Communication of Cholera</i> (2nd ed.,
+          1855); Ashenfelter, "Estimating the effect of training programs on earnings",
+          <i>Review of Economics and Statistics</i> 60, 47–57 (1978); Card &amp; Krueger,
+          "Minimum wages and employment: A case study of the fast-food industry in New
+          Jersey and Pennsylvania", <i>American Economic Review</i> 84, 772–793 (1994);
+          Bertrand, Duflo &amp; Mullainathan, "How much should we trust
+          differences-in-differences estimates?", <i>Quarterly Journal of Economics</i>
+          119, 249–275 (2004); Abadie, "Semiparametric difference-in-differences
+          estimators", <i>Review of Economic Studies</i> 72, 1–19 (2005); Goodman-Bacon,
+          "Difference-in-differences with variation in treatment timing", <i>Journal of
+          Econometrics</i> 225, 254–277 (2021); Callaway &amp; Sant'Anna,
+          "Difference-in-differences with multiple time periods", <i>Journal of
+          Econometrics</i> 225, 200–230 (2021); Sun &amp; Abraham, "Estimating dynamic
+          treatment effects in event studies with heterogeneous treatment effects",
+          <i>Journal of Econometrics</i> 225, 175–199 (2021); de Chaisemartin &amp;
+          D'Haultfœuille, "Two-way fixed effects estimators with heterogeneous treatment
+          effects", <i>American Economic Review</i> 110, 2964–2996 (2020); Borusyak,
+          Jaravel &amp; Spiess, "Revisiting event-study designs: Robust and efficient
+          estimation", <i>Review of Economic Studies</i> 91, 3253–3285 (2024); Rambachan
+          &amp; Roth, "A more credible approach to parallel trends", <i>Review of Economic
+          Studies</i> 90, 2555–2591 (2023); Roth, Sant'Anna, Bilinski &amp; Poe, "What's
+          trending in difference-in-differences?", <i>Journal of Econometrics</i> 235,
+          2218–2244 (2023); Angrist &amp; Pischke, <i>Mostly Harmless Econometrics</i>
+          (2009), chapter 5; Hernán &amp; Robins, <i>Causal Inference: What If</i> (2020,
+          revised 2026), Technical Point 7.3; Neal,
+          <i>Introduction to Causal Inference</i> (2020), chapter 10; Cunningham,
+          <i>Causal Inference: The Mixtape</i> (2021), chapter 9; Facure, <i>Causal
+          Inference for the Brave and True</i>, chapters 13–14.
+        </p>
+        <nav class="page-nav">
+          <a href="../instrumental-variables/instrumental-variables.html">← Instrumental Variables</a>
+          <a href="../rd-synthetic/rd-synthetic.html">Next: Regression Discontinuity &amp; Synthetic Control →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="did.js?v=20270102a"></script>
+  </body>
+</html>

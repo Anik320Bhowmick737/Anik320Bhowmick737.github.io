@@ -167,7 +167,7 @@
           The <b>hyperbolic tangent</b> is the same curve, rescaled. Dividing
           the top and bottom of \( \tanh z = \frac{e^{z} - e^{-z}}{e^{z} + e^{-z}} \)
           by \( e^{z} \) gives
-          \( \frac{1 - e^{-2z}}{1 + e^{-2z}} = \frac{2}{1 + e^{-2z}} - 1 \), so
+          \( \tfrac{1 - e^{-2z}}{1 + e^{-2z}} \) \( = \tfrac{2}{1 + e^{-2z}} - 1 \), so
         </p>
         <div class="math-center">
           $$ \tanh(z) = 2\,\sigma(2z) - 1, \qquad \tanh'(z) = 1 - \tanh^2(z) \le 1 $$
@@ -224,7 +224,7 @@
         <p class="lead">
           Follow the gradient back through the layers. Layer \( l \) computes
           \( \mathbf{h}^{(l)} = a(\mathbf{z}^{(l)}) \) with
-          \( \mathbf{z}^{(l)} = W^{(l)}\mathbf{h}^{(l-1)} + \mathbf{b}^{(l)} \).
+          \( \mathbf{z}^{(l)} \) \( = W^{(l)}\mathbf{h}^{(l-1)} + \mathbf{b}^{(l)} \).
           Its <b>Jacobian</b> (the matrix of derivatives of its outputs with
           respect to its inputs) is
         </p>
@@ -348,8 +348,8 @@
           many inputs, for example \( (1, 0) \) gives \( 0.6 \). Now one large
           step sets \( b = -3 \): the largest possible pre-activation is
           \( 0.8 - 3 = -2.2 \), so \( h = 0 \) for every input. The gradients
-          \( \partial \mathcal{L}/\partial w_i = \delta \cdot \mathrm{ReLU}'(z)\,x_i \)
-          and \( \partial \mathcal{L}/\partial b = \delta \cdot \mathrm{ReLU}'(z) \)
+          \( \partial \mathcal{L}/\partial w_i \) \( = \delta \cdot \mathrm{ReLU}'(z)\,x_i \)
+          and \( \partial \mathcal{L}/\partial b \) \( = \delta \cdot \mathrm{ReLU}'(z) \)
           all contain \( \mathrm{ReLU}'(z) = 0 \), so no later step can move
           \( w_1 \), \( w_2 \) or \( b \) back. The unit is dead for good.
           (ReLUs also combine easily: two of them give a ramp that levels off,
@@ -420,7 +420,7 @@
           <li>
             <b>Softplus</b>: \( \ln(1 + e^{z}) \), a smooth version of ReLU.
             Its derivative is exactly the sigmoid,
-            \( \frac{d}{dz}\ln(1 + e^{z}) = \frac{e^{z}}{1 + e^{z}} = \sigma(z) \).
+            \( \tfrac{d}{dz}\ln(1 + e^{z}) \) \( = \tfrac{e^{z}}{1 + e^{z}} \) \( = \sigma(z) \).
           </li>
         </ul>
         <h2>SELU: a network that normalizes itself</h2>
@@ -530,7 +530,7 @@
         <p class="lead">
           In a transformer, each layer contains a small two-layer MLP called
           the <b>feed-forward network</b> (FFN). The original design was
-          \( \mathrm{FFN}(\mathbf{x}) = \max(0, \mathbf{x}W_1)\,W_2 \): expand,
+          \( \mathrm{FFN}(\mathbf{x}) \) \( = \max(0, \mathbf{x}W_1)\,W_2 \): expand,
           apply ReLU, project back. A <b>gated linear unit (GLU)</b> instead
           computes two projections of the input and lets one switch the other
           on and off, entry by entry:

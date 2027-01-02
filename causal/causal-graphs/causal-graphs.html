@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Causal Graphs | AI Notes</title>
+    <meta name="description" content="Causal graphs from first principles: directed acyclic graphs and the factorization they imply, chains, forks and colliders, d-separation, the do-operator as graph surgery, the backdoor criterion and adjustment formula, the front-door criterion, structural causal models, and how graphs and potential outcomes connect, with an interactive adjustment-set explorer." />
+    <meta property="og:title" content="Causal Graphs: DAGs, d-separation, do() and the Backdoor Criterion | AI Beyond the Surface" />
+    <meta property="og:description" content="Draw your assumptions as a graph, then let three simple rules tell you what to adjust for: click variables and watch paths open and close." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Causal Graphs</h2>
+      <a href="#why" class="nav">Assumptions as Pictures</a>
+      <a href="#blocks" class="nav">Chains, Forks, Colliders</a>
+      <a href="#dsep" class="nav">d-separation</a>
+      <a href="#do" class="nav">Seeing vs Doing</a>
+      <a href="#backdoor" class="nav">The Backdoor Criterion</a>
+      <a href="#frontdoor" class="nav">The Front-Door Criterion</a>
+      <a href="#scm" class="nav">Structural Causal Models</a>
+      <a href="../index.html#languages" class="nav back-link">← All Causal Inference</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Causal Inference</a>
+        <span>›</span>
+        <a href="../index.html#languages">Frameworks</a>
+        <span>›</span>
+        <span>Causal Graphs</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>Causal Graphs: Assumptions as Pictures</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Nodes are variables; an arrow A → B means A directly causes B</li>
+            <li>No cycles: a directed acyclic graph (DAG)</li>
+            <li>Missing arrows are the strong assumptions</li>
+            <li>The graph fixes how the joint distribution factorizes</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The previous two chapters kept running into the same question: which variables must be adjusted for, and which must not? Confounders must be, mediators and colliders must not, and whether a variable is one or the other depends on how it is causally related to the rest. A <b>causal graph</b> writes those relations down. Each variable is a node, and an arrow \( A \rightarrow B \) means that \( A \) is a direct cause of \( B \): changing \( A \) while holding everything else fixed could change \( B \). The graphs have no directed cycles (nothing causes itself, even indirectly), so they are <b>directed acyclic graphs</b>, DAGs.
+        </p>
+        <p class="lead">
+          The informative part of a DAG is what it leaves out. An arrow only says a cause is <i>possible</i>; a missing arrow says there is none, and it is these absences that let us draw conclusions. Formally, a causal DAG says that each variable is generated from its parents (its direct causes) plus independent noise, so the joint distribution of all variables factorizes into one piece per node:
+        </p>
+        <div class="math-center">
+          $$ P(x_1, \ldots, x_n) = \prod_{i=1}^{n} P\big(x_i \mid \text{pa}(x_i)\big), $$
+        </div>
+        <p class="lead">
+          where \( \text{pa}(x_i) \) are the parents of \( x_i \) in the graph. For the confounding triangle \( Z \rightarrow T \), \( Z \rightarrow Y \), \( T \rightarrow Y \) this is \( P(z)\,P(t \mid z)\,P(y \mid t, z) \): three mechanisms, one per variable. Everything else in this chapter follows from this factorization and from one more assumption, that an intervention replaces one mechanism and leaves the others unchanged (<b>modularity</b>).
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="blocks" class="section has-note">
+        <h1>Chains, Forks and Colliders</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Chain A → B → C: dependent; independent given B</li>
+            <li>Fork A ← B → C: dependent; independent given B</li>
+            <li>Collider A → B ← C: independent; dependent given B</li>
+            <li>Every path is built from these three</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Any path between two variables is a sequence of three-node pieces, and there are only three kinds. In a <b>chain</b> \( A \rightarrow B \rightarrow C \), association flows from \( A \) to \( C \) through \( B \); fixing \( B \) stops it. In a <b>fork</b> \( A \leftarrow B \rightarrow C \), the common cause \( B \) makes \( A \) and \( C \) associated; fixing \( B \) removes that. A <b>collider</b> \( A \rightarrow B \leftarrow C \) is the reverse: \( A \) and \( C \) are independent, and fixing \( B \) (or any descendant of \( B \)) <i>creates</i> an association, the Berkson effect of the first chapter.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">1,500 simulated cases for each structure, with linear relations and noise. Condition on B by keeping only cases where B lies in a narrow band.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">structure</span><button class="pill-btn active" data-bbk="chain">chain</button><button class="pill-btn" data-bbk="fork">fork</button><button class="pill-btn" data-bbk="collider">collider</button></span><span class="pill-group"><span class="lbl">condition on B</span><button class="pill-btn active" data-bbc="0">no</button><button class="pill-btn" data-bbc="1">yes</button></span></div>
+          <svg class="svgfig" id="bbSvg" viewBox="0 0 340 100" style="max-width: 400px"></svg>
+          <div class="viz-row one"><div id="bbPlot" style="min-height:380px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="bbOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: a collider by hand</p>
+          <p class="lead">Let \( A \) and \( C \) be independent coin flips (0 or 1) and \( B = A + C \). Unconditionally, knowing \( A \) says nothing about \( C \). Now look only at cases with \( B = 1 \): there \( A = 1 \) forces \( C = 0 \) and \( A = 0 \) forces \( C = 1 \), perfect negative dependence. For the fork \( A = B + \text{noise} \), \( C = B + \text{noise} \) the opposite holds: once \( B \) is known, the two noises that remain are independent, so \( A \) says nothing more about \( C \).</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="dsep" class="section has-note">
+        <h1>d-separation</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A path is blocked by a conditioned chain or fork middle</li>
+            <li>or by a collider that is not conditioned on (nor any descendant)</li>
+            <li>X and Y are d-separated given Z if every path is blocked</li>
+            <li>d-separated ⇒ independent given Z, in every distribution the graph allows</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Combining the three rules gives a test for independence that works on any DAG. A path between \( X \) and \( Y \) is <b>blocked</b> by a set of conditioned variables \( S \) if it contains
+        </p>
+        <div class="math-center">
+          $$ \text{a chain } \to m \to \text{ or a fork } \leftarrow m \to \text{ with } m \in S, \qquad\text{or}\qquad \text{a collider } \to m \leftarrow \text{ with neither } m \text{ nor any descendant of } m \text{ in } S . $$
+        </div>
+        <p class="lead">
+          If every path between \( X \) and \( Y \) is blocked, \( X \) and \( Y \) are <b>d-separated</b> by \( S \) (the d is for directional), and then they are conditionally independent given \( S \) in every distribution that factorizes according to the graph. If some path is open, they are usually dependent. d-separation turns a causal picture into testable predictions: if the graph says \( X \perp Y \mid S \) and the data clearly disagree, the graph is wrong. The explorer below applies the test to every path between a treatment and an outcome.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="do" class="section has-note">
+        <h1>Seeing versus Doing: the do-operator</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>P(Y | T = t): outcomes among those who had T = t</li>
+            <li>P(Y | do(T = t)): outcomes if everyone were set to t</li>
+            <li>do(T = t) deletes the arrows into T (graph surgery)</li>
+            <li>The causal effect is a difference of do's</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Conditioning and intervening are different operations. \( P(Y \mid T = 1) \) is the outcome distribution among the people who <i>happened</i> to be treated, a subpopulation selected by whatever caused treatment. \( P(Y \mid \text{do}(T = 1)) \) is the distribution if we <i>made</i> everyone take the treatment. In potential-outcome terms it is the distribution of \( Y(1) \), and the average causal effect is \( E[Y \mid \text{do}(T = 1)] - E[Y \mid \text{do}(T = 0)] \).
+        </p>
+        <p class="lead">
+          On the graph, an intervention is surgery: setting \( T \) by decree replaces the mechanism \( P(t \mid \text{pa}(t)) \) with a constant, which removes every arrow into \( T \) and leaves all other mechanisms untouched (modularity). In the factorization, the factor for \( T \) simply disappears, the <b>truncated factorization</b>:
+        </p>
+        <div class="math-center">
+          $$ P(z, y \mid \text{do}(T = t)) = P(z)\,P(y \mid t, z) \quad\Longrightarrow\quad P(y \mid \text{do}(T = t)) = \sum_z P(y \mid t, z)\,P(z) . $$
+        </div>
+        <p class="lead">
+          That is the standardization formula of the potential-outcomes chapter, now derived from the graph.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Severity Z influences who is treated and who recovers. Compare seeing (conditioning on T) with doing (intervening on T): the same numbers as the worked example of the Potential Outcomes chapter.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl"></span><button class="pill-btn active" data-dom="see">seeing: P(Y | T)</button><button class="pill-btn" data-dom="do">doing: P(Y | do(T))</button></span></div>
+          <svg class="svgfig" id="doSvg" viewBox="0 0 340 195" style="max-width: 420px"></svg>
+          <p class="viz-caption below"><span class="readout" id="doOut"></span></p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="backdoor" class="section has-note">
+        <h1>The Backdoor Criterion</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Backdoor path: a non-causal path from T to Y starting with an arrow into T</li>
+            <li>Adjust for a set S that blocks every backdoor path</li>
+            <li>and contains no descendant of T</li>
+            <li>Then P(y | do(t)) = Σ_s P(y | t, s) P(s)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Which variables should we adjust for? Pearl's <b>backdoor criterion</b> answers it from the graph. A set \( S \) of measured variables is a valid adjustment set for the effect of \( T \) on \( Y \) if
+        </p>
+        <div class="math-center">
+          $$ \text{(1) } S \text{ blocks every path between } T \text{ and } Y \text{ that starts with an arrow into } T, \qquad \text{(2) no variable in } S \text{ is a descendant of } T . $$
+        </div>
+        <p class="lead">
+          Condition (1) closes the backdoor paths, the non-causal routes that carry confounding. Condition (2) keeps the causal paths intact and avoids opening colliders created by the treatment. If \( S \) satisfies both, the causal effect is identified by the <b>backdoor adjustment formula</b> \( P(y \mid \text{do}(t)) = \sum_s P(y \mid t, s)\,P(s) \), which in a linear model means: regress \( Y \) on \( T \) and \( S \), and read off the coefficient of \( T \). In potential-outcome language, the criterion is a graphical test for conditional exchangeability \( Y(t) \perp T \mid S \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">A larger graph (simulated, linear, 4,000 cases). Click a node to condition on it (click again to release), or use a preset. Orange edges lie on paths from T to Y that are still open; pink nodes are descendants of T. The table lists every path.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">presets</span><button class="pill-btn" data-bds="">nothing</button><button class="pill-btn" data-bds="X">X</button><button class="pill-btn" data-bds="W">W</button><button class="pill-btn" data-bds="X,W">X, W</button><button class="pill-btn" data-bds="X,W,Z1">X, W, Z1</button><button class="pill-btn" data-bds="X,M">X, M</button><button class="pill-btn" data-bds="X,C">X, C</button></span></div>
+          <svg class="svgfig" id="bdSvg" viewBox="0 0 400 410" style="max-width: 460px; cursor: pointer"></svg>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>path from T to Y</th><th>type</th><th>status</th></tr></thead><tbody id="bdPaths"></tbody></table></div>
+          <p class="viz-caption below"><span class="readout" id="bdOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: checking three candidate sets</p>
+          <p class="lead">The graph has two backdoor paths: \( T \leftarrow X \rightarrow Y \) (open: X is a fork) and \( T \leftarrow Z_1 \rightarrow W \leftarrow Z_2 \rightarrow Y \) (blocked: W is a collider). The empty set fails (1): the path through X is open. \( \{X\} \) satisfies both conditions.</p>
+          <p class="lead">\( \{X, W\} \) fails: conditioning on the collider W opens the second backdoor path (this is <b>M-bias</b>, named after the path's shape); adding \( Z_1 \) or \( Z_2 \) closes it again, so \( \{X, W, Z_1\} \) is valid. \( \{X, M\} \) and \( \{X, C\} \) violate (2): M is a mediator, so adjusting for it removes the part of the effect that goes through it (the coefficient drops to the direct effect, 0.5), and C is a collider of T and Y, whose adjustment creates bias.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="frontdoor" class="section has-note">
+        <h1>The Front-Door Criterion</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>When the confounder is unmeasured, backdoor adjustment is impossible</li>
+            <li>If T affects Y only through a mediator M, and M is unconfounded…</li>
+            <li>…the effect is identified by chaining two effects</li>
+            <li>Smoking → tar → cancer, with unmeasured genotype</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Sometimes a confounder \( U \) is unobserved, so no valid backdoor set exists. The classic example: a gene \( U \) might cause both smoking \( T \) and lung cancer \( Y \). Pearl showed that the effect can still be identified if there is a mediator \( M \) (tar in the lungs) such that (i) \( T \) affects \( Y \) only through \( M \), (ii) there is no unblocked backdoor path from \( T \) to \( M \), and (iii) every backdoor path from \( M \) to \( Y \) is blocked by \( T \). Then the effect of \( T \) on \( M \) is identified directly, the effect of \( M \) on \( Y \) by adjusting for \( T \), and chaining them gives the <b>front-door formula</b>:
+        </p>
+        <div class="math-center">
+          $$ P(y \mid \text{do}(t)) = \sum_m P(m \mid t) \sum_{t'} P(y \mid m, t')\,P(t') . $$
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: the front-door formula with numbers</p>
+          <p class="lead">Let \( P(T = 1) = 0.5 \); tar given smoking \( P(M = 1 \mid T = 1) = 0.95 \), \( P(M = 1 \mid T = 0) = 0.05 \); cancer given tar and smoking \( P(Y = 1 \mid m, t') \): 0.20 for \( (1, 1) \), 0.30 for \( (1, 0) \), 0.10 for \( (0, 1) \), 0.05 for \( (0, 0) \). The inner sums (the effect of tar, averaged over smoking): \( m = 1 \): \( 0.5 \times 0.20 + 0.5 \times 0.30 = 0.25 \); \( m = 0 \): \( 0.5 \times 0.10 + 0.5 \times 0.05 = 0.075 \).</p>
+          <p class="lead">Then \( P(y \mid \text{do}(T = 1)) \) \( = 0.95 \times 0.25 + 0.05 \times 0.075 \) \( = 0.241 \) and \( P(y \mid \text{do}(T = 0)) \) \( = 0.05 \times 0.25 + 0.95 \times 0.075 \) \( = 0.084 \): smoking raises cancer risk by 15.8 points. The naive comparison, \( P(Y \mid T = 1) \) \( = 0.95 \times 0.20 + 0.05 \times 0.10 \) \( = 0.195 \) against \( P(Y \mid T = 0) \) \( = 0.05 \times 0.30 + 0.95 \times 0.05 \) \( = 0.063 \), gives 13.3 points: the unmeasured gene distorts it, and the front door corrects it without ever measuring the gene.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="scm" class="section has-note">
+        <h1>Structural Causal Models</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Each variable is a function of its parents and independent noise</li>
+            <li>The DAG is the wiring diagram; the functions are the mechanisms</li>
+            <li>Interventions replace one equation</li>
+            <li>Counterfactuals need the functions, not only the graph</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A DAG says which variables cause which; a <b>structural causal model</b> (SCM) also says how. Each variable is a deterministic function of its parents and its own independent noise term \( \varepsilon_i \):
+        </p>
+        <div class="math-center">
+          $$ Z := \varepsilon_Z, \qquad T := f_T(Z, \varepsilon_T), \qquad Y := f_Y(T, Z, \varepsilon_Y) . $$
+        </div>
+        <p class="lead">
+          The \( := \) is assignment, not equality: it records direction (the equation for \( Y \) cannot be solved for \( T \) to describe what would happen if \( Y \) were changed). An intervention \( \text{do}(T = t) \) replaces \( T \)'s equation by \( T := t \) and leaves the others, exactly the graph surgery above. The simulations on these pages are SCMs with linear \( f \) and Gaussian noise. SCMs also answer a third kind of question, beyond seeing and doing: <b>counterfactuals</b> about a specific individual ("would this patient have recovered had she not been treated?"), which need the noise terms of that individual and hence more than the graph; they return in the Counterfactuals and Mediation material.
+        </p>
+        <p class="lead">
+          The two languages of this part, potential outcomes and graphs, are complementary rather than rival. Potential outcomes define effects precisely and connect naturally to experiments and estimation; graphs make assumptions about many variables readable and give mechanical rules (d-separation, backdoor, front-door, and Pearl's complete do-calculus) for deciding whether an effect can be identified at all. A typical analysis uses both: draw the graph to choose the adjustment set, then estimate with the methods of the next group of chapters.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>In the chain A → B → C → D, are A and D independent given C? Given B? Given nothing?</summary>
+            <p>Given C: yes (the chain is blocked at C). Given B: yes. Given nothing: no.</p></details>
+          <details><summary>Graph: T ← X → Y, T → Y, and T → S ← Y. Which of {}, {X}, {X, S} are valid adjustment sets?</summary>
+            <p>{} fails (T ← X → Y is open). {X} is valid. {X, S} fails: S is a descendant of T (and a collider of T and Y).</p></details>
+          <details><summary>Why can't d-separation ever imply that two variables are dependent?</summary>
+            <p>An open path means dependence is <i>possible</i>; particular numbers can cancel along different paths (faithfulness violations), so d-connection implies dependence only in generic cases.</p></details>
+          <details><summary>Write the truncated factorization for P(x, y | do(t)) in the graph X → T → Y, X → Y.</summary>
+            <p>\( P(x)\,P(y \mid t, x) \): the factor \( P(t \mid x) \) is dropped.</p></details>
+          <details><summary>In the explorer, why does adjusting for {X, M} give about 0.5?</summary>
+            <p>M is a mediator: holding it fixed blocks the path T → M → Y, leaving only the direct effect 0.5 instead of the total 1.3.</p></details>
+          <details><summary>In the front-door example, what would the effect be if tar were unaffected by smoking, P(M = 1 | T) = 0.5 for both?</summary>
+            <p>Then \( P(y \mid \text{do}(t)) \) \( = 0.5 \times 0.25 + 0.5 \times 0.075 \) for both values of \( t \): zero effect, since smoking acts only through tar.</p></details>
+        </div>
+        <p class="takeaway">
+          A causal graph draws each variable as a node and each direct cause as an
+          arrow; missing arrows are the assumptions, and the graph implies the joint
+          distribution factorizes into one mechanism per variable. Paths are built of
+          chains and forks, which carry association unless their middle is conditioned
+          on, and colliders, which block it unless conditioned on; d-separation applies
+          these rules to predict conditional independencies. Intervening, do(T = t),
+          deletes the arrows into T, so the interventional distribution is the
+          truncated factorization. The backdoor criterion picks adjustment sets that
+          block every non-causal path into the treatment without touching its
+          descendants; the front-door criterion identifies effects through an
+          unconfounded mediator even when the confounder is unmeasured. Structural
+          causal models add the functions behind the arrows.
+        </p>
+        <p class="refs">
+          <b>References:</b> Pearl, <i>Causality: Models, Reasoning, and Inference</i>,
+          2nd edition, Cambridge University Press (2009), chapters 1 and 3; Pearl,
+          Glymour &amp; Jewell, <i>Causal Inference in Statistics: A Primer</i>, Wiley
+          (2016), chapters 2–3; Neal, <i>Introduction to Causal Inference</i>, course notes
+          (2020), chapters 3–4 and 6; Hernán &amp; Robins, <i>Causal Inference: What If</i>,
+          Chapman &amp; Hall/CRC (2020, revised 2026), chapters 6–7; Cunningham, <i>Causal
+          Inference: The Mixtape</i>, Yale University Press (2021), chapter 4; Pearl,
+          "Causal diagrams for empirical research", <i>Biometrika</i> 82, 669–688 (1995);
+          Greenland, Pearl &amp; Robins, "Causal diagrams for epidemiologic research",
+          <i>Epidemiology</i> 10, 37–48 (1999); Shpitser &amp; Pearl, "Identification of
+          joint interventional distributions in recursive semi-Markovian causal models",
+          AAAI (2006); Peters, Janzing &amp; Schölkopf, <i>Elements of Causal
+          Inference</i>, MIT Press (2017), chapters 6–7.
+        </p>
+        <nav class="page-nav">
+          <a href="../potential-outcomes/potential-outcomes.html">← Potential Outcomes</a>
+          <a href="../regression-adjustment/regression-adjustment.html">Next: Regression Adjustment →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="causal-graphs.js?v=20270102a"></script>
+  </body>
+</html>

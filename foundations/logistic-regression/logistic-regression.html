@@ -104,7 +104,7 @@
           Here is a tempting shortcut. On the linear regression page we saw
           that regression estimates \( \mathbb{E}[Y \mid X] \). For a 0/1 label
           that expectation <i>is</i> the probability, since \( \mathbb{E}[Y
-          \mid x] = 1 \cdot p(x) + 0 \cdot (1 - p(x)) = p(x) \). So why not just
+          \mid x] \) \( = 1 \cdot p(x) + 0 \cdot (1 - p(x)) \) \( = p(x) \). So why not just
           fit a straight line to the zeros and ones?
         </p>
 
@@ -201,8 +201,8 @@
           </li>
           <li>\( \sigma(-\eta) = 1 - \sigma(\eta) \): the curve is symmetric about the point \( (0, \tfrac12) \). Turn it half a turn around that point and it lands on itself, so a log-odds of \( -2 \) is as far below \( \tfrac12 \) as \( +2 \) is above it.</li>
           <li>
-            Its derivative is \( \sigma'(\eta) = \frac{e^{-\eta}}{(1 +
-            e^{-\eta})^2} = \sigma(\eta)\,\big(1 - \sigma(\eta)\big) \). The
+            Its derivative is \( \sigma'(\eta) \) \( = \tfrac{e^{-\eta}}{(1 +
+            e^{-\eta})^2} \) \( = \sigma(\eta)\,\big(1 - \sigma(\eta)\big) \). The
             slope is largest at \( p = \tfrac{1}{2} \), where it equals \(
             \tfrac{1}{4} \).
           </li>
@@ -343,8 +343,7 @@
         </p>
         <p class="lead">
           The geometry goes further. \( \boldsymbol{\beta} \) is perpendicular
-          to the boundary, and the signed distance from \( x \) to it is \(
-          d(x) = (\beta_0 + \boldsymbol{\beta}^T x)/\|\boldsymbol{\beta}\| \).
+          to the boundary, and the signed distance from \( x \) to it is \( d(x) \) \( = (\beta_0 + \boldsymbol{\beta}^T x)/\|\boldsymbol{\beta}\| \).
           Therefore
         </p>
         <div class="math-center">
@@ -447,9 +446,7 @@
 
         <h2>The gradient</h2>
         <p class="lead">
-          Differentiate one term of the log-likelihood. Using \(
-          \partial\eta_i/\partial\boldsymbol{\beta} = \mathbf{x}_i \) and \(
-          \frac{d}{d\eta}\log(1 + e^{\eta}) = \sigma(\eta) \):
+          Differentiate one term of the log-likelihood. Using \( \partial\eta_i/\partial\boldsymbol{\beta} \) \( = \mathbf{x}_i \) and \( \tfrac{d}{d\eta}\log(1 + e^{\eta}) \) \( = \sigma(\eta) \):
         </p>
         <div class="math-center">
           $$ \frac{\partial}{\partial\boldsymbol{\beta}}\Big[y_i\eta_i -
@@ -465,8 +462,7 @@
         </p>
         <div class="viz-box important-box">
           <p class="lead">
-            Compare with the normal equations of linear regression, \(
-            \mathbf{X}^T(\mathbf{y} - \mathbf{X}\boldsymbol{\beta}) = 0 \). At
+            Compare with the normal equations of linear regression, \( \mathbf{X}^T(\mathbf{y} - \mathbf{X}\boldsymbol{\beta}) \) \( = 0 \). At
             the optimum both say the same thing: <b>the residuals are
             orthogonal to every feature</b>. Only the meaning of "residual"
             changes, from \( y - \hat{y} \) to \( y - p \). The intercept
@@ -479,7 +475,7 @@
         <p class="lead">
           Differentiate again. The matrix of all second partial derivatives is
           the <b>Hessian</b>, written \( \mathbf{H} \) (or \( \nabla^2\ell \)), with
-          entries \( H_{jk} = \partial^2\ell/\partial\beta_j\,\partial\beta_k \). It
+          entries \( H_{jk} \) \( = \partial^2\ell/\partial\beta_j\,\partial\beta_k \). It
           describes the curvature of \( \ell \). Using \( \sigma' = \sigma(1 - \sigma) \):
         </p>
         <div class="math-center">
@@ -514,8 +510,8 @@
           </li>
         </ul>
         <p class="lead">
-          For any vector \( \mathbf{v} \), \( \mathbf{v}^T\mathbf{H}\mathbf{v} = \mathbf{v}^T(-\mathbf{X}^T
-          \mathbf{W}\mathbf{X})\mathbf{v} = -\sum_i p_i(1-p_i)(\mathbf{x}_i^T
+          For any vector \( \mathbf{v} \), \( \mathbf{v}^T\mathbf{H}\mathbf{v} \) \( = \mathbf{v}^T(-\mathbf{X}^T
+          \mathbf{W}\mathbf{X})\mathbf{v} \) \( = -\sum_i p_i(1-p_i)(\mathbf{x}_i^T
           \mathbf{v})^2 \le 0 \). The log-likelihood is therefore
           <b>concave</b>: any point where the gradient vanishes is the global
           maximum (the multivariable version of "second derivative \( \le 0 \)"), and with linearly independent columns (and classes that are
@@ -608,8 +604,7 @@
           the top of \( \ell \), so we move there, fit a new parabola, and repeat.
           The iterations stop when \( \nabla\ell = \mathbf{0} \): then the new guess
           equals the old one, and we are at the maximum of \( \ell \) itself. In
-          one variable this is the familiar vertex of a parabola, \( \beta^{\text{new}}
-          = \beta^{\text{old}} - \ell'/\ell'' \). So the <b>general Newton update</b> is
+          one variable this is the familiar vertex of a parabola, \( \beta^{\text{new}} \) \( = \beta^{\text{old}} - \ell'/\ell'' \). So the <b>general Newton update</b> is
         </p>
         <div class="math-center">
           $$ \boldsymbol{\beta}^{\text{new}} = \boldsymbol{\beta}^{\text{old}} -
@@ -634,12 +629,10 @@
           \mathbf{p}) $$
         </div>
         <p class="lead">
-          Now a little algebra to reveal what this step really is. Since \(
-          (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}(\mathbf{X}^T\mathbf{W}\mathbf{X}) = I \), we
+          Now a little algebra to reveal what this step really is. Since \( (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}(\mathbf{X}^T\mathbf{W}\mathbf{X}) \) \( = I \), we
           can write \( \boldsymbol{\beta}^{\text{old}} =
           (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W}\,
-          \mathbf{X}\boldsymbol{\beta}^{\text{old}} \). Both terms now start with \(
-          (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W} \) (for the second,
+          \mathbf{X}\boldsymbol{\beta}^{\text{old}} \). Both terms now start with \( (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W} \) (for the second,
           slip in \( \mathbf{W}\mathbf{W}^{-1} = I \) before \( (\mathbf{y} - \mathbf{p})
           \)), so pull it out:
         </p>
@@ -653,8 +646,7 @@
         </div>
         <p class="lead">
           <b>What is \( \mathbf{z} \)?</b> Look at one row. The \( i \)-th entry of \(
-          \mathbf{X}\boldsymbol{\beta}^{\text{old}} \) is \( \mathbf{x}_i^T\boldsymbol{\beta}^{\text{old}}
-          = \eta_i \), which by the model's definition is the <b>current
+          \mathbf{X}\boldsymbol{\beta}^{\text{old}} \) is \( \mathbf{x}_i^T\boldsymbol{\beta}^{\text{old}} \) \( = \eta_i \), which by the model's definition is the <b>current
           log-odds</b> \( \log\frac{p_i}{1-p_i} \) of point \( i \). The \( i \)-th
           entry of \( \mathbf{W}^{-1}(\mathbf{y} - \mathbf{p}) \) is the residual divided
           by the weight, because \( \mathbf{W} \) is diagonal. So
@@ -708,8 +700,7 @@
           Setting it to zero gives \( \mathbf{X}^T\mathbf{W}\mathbf{X}\,\boldsymbol{\beta} =
           \mathbf{X}^T\mathbf{W}\mathbf{z} \), so \( \boldsymbol{\beta} =
           (\mathbf{X}^T\mathbf{W}\mathbf{X})^{-1}\mathbf{X}^T\mathbf{W}\mathbf{z} \): exactly
-          the Newton step. With all weights equal to 1 it is the familiar \(
-          (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{z} \) of linear regression.
+          the Newton step. With all weights equal to 1 it is the familiar \( (\mathbf{X}^T\mathbf{X})^{-1}\mathbf{X}^T\mathbf{z} \) of linear regression.
         </p>
         <div class="viz-box important-box">
           <p class="lead">
@@ -929,8 +920,7 @@
         </div>
         <ul class="lead">
           <li>
-            <b>L2 (ridge):</b> the Hessian becomes \(
-            -(\mathbf{X}^T\mathbf{W}\mathbf{X} + 2\lambda\mathbf{I}) \) (the
+            <b>L2 (ridge):</b> the Hessian becomes \( -(\mathbf{X}^T\mathbf{W}\mathbf{X} + 2\lambda\mathbf{I}) \) (the
             \( 2\lambda \) sits on the penalized coefficients), so it stays
             strictly negative definite. That guarantees a unique, finite
             solution even for perfectly separable data, which is what you saw

@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What CNNs Learn | AI Notes</title>
+    <meta name="description" content="Looking inside a trained convolutional network: first-layer filters, feature maps layer by layer, the images that excite each unit, feature visualization by optimization, gradient saliency and SmoothGrad, occlusion maps, CAM and Grad-CAM, a network caught using a watermark, and sanity checks for explanations, all computed live on a real trained network." />
+    <meta property="og:title" content="What CNNs Learn: Filters, Saliency &amp; Grad-CAM | AI Beyond the Surface" />
+    <meta property="og:description" content="A small CNN trained for this page runs in your browser: open it up, ask it where it looks, and catch it cheating." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+      canvas.px { image-rendering: pixelated; width: 128px; height: 128px; border-radius: 6px; display: block; background: #000; }
+      canvas.px.md { width: 72px; height: 72px; } canvas.px.sm { width: 54px; height: 54px; } canvas.px.sm2 { width: 46px; height: 46px; }
+      .pxrow { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 12px; }
+      .pxrow figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      .pxrow figcaption { font-size: 0.8rem; opacity: 0.85; text-align: center; max-width: 140px; }
+      .pxgrid { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+      .pbars { max-width: 420px; margin: 10px auto 0; font-size: 0.86rem; }
+      .pbar { display: grid; grid-template-columns: 86px 1fr 52px; gap: 8px; align-items: center; margin: 3px 0; }
+      .pbar .pt { height: 12px; border-radius: 6px; background: rgba(148, 163, 184, 0.18); overflow: hidden; }
+      .pbar .pf { display: block; height: 100%; background: #f59e0b; border-radius: 6px; }
+      .pbar .pv { text-align: right; font-variant-numeric: tabular-nums; }
+      select.sel { font: inherit; padding: 4px 8px; border-radius: 8px; background: transparent; color: inherit; border: 1px solid rgba(148, 163, 184, 0.5); }
+      select.sel option { color: #111; }
+
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>What CNNs Learn</h2>
+      <a href="#why" class="nav">Opening the Box</a>
+      <a href="#filters" class="nav">First-Layer Filters</a>
+      <a href="#maps" class="nav">Feature Maps by Layer</a>
+      <a href="#units" class="nav">What Excites a Unit</a>
+      <a href="#optimize" class="nav">Images by Optimization</a>
+      <a href="#saliency" class="nav">Gradient Saliency</a>
+      <a href="#occlusion" class="nav">Occlusion</a>
+      <a href="#gradcam" class="nav">CAM &amp; Grad-CAM</a>
+      <a href="#shortcut" class="nav">Right for the Wrong Reason</a>
+      <a href="#sanity" class="nav">Sanity Checks</a>
+      <a href="../index.html#architectures" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#architectures">Architectures</a>
+        <span>›</span>
+        <span>What CNNs Learn</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>What CNNs Learn: Opening the Box</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A trained CNN is millions of numbers with no labels</li>
+            <li>We can still ask what units respond to and where the network looks</li>
+            <li>Every figure here runs a real trained network in your browser</li>
+            <li>Explanations can mislead, so they need checks of their own</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The previous chapters built convolutional networks and trained them; this one asks what they have actually learned. The question is practical. A network can score 99% on its test set for the wrong reason: a watermark, a hospital's scanner model, the background. Tools that show what a network responds to and where in the image its evidence comes from are how such failures are caught, and they are standard practice before a vision model is trusted.
+        </p>
+        <p class="lead">
+          Explanations of big ImageNet networks are usually shown as pictures taken from papers. Here you can run them yourself. This page carries a small CNN, trained on synthetic 32 × 32 grayscale images of eight shapes (circle, square, triangle, plus, square frame, half-disk, L and T), each placed at a random position and size on a noisy background with a few distractor strokes. Its layers are exactly those of the Classic CNNs chapter in miniature:
+        </p>
+        <div class="math-center">
+          $$ \underbrace{32{\times}32{\times}1}_{\text{image}} \xrightarrow{\;3\times3\text{ conv},\,8\;} 32{\times}32{\times}8 \xrightarrow{\text{pool}} 16{\times}16{\times}8 \xrightarrow{\;3\times3,\,16\;} \xrightarrow{\text{pool}} 8{\times}8{\times}16 \xrightarrow{\;3\times3,\,32\;} 8{\times}8{\times}32 \xrightarrow{\text{GAP}} 32 \xrightarrow{\text{FC}} 8 $$
+        </div>
+        <p class="lead">
+          Each convolution is followed by a ReLU; "pool" is 2 × 2 max pooling; GAP is global average pooling, one number per channel. The network has \( 80 + 1{,}168 + 4{,}640 + 264 = 6{,}152 \) parameters (for example \( 8 \times 9 + 8 = 80 \) in the first layer), was trained with Adam for eight passes over 24,000 images, and classifies 99.5% of 4,000 new images correctly. Its weights are loaded with this page and every computation below runs in your browser.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Sixteen training-style images, two of each shape, and the trained network classifying a new one.</p>
+          <div class="pxgrid" id="smpGrid"></div>
+          <div class="ctrl-row"><button class="pill-btn" id="clsNew">New image ▶</button></div>
+          <div class="pxrow"><figure><canvas class="px " id="clsImg"></canvas><figcaption>input</figcaption></figure></div>
+          <div class="pbars" id="clsBars"></div>
+          <p class="viz-caption below"><span class="readout" id="clsOut"></span></p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="filters" class="section has-note">
+        <h1>First-Layer Filters: Edges and Blobs</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Layer-1 kernels act directly on pixels, so they can be drawn</li>
+            <li>They learn to detect brightness and oriented edges</li>
+            <li>Each response map is the image correlated with one kernel</li>
+            <li>Big ImageNet networks learn Gabor-like edges and color blobs</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The first layer is the one part of a CNN that can be read directly, because its kernels multiply pixels. Each of the eight 3 × 3 kernels below is drawn with red for positive weights and blue for negative ones. Some are nearly all positive: they respond to bright spots, smoothing like the box filter of Linear Filtering. Others have a negative corner and a positive opposite corner: they are derivative filters, responding where brightness increases in one direction, like Sobel. Nobody designed them; gradient descent found that these are the measurements that make later layers' job easiest.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">The eight learned first-layer kernels (red positive, blue negative), and the eight maps they produce from one image before the ReLU: red where a filter responds positively, blue where negatively (the ReLU then sets the blue parts to zero).</p>
+          <div class="pxrow" id="flKern"></div>
+          <div class="ctrl-row"><button class="pill-btn" id="flNew">New image ▶</button></div>
+          <div class="pxrow"><figure><canvas class="px " id="flImg"></canvas><figcaption>input</figcaption></figure></div>
+          <div class="pxrow" id="flMaps"></div>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: one response, with the real weights</p>
+          <p class="lead">Filter 4, rounded to two decimals, is <div style="display:inline-block;text-align:center;margin:0 10px;vertical-align:top"><table class="kern"><tr><td>−0.61</td><td>−0.25</td><td>0.26</td></tr><tr><td>−0.50</td><td>−0.05</td><td>0.16</td></tr><tr><td>0.46</td><td>0.51</td><td>0.66</td></tr></table><div style="font-size:.82rem;opacity:.8">bias −0.27</div></div> Negative at the top left, positive at the bottom right: a diagonal edge detector. On a patch of flat background at 0.2, every weight sees 0.2, so the response is \( 0.2 \times 0.64 - 0.27 = -0.14 \) (0.64 is the sum of the nine weights) and ReLU outputs 0.</p>
+          <p class="lead">On a corner of a bright shape, with 0.9 at the three bottom-right positions and 0.2 elsewhere: the bright weights sum to \( 0.16 + 0.51 + 0.66 = 1.33 \), the dark ones to \( 0.64 - 1.33 = -0.69 \), and the response is \( 0.9 \times 1.33 + 0.2 \times (-0.69) - 0.27 = 0.79 \). Flip the patch so the top-left is bright and it is \( 0.9 \times (-1.36) + 0.2 \times 2.00 - 0.27 = -1.09 \), clipped to 0. The unit fires for one orientation of edge only.</p>
+        </div>
+        <p class="lead">
+          The same happens at full scale. AlexNet's 96 first-layer filters, 11 × 11 on color images, are famously a mix of oriented edge detectors at several frequencies (close to the Gabor filters that model cells in the visual cortex) and color blobs, and almost every CNN trained on natural images ends up with a similar first layer. That universality is what makes the early layers reusable, the subject of the Transfer Learning chapter.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="maps" class="section has-note">
+        <h1>Feature Maps, Layer by Layer</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Deeper maps are smaller but have more channels</li>
+            <li>Each value sees a larger patch: 3, 8, then 18 pixels</li>
+            <li>Early maps respond to edges everywhere</li>
+            <li>Late maps respond to shape parts in a few places</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Pass an image through and look at every channel at every layer. The first layer's 8 maps are still recognizably the image, filtered. The second layer's 16 maps, half the size, respond to combinations: corners, the ends of bars, curved edges. By the third layer, 32 maps of 8 × 8, most channels are silent for a given image and a few fire in one or two places, where the part they detect is.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">All feature maps (after ReLU) of one layer for one image. Brighter = larger activation; all maps of a layer share one scale.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">layer</span><button class="pill-btn active" data-acl="0">1 · 32×32×8</button><button class="pill-btn" data-acl="1">2 · 16×16×16</button><button class="pill-btn" data-acl="2">3 · 8×8×32</button></span><button class="pill-btn" id="acNew">New image ▶</button></div>
+          <div class="pxrow"><figure><canvas class="px " id="acImg"></canvas><figcaption>input</figcaption></figure></div>
+          <div class="pxgrid" id="acGrid"></div>
+          <p class="viz-caption below"><span class="readout" id="acOut"></span></p>
+        </div>
+        <p class="lead">
+          How far a unit can see is its <b>receptive field</b>: the patch of the input that can affect it. It grows with each layer. If a layer has receptive field \( r \) and its units are \( j \) input pixels apart (the <b>jump</b>), a following \( k \times k \) layer with stride \( s \) gives
+        </p>
+        <div class="math-center">
+          $$ r' = r + (k - 1)\,j, \qquad j' = j \cdot s . $$
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: the receptive fields of this network</p>
+          <p class="lead">Start with \( r = 1 \), \( j = 1 \). Conv 3 × 3: \( r = 1 + 2 \cdot 1 = 3 \). Pool 2 × 2, stride 2: \( r = 3 + 1 \cdot 1 = 4 \), \( j = 2 \). Conv 3 × 3: \( r = 4 + 2 \cdot 2 = 8 \). Pool: \( r = 8 + 1 \cdot 2 = 10 \), \( j = 4 \). Conv 3 × 3: \( r = 10 + 2 \cdot 4 = 18 \). A layer-3 unit sees an 18 × 18 patch, large enough for most of a shape, while a layer-1 unit sees 3 × 3, enough for an edge and nothing more. (The effective receptive field, where the gradient is actually large, is smaller and roughly Gaussian.)</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="units" class="section has-note">
+        <h1>What Excites a Unit</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Run many images; keep the patches where a unit fires most</li>
+            <li>Deep units are close to shape or part detectors</li>
+            <li>Some units are shared between classes</li>
+            <li>Averaging per class shows each unit's selectivity</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A direct way to find out what a unit detects: run many images through the network and keep, for one unit, the image patches where it responded most strongly. This is how Zeiler and Fergus mapped AlexNet in 2013 (Classic CNNs chapter): its layer-2 units responded to corners and color conjunctions, layer 3 to textures and mesh patterns, layer 4 to dog faces and wheels, layer 5 to whole objects in many poses.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">For each of the 32 layer-3 units: the nine image patches (18 × 18, the unit's receptive field) that activated it most among 480 images. Below: each unit's average activation for each shape, scaled so each unit's maximum is 1.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="tkRun">▶ Run 480 images through the network</button></div>
+          <div id="tkCtl" style="display:none">
+          <div class="slider-row"><label for="tkU">unit <b id="tkUv">1</b></label><input type="range" id="tkU" min="1" max="32" step="1" value="1" /></div>
+          <div class="pxgrid" id="tkGrid"></div>
+          <p class="viz-caption below"><span class="readout" id="tkOut"></span></p>
+          <div class="viz-row one"><div id="tkSel" style="min-height:300px"></div></div>
+          </div>
+        </div>
+        <p class="lead">
+          Some units come out as near-perfect detectors for one shape; others fire for a part several shapes share, such as a straight bar end (plus, L, T) or a curved edge (circle, half-disk). The classifier combines them: the final layer only needs a weighted vote of 32 numbers. Bau and colleagues made this quantitative at ImageNet scale (network dissection), matching each unit against a dataset of labeled concepts; many units in late layers matched objects, parts, textures or colors, and the number of interpretable units changed with training choices. Not every unit is clean, though: many respond to several unrelated things, and much of a network's knowledge is spread across directions in activation space rather than single units.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="optimize" class="section has-note">
+        <h1>Images by Optimization</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Instead of searching data, optimize the input itself</li>
+            <li>Gradient ascent on a class score, weights fixed</li>
+            <li>Unregularized, it finds high-frequency noise</li>
+            <li>Jitter and blur make the result look like the feature</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Dataset examples show what a unit responds to among images that exist. We can also ask for the image that excites it most, by optimization. Fix the weights and do gradient <i>ascent</i> on the pixels \( x \) to increase a class score \( y_c(x) \), the logit before the softmax:
+        </p>
+        <div class="math-center">
+          $$ x^\ast = \arg\max_{x}\; y_c(x) - \lambda\,\|x\|^2, \qquad x \leftarrow x + \eta\,\frac{\partial y_c}{\partial x} - 2\eta\lambda x, $$
+        </div>
+        <p class="lead">
+          where \( \eta \) is the step size and the penalty \( \lambda\|x\|^2 \) keeps the pixels from growing without bound. The gradient \( \partial y_c/\partial x \) is computed by the same backpropagation as in training, only continued one step further, to the input. The logit is used rather than the probability because the probability can also be raised by pushing the other classes down, which produces images of "not anything else".
+        </p>
+        <p class="lead">
+          Done naively this finds images the network responds to strongly that look like nothing to us: dense high-frequency patterns, closely related to the adversarial examples that fool classifiers. The fixes used in practice are regularizers that favor natural images: randomly shift (jitter) the image a little before every step so that only patterns robust to small shifts are reinforced, and blur it now and then to penalize high frequencies. Production versions add rotation and scaling and optimize in a decorrelated Fourier basis.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Gradient ascent from a gray image on one class logit. Pick a class and a regularizer, then run 160 steps.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">class</span><button class="pill-btn active" data-amc="0">circle</button><button class="pill-btn" data-amc="1">square</button><button class="pill-btn" data-amc="2">triangle</button><button class="pill-btn" data-amc="3">plus</button><button class="pill-btn" data-amc="4">square frame</button><button class="pill-btn" data-amc="5">half-disk</button><button class="pill-btn" data-amc="6">L-shape</button><button class="pill-btn" data-amc="7">T-shape</button></span></div>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">regularizer</span><button class="pill-btn" data-amr="none">none</button><button class="pill-btn" data-amr="l2">L2 only</button><button class="pill-btn active" data-amr="blur">L2 + jitter + blur</button></span><button class="pill-btn" id="amRun">▶ Optimize</button></div>
+          <div class="pxrow"><figure><canvas class="px " id="amCan"></canvas><figcaption>optimized input</figcaption></figure></div>
+          <p class="viz-caption below"><span class="readout" id="amOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: one step of gradient ascent</p>
+          <p class="lead">For a linear score \( y = \mathbf{w}^\top x \) with \( \mathbf{w} = (2, -1) \), \( \lambda = 0.25 \), \( \eta = 0.1 \), starting from \( x = (0, 0) \): the gradient of the objective is \( \mathbf{w} - 2\lambda x = (2, -1) \), so \( x \) becomes \( (0.2, -0.1) \). Repeating converges to where the gradient vanishes, \( x^\ast = \mathbf{w}/(2\lambda) = (4, -2) \): the image that best excites a linear unit is its own weight pattern, scaled. For a deep network there is no closed form, but the same idea holds locally.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="saliency" class="section has-note">
+        <h1>Gradient Saliency: Which Pixels Matter</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Saliency map: |∂y_c/∂x| at each pixel</li>
+            <li>First-order: how much the score changes per pixel</li>
+            <li>Raw gradients are noisy</li>
+            <li>SmoothGrad averages gradients over noisy copies</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Optimization asks what a class looks like in general. For a particular image we want to know which of its pixels the decision depends on. The simplest answer is the gradient. Near the image \( x_0 \), a first-order Taylor expansion approximates the class score as a linear function,
+        </p>
+        <div class="math-center">
+          $$ y_c(x) \approx y_c(x_0) + \mathbf{g}^\top (x - x_0), \qquad \mathbf{g} = \frac{\partial y_c}{\partial x}\Big|_{x_0}, $$
+        </div>
+        <p class="lead">
+          so the size \( |g_i| \) of each entry says how strongly pixel \( i \) can change the score. Its map over the image is the <b>saliency map</b> of Simonyan, Vedaldi and Zisserman (2013); for a color image one takes the largest \( |g| \) of the three channels. A variant, gradient × input \( g_i x_i \), weights each pixel's sensitivity by its value.
+        </p>
+        <p class="lead">
+          Raw gradients of ReLU networks are noisy: each ReLU switches on or off, so the gradient jumps between neighboring pixels even where nothing meaningful changes. <b>SmoothGrad</b> averages the gradient over \( n \) copies of the image with Gaussian noise added, \( \hat{M}_c(x) \) \( = \tfrac{1}{n}\sum_{k=1}^{n} \big|\partial y_c/\partial x\big|_{x + \varepsilon_k} \), \( \varepsilon_k \sim \mathcal{N}(0, \sigma^2) \); its authors recommend noise at 10 to 20% of the input range and about 50 samples.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Three gradient maps for the chosen class. Heat is |∂y/∂x| (or the positive part of gradient × input) overlaid on the image.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="sgNew">New image ▶</button><span class="pill-group"><span class="lbl">class</span><select class="sel" id="sgCls"></select></span><button class="pill-btn" id="sgRun">▶ Compute</button></div>
+          <div class="pxrow"><figure><canvas class="px " id="sgImg"></canvas><figcaption>input</figcaption></figure><figure><canvas class="px " id="sgGrad"></canvas><figcaption>gradient</figcaption></figure><figure><canvas class="px " id="sgSmooth"></canvas><figcaption>SmoothGrad</figcaption></figure><figure><canvas class="px " id="sgGxI"></canvas><figcaption>gradient × input</figcaption></figure></div>
+          <p class="viz-caption below"><span class="readout" id="sgOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: saliency of a tiny linear-ReLU unit</p>
+          <p class="lead">Take \( y = \mathrm{ReLU}(w_1 x_1 + w_2 x_2) \) with \( w = (3, -1) \) at \( x = (0.5, 0.4) \): the pre-activation is \( 1.5 - 0.4 = 1.1 > 0 \), so \( \partial y/\partial x = (3, -1) \) and pixel 1 is three times as salient as pixel 2. Gradient × input gives \( (1.5, -0.4) \), which sums to 1.1, exactly the output: for a network with no biases, gradient × input splits the output among the pixels. Move to \( x = (0.1, 0.4) \) and the pre-activation is \( -0.1 \); the ReLU is off and both gradients are 0, although pixel 1 is a tiny change away from mattering again. That switching is the noise SmoothGrad averages out.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="occlusion" class="section has-note">
+        <h1>Occlusion: Cover It and See</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Slide a gray patch over the image</li>
+            <li>Record how much the class probability drops</li>
+            <li>No gradients, just forward passes</li>
+            <li>Slow: one forward pass per patch position</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A more literal test needs no gradients: hide part of the image and see whether the network notices. Zeiler and Fergus slid a gray square over each image and recorded the probability of the correct class at each position; where the probability fell, the network was using what the square covered. Their maps showed, for instance, that a network recognized a dog by its face and that covering the face made it answer "tennis ball" for a ball in the same picture.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Occlusion sensitivity: a patch of the background gray slides over the image in steps of 2 pixels; heat is the drop in the predicted class's probability, averaged over the patches covering each pixel.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="ocNew">New image ▶</button><span class="pill-group"><span class="lbl">patch</span><button class="pill-btn" data-ocs="4">4 × 4</button><button class="pill-btn active" data-ocs="8">8 × 8</button></span><button class="pill-btn" id="ocRun">▶ Slide the patch</button></div>
+          <div class="pxrow"><figure><canvas class="px " id="ocImg"></canvas><figcaption>input (patch shown)</figcaption></figure><figure><canvas class="px " id="ocMap"></canvas><figcaption>probability drop</figcaption></figure></div>
+          <p class="viz-caption below"><span class="readout" id="ocOut"></span></p>
+        </div>
+        <p class="lead">
+          Occlusion measures something gradients cannot: the effect of a large change, not an infinitesimal one. The cost is one forward pass per position, \( ((32 - 8)/2 + 1)^2 = 169 \) here and tens of thousands for a large image at fine resolution, and the answer depends on the patch's size and on what it is filled with: a gray patch is itself a feature the network may react to.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="gradcam" class="section has-note">
+        <h1>CAM and Grad-CAM</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Use the last conv layer: small maps, high-level features</li>
+            <li>Weight each channel by its importance for the class</li>
+            <li>Grad-CAM: importance = average gradient of the score</li>
+            <li>For a GAP + linear head it equals CAM exactly</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Pixel gradients are fine-grained but noisy and not very class-specific. The last convolutional layer is a better place to look: its maps are coarse (8 × 8 here, 14 × 14 in VGG) but each channel detects a high-level part, and the maps still know where. <b>Class activation mapping</b> (CAM, Zhou et al., 2016) applies to networks that end, like ours, with global average pooling and a linear layer. The score for class \( c \) is
+        </p>
+        <div class="math-center">
+          $$ y_c = \sum_k w_{ck}\, \frac{1}{Z}\sum_{i,j} A^k_{ij} = \frac{1}{Z}\sum_{i,j}\underbrace{\sum_k w_{ck} A^k_{ij}}_{M_c(i,j)}, $$
+        </div>
+        <p class="lead">
+          where \( A^k_{ij} \) is channel \( k \) of the last feature map at position \( (i, j) \), \( Z \) the number of positions (64) and \( w_{ck} \) the weight from channel \( k \) to class \( c \). The map \( M_c \) says how much each position contributes to the score: the class activation map. <b>Grad-CAM</b> (Selvaraju et al., 2017) generalizes it to any network by replacing the weights with gradients. Each channel gets an importance, the average gradient of the score over its map, and the map is a weighted sum kept only where it is positive:
+        </p>
+        <div class="math-center">
+          $$ \alpha^c_k = \frac{1}{Z}\sum_{i,j} \frac{\partial y_c}{\partial A^k_{ij}}, \qquad L^c_{\text{Grad-CAM}} = \mathrm{ReLU}\Big(\sum_k \alpha^c_k A^k\Big) . $$
+        </div>
+        <p class="lead">
+          The ReLU keeps the regions that raise the class score; negative regions usually belong to other classes, and removing the ReLU made localization markedly worse in the paper. For a GAP + linear head, \( \partial y_c/\partial A^k_{ij} = w_{ck}/Z \) at every position, so \( \alpha^c_k = w_{ck}/Z \) and Grad-CAM <i>is</i> CAM, scaled. The map is upsampled to the image size for display. Negating the gradients instead gives a <b>counterfactual</b> map: the regions whose evidence speaks <i>against</i> the class.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Grad-CAM from the 8 × 8 layer-3 maps. Change the class, or make an image with two shapes and switch between them.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="gcNew">New image ▶</button><button class="pill-btn" id="gcTwo">Two shapes ▶</button><span class="pill-group"><span class="lbl">class</span><select class="sel" id="gcCls"></select></span></div>
+          <div class="pxrow"><figure><canvas class="px " id="gcImg"></canvas><figcaption>input</figcaption></figure><figure><canvas class="px " id="gcRaw"></canvas><figcaption>Grad-CAM map</figcaption></figure><figure><canvas class="px " id="gcCam"></canvas><figcaption>overlaid</figcaption></figure><figure><canvas class="px " id="gcNeg"></canvas><figcaption>counterfactual (−gradient)</figcaption></figure></div>
+          <p class="viz-caption below"><span class="readout" id="gcOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: Grad-CAM with two channels</p>
+          <p class="lead">Suppose the last layer has two 2 × 2 channels, \( A^1 = \begin{pmatrix} 4 & 0 \\ 0 & 0 \end{pmatrix} \) (a part detector firing top-left) and \( A^2 = \begin{pmatrix} 0 & 0 \\ 1 & 3 \end{pmatrix} \) (another firing bottom-right), followed by GAP (\( Z = 4 \)) and weights \( w_{c1} = 2 \), \( w_{c2} = -1 \). The score is \( y_c = 2 \cdot \tfrac{4}{4} - 1 \cdot \tfrac{4}{4} = 1 \).</p>
+          <p class="lead">Importances: \( \alpha_1 = 2/4 = 0.5 \), \( \alpha_2 = -1/4 = -0.25 \). Weighted sum: \( 0.5 A^1 - 0.25 A^2 = \begin{pmatrix} 2 & 0 \\ -0.25 & -0.75 \end{pmatrix} \); after ReLU, \( \begin{pmatrix} 2 & 0 \\ 0 & 0 \end{pmatrix} \): the evidence for class \( c \) is top-left. The counterfactual \( \mathrm{ReLU}(-0.5A^1 + 0.25A^2) = \begin{pmatrix} 0 & 0 \\ 0.25 & 0.75 \end{pmatrix} \) points at the bottom-right part that counts against it.</p>
+        </div>
+        <p class="lead">
+          On ImageNet, a VGG-16's Grad-CAM box localized objects with 56.5% top-1 error without ever being trained on boxes, slightly better than CAM. Its resolution is that of the last layer, so the paper also multiplies it with a sharp pixel-level map (guided backpropagation) for "Guided Grad-CAM"; the last section shows why that combination needs caution.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="shortcut" class="section has-note">
+        <h1>Right for the Wrong Reason</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A spurious cue that predicts the label is easy to learn</li>
+            <li>Test accuracy on the same distribution hides it</li>
+            <li>Grad-CAM shows where the evidence comes from</li>
+            <li>Fix the data, not the explanation</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Explanations earn their keep when they expose a <b>shortcut</b>: a feature that predicts the label in the training data but is not what we meant. A second copy of the network was trained on the same images with one change: every image of a given shape carried a small bright square (a "watermark") in a position reserved for that shape, say top-left for circles. It learned perfectly, in its own way.
+        </p>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>network</th><th>test images with the watermark</th><th>clean test images</th><th>watermark moved to another shape's spot</th></tr></thead><tbody><tr><td>trained on clean images</td><td>—</td><td>99.5%</td><td>—</td></tr><tr><td>trained with watermarks</td><td>99.8%</td><td>51.3%</td><td>11.8%</td></tr></tbody></table></div>
+        <p class="lead">
+          On test images like its training data it is flawless, so an ordinary test set would never reveal the problem. Without the watermark it drops to 51%, and with the watermark in another shape's position it follows the watermark and is right only 11.8% of the time, below the 12.5% of guessing. Grad-CAM shows why at a glance.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">The same image shown to both networks, with Grad-CAM for each network's own prediction. Move the watermark.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="chNew">New image ▶</button><span class="pill-group"><span class="lbl">watermark</span><button class="pill-btn active" data-cht="true">where training put it</button><button class="pill-btn" data-cht="none">none</button><button class="pill-btn" data-cht="wrong">another shape's spot</button></span></div>
+          <div class="pxrow"><figure><canvas class="px" id="chA"></canvas><figcaption>clean-trained network <span id="chAout"></span></figcaption></figure><figure><canvas class="px" id="chAcam"></canvas><figcaption>its Grad-CAM</figcaption></figure><figure><canvas class="px" id="chB"></canvas><figcaption>watermark-trained <span id="chBout"></span></figcaption></figure><figure><canvas class="px" id="chBcam"></canvas><figcaption>its Grad-CAM</figcaption></figure></div>
+          <p class="viz-caption below"><span class="readout" id="chOut"></span></p>
+        </div>
+        <p class="lead">
+          Real cases look just like this. A classifier of horses in a standard benchmark was found to key on a copyright tag present in many horse photographs; pneumonia detectors on chest X-rays partly learned which hospital (and which scanner, with its text markers) an image came from; and in the Grad-CAM paper a doctor-versus-nurse classifier trained on gender-skewed images looked at faces and hair, and fixing the data balance raised its test accuracy from 82% to 90%. The remedy is in the data (remove the cue, balance the classes, test on images where the cue is absent), and the explanation is what tells you to go looking.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="sanity" class="section has-note">
+        <h1>Sanity Checks for Explanations</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A pretty map is not proof that it explains the model</li>
+            <li>Test: randomize the weights; the map must change</li>
+            <li>Gradients and Grad-CAM pass</li>
+            <li>Guided backpropagation largely fails: it acts like an edge detector</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          An explanation method is itself an algorithm with failure modes. A map that looks plausible, lighting up the object, may be showing the image rather than the model. Adebayo and colleagues (2018) proposed two simple tests. In the <b>model randomization test</b>, re-initialize the network's weights, layer by layer from the top, and recompute the map: if the map barely changes, it cannot be explaining what the trained network learned. In the <b>data randomization test</b>, retrain on randomly permuted labels, a network that can only memorize: its explanations should look different too.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Cascading randomization of our network, starting from the classifier. Compare the gradient map and Grad-CAM with the trained network's, and with a plain Sobel edge detector, which knows nothing about any network.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">randomized</span><button class="pill-btn active" data-snl="trained">nothing</button><button class="pill-btn" data-snl="fc">classifier</button><button class="pill-btn" data-snl="conv3">+ conv 3</button><button class="pill-btn" data-snl="conv2">+ conv 2</button><button class="pill-btn" data-snl="conv1">all layers</button></span></div>
+          <div class="pxrow"><figure><canvas class="px " id="snImg"></canvas><figcaption>input</figcaption></figure><figure><canvas class="px " id="snGrad"></canvas><figcaption>gradient</figcaption></figure><figure><canvas class="px " id="snCam"></canvas><figcaption>Grad-CAM</figcaption></figure><figure><canvas class="px " id="snEdge"></canvas><figcaption>Sobel edges (no model)</figcaption></figure></div>
+          <p class="viz-caption below"><span class="readout" id="snOut"></span></p>
+        </div>
+        <p class="lead">
+          Plain gradients and Grad-CAM changed substantially as layers were randomized, as they should. Guided backpropagation (which zeroes negative gradients at every ReLU on the way back) and Guided Grad-CAM produced nearly the same sharp, object-outlining maps for the trained and the randomized network; they behave largely like edge detectors. Notice too that Grad-CAM on the randomized network still lights up the bright shape: random filters respond most where there is contrast, so even a meaningless map can look right. The lesson is general: judge an explanation by whether it depends on the model and the data, not by whether it looks convincing, and treat saliency maps as hypotheses to test, for example with an occlusion or retraining experiment.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>A layer-2 unit of this network moves by how many input pixels when you step to its neighbor in the 16 × 16 map?</summary>
+            <p>Its jump is \( j = 2 \): one max pool with stride 2 came before it.</p></details>
+          <details><summary>Add a fourth 3 × 3 convolution (stride 1) after layer 3. What is its receptive field?</summary>
+            <p>\( 18 + 2 \times 4 = 26 \) pixels.</p></details>
+          <details><summary>Why maximize the logit \( y_c \) rather than the softmax probability when visualizing a class?</summary>
+            <p>The probability can be increased by lowering the other classes' logits, which produces images that are "not anything else" rather than images of class \( c \).</p></details>
+          <details><summary>For \( y = 2x_1 - x_2 + 3x_3 \), what are the saliency map and gradient × input at \( x = (1, 2, 0) \)?</summary>
+            <p>Saliency \( (2, 1, 3) \): pixel 3 is most salient even though it is 0. Gradient × input \( (2, -2, 0) \), which sums to \( y = 0 \).</p></details>
+          <details><summary>An occlusion map for a 224 × 224 image uses a 16 × 16 patch with stride 4. How many forward passes?</summary>
+            <p>\( ((224 - 16)/4 + 1)^2 = 53^2 = 2{,}809 \).</p></details>
+          <details><summary>In a network ending in GAP over 7 × 7 maps and a linear layer, the weight from channel 5 to class 3 is 0.98. What is Grad-CAM's \( \alpha^3_5 \)?</summary>
+            <p>\( 0.98/49 = 0.02 \).</p></details>
+          <details><summary>Your skin-lesion classifier has 96% test accuracy, and Grad-CAM lights up a ruler in the corner of many malignant cases. What do you do?</summary>
+            <p>Suspect a shortcut: dermatologists often photograph suspicious lesions with a ruler. Test on images without rulers, crop or inpaint the rulers or add them to benign images in training, and re-measure.</p></details>
+        </div>
+        <p class="takeaway">
+          A CNN's first layer learns edge and blob detectors that can be read off its
+          weights; deeper layers see larger receptive fields and respond to parts and
+          whole shapes, as the images that excite each unit show. Optimizing the input
+          visualizes what a class or unit responds to, but only with regularization
+          that favors natural images. Gradient saliency says which pixels the score is
+          sensitive to and SmoothGrad removes its noise; occlusion measures the effect
+          of hiding regions directly; Grad-CAM weights the last convolutional maps by
+          their average gradient and, for a global-average-pooling network, equals CAM.
+          These tools expose shortcuts such as watermarks that test accuracy hides,
+          but they can mislead too, and a map that does not change when the model is
+          randomized explains nothing.
+        </p>
+        <p class="refs">
+          <b>References:</b> Zeiler &amp; Fergus, "Visualizing and understanding
+          convolutional networks", ECCV (2014), arXiv:1311.2901; Simonyan, Vedaldi &amp;
+          Zisserman, "Deep inside convolutional networks: Visualising image
+          classification models and saliency maps", arXiv:1312.6034 (2013); Smilkov et
+          al., "SmoothGrad: removing noise by adding noise", arXiv:1706.03825 (2017);
+          Zhou et al., "Learning deep features for discriminative localization" (CAM),
+          CVPR (2016); Selvaraju et al., "Grad-CAM: Visual explanations from deep
+          networks via gradient-based localization", ICCV (2017), arXiv:1610.02391;
+          Springenberg et al., "Striving for simplicity: The all convolutional net"
+          (guided backpropagation), arXiv:1412.6806 (2014); Olah, Mordvintsev &amp;
+          Schubert, "Feature visualization", <i>Distill</i> (2017); Bau et al.,
+          "Network dissection: Quantifying interpretability of deep visual
+          representations", CVPR (2017); Luo et al., "Understanding the effective
+          receptive field in deep convolutional neural networks", NeurIPS (2016);
+          Adebayo et al., "Sanity checks for saliency maps", NeurIPS (2018),
+          arXiv:1810.03292; Lapuschkin et al., "Unmasking Clever Hans predictors and
+          assessing what machines really learn", <i>Nature Communications</i> 10, 1096
+          (2019); Zech et al., "Variable generalization performance of a deep learning
+          model to detect pneumonia in chest radiographs", <i>PLOS Medicine</i> (2018);
+          Geirhos et al., "Shortcut learning in deep neural networks", <i>Nature
+          Machine Intelligence</i> 2, 665–673 (2020); Krizhevsky, Sutskever &amp;
+          Hinton, "ImageNet classification with deep convolutional neural networks",
+          NeurIPS (2012).
+        </p>
+        <nav class="page-nav">
+          <a href="../resnets/resnets.html">← ResNets &amp; Modern CNNs</a>
+          <a href="../transfer-learning/transfer-learning.html">Next: Transfer Learning →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="../cnn-lab/shapes-gen.js?v=20270102a"></script>
+    <script src="../cnn-lab/tinycnn.js?v=20270102a"></script>
+    <script src="../cnn-lab/weights-a.js?v=20270102a"></script>
+    <script src="../cnn-lab/weights-tag.js?v=20270102a"></script>
+    <script src="what-cnns-learn.js?v=20270102a"></script>
+  </body>
+</html>

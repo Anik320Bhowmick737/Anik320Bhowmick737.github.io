@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ResNets &amp; Modern CNNs | AI Notes</title>
+    <meta name="description" content="Why very deep plain networks train worse, and how residual connections fix it: shattered gradients, the unraveled view of many short paths, variance growth and batch normalization, then ResNet, pre-activation and ResNeXt, DenseNet, squeeze-and-excitation, MobileNet, EfficientNet and ConvNeXt, with every number worked by hand." />
+    <meta property="og:title" content="ResNets &amp; Modern CNNs: Residual Connections to ConvNeXt | AI Beyond the Surface" />
+    <meta property="og:description" content="Watch gradients shatter in a deep plain network and survive in a residual one, then follow a decade of CNN design from ResNet to ConvNeXt." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .img-row { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; border-radius: 10px; display: block; background: #000; }
+      .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 8px; }
+      .slider-row input { width: min(300px, 66vw); }
+      .worked { margin: 14px 0 6px; padding: 12px 16px; border-radius: 12px; background: rgba(148, 163, 184, 0.07); border-left: 3px solid #f59e0b; }
+      .worked p { margin: 6px 0; line-height: 1.65; }
+      .worked .wt { font-weight: 700; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern { border-collapse: separate; border-spacing: 3px; margin: 6px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.kern td { min-width: 2.4em; height: 2em; text-align: center; border-radius: 4px; background: rgba(245, 158, 11, 0.16); padding: 0 4px; }
+      .viz-row.one > div { min-height: 340px; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .content > .section { width: 100%; box-sizing: border-box; }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>ResNets &amp; Modern CNNs</h2>
+      <a href="#why" class="nav">Deeper Got Worse</a>
+      <a href="#residual" class="nav">Residual Connections</a>
+      <a href="#paths" class="nav">Many Short Paths</a>
+      <a href="#variance" class="nav">Variance &amp; BatchNorm</a>
+      <a href="#resnet" class="nav">ResNet</a>
+      <a href="#refine" class="nav">Pre-activation &amp; ResNeXt</a>
+      <a href="#densenet" class="nav">DenseNet</a>
+      <a href="#senet" class="nav">Squeeze-and-Excitation</a>
+      <a href="#mobilenet" class="nav">MobileNet</a>
+      <a href="#efficientnet" class="nav">EfficientNet</a>
+      <a href="#convnext" class="nav">ConvNeXt</a>
+      <a href="#compare" class="nav">Side by Side</a>
+      <a href="../index.html#architectures" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#architectures">Architectures</a>
+        <span>›</span>
+        <span>ResNets &amp; Modern CNNs</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>ResNets &amp; Modern CNNs: When Deeper Got Worse</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>VGG showed depth helps, up to about 20 layers</li>
+            <li>Beyond that, plain networks train worse, not just test worse</li>
+            <li>So the problem is optimization, not overfitting</li>
+            <li>A deeper net could copy a shallower one, yet SGD can't find that</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The previous chapter ended with VGG's lesson: stacking more 3×3 convolutions improves accuracy. The natural next step was to keep stacking. In 2015 it stopped working. The ResNet paper trained plain networks of 18 and 34 layers on ImageNet and the deeper one was <i>worse</i>: 28.5% top-1 error against 27.9%. On CIFAR-10 a 56-layer plain network was worse than a 20-layer one, and crucially it was worse on the <b>training</b> set too.
+        </p>
+        <p class="lead">
+          That last fact rules out the obvious explanations. Overfitting would show up as low training error and high test error; here training error itself is higher. Nor is the deeper network less capable: take the trained 20-layer network, add 36 layers that each compute the identity \( h \mapsto h \), and you have a 56-layer network with exactly the same, better, error. The solution exists, and gradient descent fails to find it. This is called the <b>degradation problem</b>. The cause was not the familiar vanishing gradient: with He initialization (Initialization page) and batch normalization the gradients of these networks had healthy sizes.
+        </p>
+        <p class="lead">
+          One explanation that fits the evidence is that the gradient of a deep plain network is <b>shattered</b>: as a function of the input or the early weights it becomes so jagged that the gradient at one point says almost nothing about the gradient a small step away. Gradient descent assumes the opposite; it takes a step because the slope where it stands should still roughly hold after the step. The figure makes this visible in the smallest possible setting: a network with one input \( x \) and one output \( y \), whose derivative \( \partial y/\partial x \) we can plot for every \( x \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">A network with a scalar input and output: 100 ReLU units per hidden layer, He-initialized, with batch normalization after each layer, evaluated on 256 inputs between −2 and 2. The curves show ∂y/∂x as the input varies (each scaled to its own maximum). It starts at 24 layers: lower the depth to 2, then raise it again.</p>
+          <div class="slider-row"><label for="grL">hidden layers: <b id="grLv"></b></label><input type="range" id="grL" min="1" max="50" step="1" value="24" /></div>
+          <div class="viz-row one"><div id="grPlot" style="min-height:440px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="grOut"></span></p>
+        </div>
+        <p class="lead">
+          With a few layers both derivatives change smoothly with \( x \). By 20 to 30 layers the plain network's derivative looks like noise: two inputs a hair apart have unrelated slopes, and the same happens, in a million dimensions, to the gradient with respect to the weights. The residual network, with the same layers but each one added to its input, keeps a smooth derivative. The rest of the chapter explains why, and follows how that one change shaped every convolutional network since.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="residual" class="section has-note">
+        <h1>Residual Connections</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Each block adds a change: h ← h + F(h)</li>
+            <li>The identity is free: F = 0</li>
+            <li>Derivative through a block: I + ∂F/∂h</li>
+            <li>The product of (1 + small) stays near 1</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A plain network passes each layer's output to the next: \( h_{k} = F_k(h_{k-1}) \), where \( F_k \) is the layer (or a few layers: convolution, normalization, ReLU) with its own weights. A <b>residual network</b> adds the input back:
+        </p>
+        <div class="math-center">
+          $$ h_{k} = h_{k-1} + F_k(h_{k-1}) . $$
+        </div>
+        <p class="lead">
+          The extra path that carries \( h_{k-1} \) around the layers is the <b>skip</b> (or shortcut, or residual) connection, and the unit \( h \mapsto h + F(h) \) is a <b>residual block</b>. \( F \) is called the residual because it only has to learn the difference between the desired output and the input. Its output must have the same shape as its input so that the two can be added. Two consequences follow immediately.
+        </p>
+        <p class="lead">
+          First, the identity costs nothing: with \( F_k = 0 \) (all weights zero) the block passes its input through unchanged, so the 56-layer network that copies the 20-layer one is easy to represent, and weight decay even pushes unused blocks towards it. Second, consider the derivative. By the chain rule (Matrix Calculus page), with \( I \) the identity matrix and \( \partial F_k/\partial h \) the Jacobian of the block's layers,
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial h_{k}}{\partial h_{k-1}} = I + \frac{\partial F_k}{\partial h_{k-1}}, \qquad \frac{\partial h_L}{\partial h_0} = \prod_{k=1}^{L}\Big(I + \frac{\partial F_k}{\partial h_{k-1}}\Big) . $$
+        </div>
+        <p class="lead">
+          In a plain network the same product is \( \prod_k \partial F_k/\partial h_{k-1} \), a product of \( L \) Jacobians, whose size and direction swing wildly with depth. In a residual network each factor is the identity plus a correction. If the corrections are small, the product stays close to \( I \) whatever the depth, and it changes slowly when the weights change.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Three blocks with scalar weights w = (0.5, −0.2, 0.3), where the layer is just F(h) = w·h. Step the signal through both networks, then take the derivative.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="rsNext">Next block ▶</button></div>
+          <svg class="svgfig" id="rsSvg" viewBox="0 0 640 290" style="max-width: 720px"></svg>
+          <p class="viz-caption below"><span class="readout" id="rsOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: the derivative of three residual blocks</p>
+          <p class="lead">Plain: \( h_3 = w_3 w_2 w_1 x \), so \( \partial h_3/\partial x \) \( = 0.5 \times (-0.2) \times 0.3 \) \( = -0.03 \). Residual: each block multiplies by \( 1 + w_k \), so \( \partial h_3/\partial x = (1.5)(0.8)(1.3) = 1.56 \).</p>
+          <p class="lead">The second number is not small because the network is shallow. With 100 blocks and \( w_k \) drawn around 0 with spread 0.1, the plain product is about \( 0.1^{100} \), while the residual product \( \prod (1 + w_k) \) has logarithm \( \sum \log(1 + w_k) \approx \sum w_k - \tfrac12\sum w_k^2 \), a sum of small terms that stays of order 1.</p>
+        </div>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="paths" class="section has-note">
+        <h1>Why It Works: Many Short Paths</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Expanding the product gives 2^L paths</li>
+            <li>Each path skips some blocks and passes others</li>
+            <li>Most paths are short; the gradient flows mostly through them</li>
+            <li>A ResNet behaves like an ensemble of shallower networks</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Multiply out the product \( (1 + w_1)(1 + w_2)(1 + w_3) \). Each factor contributes either its 1 (the signal takes the skip) or its \( w_k \) (the signal goes through the block), so the result is a sum of \( 2^3 = 8 \) terms, one for every route from input to output. Written out for the network itself, with the blocks' own functions:
+        </p>
+        <div class="math-center">
+          $$ h_3 = x + F_1(x) + F_2\big(x + F_1(x)\big) + F_3\Big(x + F_1(x) + F_2\big(x + F_1(x)\big)\Big), $$
+        </div>
+        <p class="lead">
+          a residual network <b>unravels</b> into a sum of paths of every length from 0 to \( L \). The derivative of the output with respect to \( F_1 \) is correspondingly a sum over the paths that pass through it: the identity (\( F_1 \) feeds straight to the output), plus chains through one, two or three of the later blocks. The short chains behave well; only the long ones shatter.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">The eight paths through the three blocks of the last figure, shortest first, with each path's product of weights and the running total.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="ptNext">Next path ▶</button><button class="pill-btn" id="ptAll">Show all</button></div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>path</th><th>length</th><th>product</th><th>value</th><th>running sum</th></tr></thead><tbody id="ptTab"></tbody></table></div>
+          <p class="viz-caption below"><span class="readout" id="ptOut"></span></p>
+        </div>
+        <p class="lead">
+          For a real network the count is enormous. A ResNet with \( n \) blocks has \( 2^n \) paths, and the number of length \( \ell \) is the binomial coefficient \( \binom{n}{\ell} \), since a path is fixed by choosing which \( \ell \) blocks it passes through. Their lengths therefore follow a binomial distribution with mean \( n/2 \), and almost none is as deep as the network.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">The distribution of path lengths for a network of n residual blocks (ResNet-110 has 54, ResNet-152 has 50). Green: paths at most a third as long as the network.</p>
+          <div class="slider-row"><label for="plL">blocks n = <b id="plLv"></b></label><input type="range" id="plL" min="3" max="120" step="1" value="54" /></div>
+          <div class="viz-row one"><div id="plPlot" style="min-height:340px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="plOut"></span></p>
+        </div>
+        <p class="lead">
+          Veit, Wilber and Belongie measured what this picture predicts. In a trained ResNet, deleting a single block at test time barely changes accuracy, while deleting any layer of VGG destroys it: the ResNet does not depend on any one long chain. Measuring the gradient carried by paths of each length, they found that in a 110-layer ResNet almost all of it travels along paths of only 5 to 17 of its 54 blocks. In that sense a deep ResNet trains like a large ensemble of fairly shallow networks that share weights, and its depth is reachable because it never has to be traversed end to end. Visualizations of the loss surface tell the same story from another side: with skip connections the surface of a 56-layer network is smooth and bowl-shaped, without them it is chaotic.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="variance" class="section has-note">
+        <h1>Keeping the Variance in Check</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Adding two uncorrelated signals adds their variances</li>
+            <li>With He init, each block doubles the variance: 2^L</li>
+            <li>BatchNorm at the start of each branch makes it grow linearly</li>
+            <li>So later blocks start close to the identity</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          There is a cost. He initialization chooses the weights so that a layer (convolution plus ReLU) keeps the variance of its input: \( \mathrm{Var}(F(h)) \approx \mathrm{Var}(h) \). A residual block then adds \( F(h) \) to \( h \), and since at initialization the two are uncorrelated, their variances add: \( \mathrm{Var}(h + F(h)) = 2\,\mathrm{Var}(h) \). After \( L \) blocks the activations have grown by \( 2^L \); for \( L = 50 \), by \( 10^{15} \), far past what floating point and any learning rate can handle, and the gradients grow the same way on the backward pass.
+        </p>
+        <p class="lead">
+          One fix is to scale the sum, \( h \leftarrow (h + F(h))/\sqrt{2} \). The one ResNets use is <b>batch normalization</b> at the start of each branch. For one channel and a batch \( \mathcal{B} \) of values \( h_i \), BatchNorm computes the batch mean \( m \) and standard deviation \( s \), standardizes, and then applies a learned scale \( \gamma \) and shift \( \delta \):
+        </p>
+        <div class="math-center">
+          $$ m = \frac{1}{|\mathcal{B}|}\sum_{i \in \mathcal{B}} h_i, \qquad s = \sqrt{\frac{1}{|\mathcal{B}|}\sum_{i \in \mathcal{B}} (h_i - m)^2}, \qquad h_i \leftarrow \gamma\,\frac{h_i - m}{s + \epsilon} + \delta, $$
+        </div>
+        <p class="lead">
+          where \( \epsilon \) (about \( 10^{-5} \)) prevents a division by zero. In a convolutional layer the statistics are taken over the batch and over all positions of the channel, so each channel has one \( \gamma \) and one \( \delta \). At test time the mean and standard deviation collected during training are used instead of the batch's. (The Normalization chapter covers it in full.) With \( \gamma = 1 \), \( \delta = 0 \) at the start, whatever enters the branch is rescaled to variance 1, so the branch adds exactly one unit of variance: after \( k \) blocks the variance is about \( k + 1 \) instead of \( 2^k \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Activation variance through 30 residual blocks at initialization, measured by running 64 random inputs through blocks of 96 ReLU units with He-initialized weights.</p>
+          <div class="viz-row one"><div id="vrPlot" style="min-height:380px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="vrOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: BatchNorm on a batch of four</p>
+          <p class="lead">One channel's values across a batch: \( (2, 4, 6, 8) \). Mean \( m = 20/4 = 5 \); deviations \( (-3, -1, 1, 3) \); variance \( (9 + 1 + 1 + 9)/4 = 5 \), so \( s = \sqrt{5} = 2.236 \). Standardized: \( (-1.342, -0.447, 0.447, 1.342) \), mean 0, variance 1. With learned \( \gamma = 2 \), \( \delta = 1 \): \( (-1.683, 0.106, 1.894, 3.683) \).</p>
+          <p class="lead">Double every weight feeding this channel and the values become \( (4, 8, 12, 16) \); \( m \) and \( s \) double too and the output is unchanged. That is why BatchNorm makes the scale of the weights irrelevant and allows larger learning rates.</p>
+        </div>
+        <p class="lead">
+          Linear growth has a useful side effect. Block \( k \) adds one unit of variance to the \( k \) already there, so at initialization later blocks change the signal relatively little and the network starts out effectively shallow, close to the identity. As training proceeds it can raise the \( \gamma \)'s of the blocks it needs. Later architectures made this explicit: Fixup and SkipInit initialize the last layer of each branch to zero, and ConvNeXt multiplies each branch by a learned "layer scale" starting at \( 10^{-6} \).
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="resnet" class="section has-note">
+        <h1>ResNet (2015)</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Basic block: two 3×3 convolutions + skip</li>
+            <li>Bottleneck: 1×1 reduce, 3×3, 1×1 expand</li>
+            <li>Stride-2 stages halve the map and double the channels</li>
+            <li>ResNet-152: 3.57% top-5 error, won ILSVRC 2015</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The ResNet paper of He, Zhang, Ren and Sun turned the idea into a family of networks that won every track of the 2015 ImageNet and COCO competitions. The body is built from two kinds of block. The <b>basic block</b> is two 3×3 convolutions, each followed by BatchNorm, with a ReLU between them and after the addition. The <b>bottleneck block</b> uses three convolutions: a 1×1 that reduces the channels by 4, a 3×3 on the reduced map, and a 1×1 that expands back, so that the expensive 3×3 runs on a quarter of the channels.
+        </p>
+        <svg class="diagram" viewBox="0 0 680 300" role="img" aria-label="Basic and bottleneck residual blocks"><defs><marker id="arb" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#94a3b8" /></marker></defs><g font-family="Inter, sans-serif" font-size="12.5" text-anchor="middle" fill="currentColor"><text x="162.0" y="18" font-weight="700" font-size="13.5">basic block (ResNet-18/34)</text><text x="148.0" y="282" opacity=".8">x, 64 channels</text><path d="M148.0,260 V248" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arb)"/><rect x="48.19999999999999" y="214" width="199.60000000000002" height="32" rx="6" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8"/><text x="148.0" y="234">3×3 conv, 64 · BN · ReLU</text><path d="M148.0,214 V202" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arb)"/><rect x="61.75" y="168" width="172.5" height="32" rx="6" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8"/><text x="148.0" y="188">3×3 conv, 64 · BN</text><path d="M148.0,168 V148" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arb)"/><circle cx="148.0" cy="138" r="10" fill="none" stroke="#4ade80" stroke-width="2"/><text x="148.0" y="143" font-size="15" fill="#4ade80">+</text><path d="M148.0,264 H273.8 V138 H160.0" fill="none" stroke="#4ade80" stroke-width="2" marker-end="url(#arb)"/><text x="285.8" y="199.0" font-size="11" fill="#4ade80" text-anchor="middle" transform="rotate(90 285.8 199.0)">identity</text><path d="M148.0,128 V114" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arb)"/><text x="486.0" y="18" font-weight="700" font-size="13.5">bottleneck block (ResNet-50/101/152)</text><text x="472.0" y="282" opacity=".8">x, 256 channels</text><path d="M472.0,260 V248" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arb)"/><rect x="372.2" y="214" width="199.60000000000002" height="32" rx="6" fill="#a78bfa" fill-opacity="0.25" stroke="#a78bfa"/><text x="472.0" y="234">1×1 conv, 64 · BN · ReLU</text><path d="M472.0,214 V202" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arb)"/><rect x="372.2" y="168" width="199.60000000000002" height="32" rx="6" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8"/><text x="472.0" y="188">3×3 conv, 64 · BN · ReLU</text><path d="M472.0,168 V156" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arb)"/><rect x="385.75" y="122" width="172.5" height="32" rx="6" fill="#a78bfa" fill-opacity="0.25" stroke="#a78bfa"/><text x="472.0" y="142">1×1 conv, 256 · BN</text><path d="M472.0,122 V102" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arb)"/><circle cx="472.0" cy="92" r="10" fill="none" stroke="#4ade80" stroke-width="2"/><text x="472.0" y="97" font-size="15" fill="#4ade80">+</text><path d="M472.0,264 H597.8 V92 H484.0" fill="none" stroke="#4ade80" stroke-width="2" marker-end="url(#arb)"/><text x="609.8" y="176.0" font-size="11" fill="#4ade80" text-anchor="middle" transform="rotate(90 609.8 176.0)">identity</text><path d="M472.0,82 V68" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arb)"/></g></svg>
+        <p class="viz-caption" style="text-align: center; margin-top: 6px">The two ResNet blocks. After the addition a ReLU is applied (in the original design).</p>
+        <div class="worked">
+          <p class="wt">By hand: what the bottleneck saves</p>
+          <p class="lead">A basic block on 256 channels has \( 2 \times 3^2 \times 256^2 = 1{,}179{,}648 \) weights. The bottleneck block on 256 channels has \( 256 \times 64 + 3^2 \times 64^2 + 64 \times 256 \) \( = 16{,}384 + 36{,}864 + 16{,}384 \) \( = 69{,}632 \): seventeen times fewer, and slightly fewer than a basic block on only 64 channels (\( 2 \times 9 \times 64^2 = 73{,}728 \)). So for the same cost, bottlenecks let the network be three times deeper and keep four times wider representations between blocks.</p>
+        </div>
+        <p class="lead">
+          The overall layout follows VGG: a stem, four stages whose maps are 56, 28, 14 and 7 pixels across, and a head. The stem is a 7×7 convolution with stride 2 and a 3×3 max pool with stride 2, taking 224×224 down to 56×56. The first block of each later stage has stride 2, halving the map while the channels double, so every stage costs roughly the same computation. There the skip cannot be the identity, because the shapes differ; it becomes a <b>projection</b>, a 1×1 convolution with stride 2 (the paper's "option B"; padding the extra channels with zeros, "option A", is slightly worse). The head is global average pooling and one fully connected layer, as in GoogLeNet.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">ResNet, stage by stage. Pick a depth; the table counts every weight (convolutions, BatchNorm's γ and δ, projections and the classifier).</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">depth</span><button class="pill-btn" data-rnd="18">18</button><button class="pill-btn" data-rnd="34">34</button><button class="pill-btn active" data-rnd="50">50</button><button class="pill-btn" data-rnd="101">101</button><button class="pill-btn" data-rnd="152">152</button></span><button class="pill-btn" id="rnNext">Next stage ▶</button></div>
+          <svg class="svgfig" id="rnSvg" viewBox="0 0 640 220" style="max-width: 720px"></svg>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>stage</th><th>layers</th><th>output</th><th>parameters</th></tr></thead><tbody id="rnTab"></tbody></table></div>
+          <p class="viz-caption below"><span class="readout" id="rnOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: one projection shortcut</p>
+          <p class="lead">The first block of conv3_x in ResNet-50 receives 56 × 56 × 256 and must output 28 × 28 × 512. Its projection is a 1×1 convolution from 256 to 512 channels with stride 2: \( 256 \times 512 = 131{,}072 \) weights plus 1,024 for its BatchNorm, applied at \( 28 \times 28 = 784 \) positions, \( 102.8 \) million multiply-adds. There are only four projections in the whole network (one per stage, the first because 64 ≠ 256), so they add little.</p>
+        </div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>network</th><th>blocks per stage</th><th>parameters</th><th>multiply-adds</th><th>top-1 error</th><th>top-5 error</th></tr></thead><tbody><tr><td>plain-34</td><td>—</td><td>21.8 M</td><td>3.6 G</td><td>28.54%</td><td>10.02%</td></tr><tr><td>ResNet-34 (option A)</td><td>3, 4, 6, 3 (basic)</td><td>21.8 M</td><td>3.6 G</td><td>25.03%</td><td>7.76%</td></tr><tr><td>ResNet-50</td><td>3, 4, 6, 3 (bottleneck)</td><td>25.6 M</td><td>3.8 G</td><td>22.85%</td><td>6.71%</td></tr><tr><td>ResNet-101</td><td>3, 4, 23, 3</td><td>44.5 M</td><td>7.6 G</td><td>21.75%</td><td>6.05%</td></tr><tr><td>ResNet-152</td><td>3, 8, 36, 3</td><td>60.2 M</td><td>11.3 G</td><td>21.43%</td><td>5.71%</td></tr></tbody></table></div>
+        <p class="lead">
+          (ImageNet validation error with 10-crop testing, as reported in the paper; multiply-adds per 224 × 224 image.) The same 34 layers that degraded as a plain network gained 3.5 points of top-1 with skips, and from there accuracy kept improving with depth up to 152 layers, with ResNet-152 still cheaper than VGG-16's 15.5 billion multiply-adds. An ensemble reached 3.57% top-5 error on the test set, below the roughly 5% estimated for a trained human annotator. On CIFAR-10 a 110-layer ResNet reached 6.43% error, and even a 1,202-layer one trained without difficulty, though at 7.93% it overfit the small dataset.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="refine" class="section has-note">
+        <h1>Refinements: Pre-activation and ResNeXt</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Pre-activation: BN → ReLU → conv inside the branch</li>
+            <li>Then the skip path is a pure identity end to end</li>
+            <li>ResNeXt: split the 3×3 into 32 parallel groups</li>
+            <li>Cardinality is a third dimension besides depth and width</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          In the original block a ReLU follows the addition, so the signal passing along the skips is clipped at every block and the clean identity path of the derivation above is not quite there. A year later the same authors moved BatchNorm and ReLU to the start of the branch: <b>pre-activation</b> blocks compute \( h + F(h) \) with \( F = \) conv ∘ ReLU ∘ BN ∘ conv ∘ ReLU ∘ BN, and nothing at all is applied after the sum. Then
+        </p>
+        <div class="math-center">
+          $$ h_L = h_\ell + \sum_{k=\ell+1}^{L} F_k(h_{k-1}) \quad\text{for any } \ell < L, \qquad \frac{\partial \mathcal{L}}{\partial h_\ell} = \frac{\partial \mathcal{L}}{\partial h_L}\Big(I + \frac{\partial}{\partial h_\ell}\sum_{k=\ell+1}^{L} F_k\Big), $$
+        </div>
+        <p class="lead">
+          where \( \mathcal{L} \) is the loss: every block receives the loss gradient \( \partial\mathcal{L}/\partial h_L \) directly, undiminished by any chain of Jacobians. Pre-activation ResNets trained well at 1,001 layers on CIFAR (4.62% error) and gave ResNet-200 on ImageNet. The same ordering, normalization first inside the branch and an untouched skip, is the "pre-norm" used by every modern transformer.
+        </p>
+        <p class="lead">
+          <b>ResNeXt</b> (Xie et al., 2017) changed the inside of the bottleneck instead. Its 3×3 convolution is split into \( G \) groups (the grouped convolution of the Convolution Variants page): a ResNeXt-50 "32×4d" block reduces 256 channels to 128, splits them into 32 groups of 4, convolves each group separately, and expands back. A grouped 3×3 on 128 channels in 32 groups has \( 9 \times 128 \times 4 = 4{,}608 \) weights instead of \( 9 \times 128^2 = 147{,}456 \), so the block can be wider for the same cost. The paper calls the number of groups the <b>cardinality</b> and found that raising it helped more than more depth or width: ResNeXt-50 (25.0 M parameters, 4.2 G multiply-adds) came within 0.2 points of ResNet-101 (22.2% against 22.0% top-1 error) at about half its computation. Taken to the extreme of one channel per group, grouping becomes the depthwise convolution of MobileNet and ConvNeXt.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="densenet" class="section has-note">
+        <h1>DenseNet (2017): Concatenate Instead of Add</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Each layer sees the outputs of all earlier layers</li>
+            <li>Concatenation, not addition: x_ℓ = H_ℓ([x₀, …, x_{ℓ−1}])</li>
+            <li>Each layer adds only k channels (growth rate)</li>
+            <li>Transition layers compress and downsample between blocks</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A residual block adds \( F(h) \) to \( h \), so after the addition the network can no longer tell the two apart. DenseNet keeps them apart by <b>concatenating</b> along the channel axis. Inside a dense block, layer \( \ell \) receives the feature maps of all previous layers, stacked:
+        </p>
+        <div class="math-center">
+          $$ x_\ell = H_\ell\big([x_0, x_1, \ldots, x_{\ell-1}]\big), $$
+        </div>
+        <p class="lead">
+          where \( [\cdot] \) is concatenation and \( H_\ell \) is BN, ReLU, 1×1 convolution to \( 4k \) channels, BN, ReLU, 3×3 convolution to \( k \) channels. Every layer adds only \( k \) new channels, the <b>growth rate</b> (\( k = 32 \) in DenseNet-121), so layer \( \ell \) reads \( k_0 + k(\ell - 1) \) channels, where \( k_0 \) is the block's input. An \( L \)-layer block has \( L(L+1)/2 \) direct connections, since layer \( \ell \) connects to all \( \ell \) that came before it.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Growing a dense block: 64 input channels, growth rate 32, six layers (the first block of DenseNet-121), then a transition.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="dnNext">Add layer ▶</button></div>
+          <svg class="svgfig" id="dnSvg" viewBox="0 0 760 235" style="max-width: 800px"></svg>
+          <p class="viz-caption below"><span class="readout" id="dnOut"></span></p>
+        </div>
+        <p class="lead">
+          Concatenation only works while the maps have the same size, so between dense blocks a <b>transition layer</b> (BN, a 1×1 convolution that keeps a fraction \( \theta = 0.5 \) of the channels, and 2×2 average pooling) starts a new chain at half the resolution. DenseNet-121 has four blocks of 6, 12, 24 and 16 layers.
+        </p>
+        <div class="worked">
+          <p class="wt">By hand: the channels and weights of one dense layer</p>
+          <p class="lead">Layer 6 of the first block reads \( 64 + 5 \times 32 = 224 \) channels. Its 1×1 convolution to \( 4k = 128 \) channels has \( 224 \times 128 = 28{,}672 \) weights, its 3×3 convolution from 128 to 32 has \( 9 \times 128 \times 32 = 36{,}864 \). Without the 1×1 bottleneck the 3×3 would act on all 224 channels: \( 9 \times 224 \times 32 = 64{,}512 \), and this cost would keep climbing with every layer. The block ends with \( 64 + 6 \times 32 = 256 \) channels and the transition keeps 128.</p>
+        </div>
+        <p class="lead">
+          Because every layer can read every earlier feature directly, no layer has to relearn or carry forward what an earlier one computed, and each stays thin. DenseNet-121 has only 8.0 million parameters against ResNet-50's 25.6 million, at 25.0% top-1 error (single crop); DenseNet-201, with 20 million, matched ResNet-101 with 44.5 million. The price is memory: the concatenated inputs grow quadratically with block length, so dense blocks are slow to train and memory-hungry on GPUs, which limited their adoption.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="senet" class="section has-note">
+        <h1>Squeeze-and-Excitation (2018): Reweighting Channels</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Squeeze: average each channel to one number</li>
+            <li>Excite: a tiny 2-layer network outputs a weight per channel</li>
+            <li>Scale: multiply each channel by its weight</li>
+            <li>+10% parameters, +0.3% compute, −1.5 points error</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A convolution combines channels with fixed weights, the same for every image. SENet adds a cheap mechanism that lets the network decide, per image, how much each channel matters. Given a block's output \( u \) with \( C \) channels of size \( H \times W \):
+        </p>
+        <div class="math-center">
+          $$ z_c = \frac{1}{HW}\sum_{i=1}^{H}\sum_{j=1}^{W} u_c(i, j), \qquad s = \sigma\big(W_2\,\mathrm{ReLU}(W_1 z)\big), \qquad \tilde{u}_c = s_c\,u_c . $$
+        </div>
+        <p class="lead">
+          The <b>squeeze</b> is global average pooling: \( z \in \mathbb{R}^C \) summarizes each channel over the whole image, something a 3×3 convolution cannot see. The <b>excitation</b> is a two-layer network: \( W_1 \) maps \( C \) to \( C/r \) numbers (the reduction ratio \( r = 16 \) keeps it small), ReLU, then \( W_2 \) maps back to \( C \), and the sigmoid \( \sigma(a) = 1/(1 + e^{-a}) \) turns each into a gate \( s_c \) between 0 and 1. The <b>scale</b> multiplies every channel by its gate. It is a form of attention, over channels instead of positions.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Squeeze and excitation on four channels with reduction ratio 2 and small hand-picked weights W₁ = [[1, 0, 1, 0], [0, 1, 0, −1]], W₂ = [[2, 0], [0, 2], [−1, 1], [1, −1]].</p>
+          <div class="ctrl-row"><button class="pill-btn" id="seNext">Next step ▶</button></div>
+          <svg class="svgfig" id="seSvg" viewBox="0 0 600 280" style="max-width: 700px"></svg>
+          <p class="viz-caption below"><span class="readout" id="seOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: what an SE module costs</p>
+          <p class="lead">At \( C = 256 \), \( r = 16 \): \( W_1 \) has \( 256 \times 16 = 4{,}096 \) weights and \( W_2 \) another 4,096, so \( 2C^2/r = 8{,}192 \), under 12% of the 69,632 in the bottleneck it is attached to; the computation is two tiny matrix products per image. Summed over ResNet-50's 16 blocks, \( \tfrac{2}{16}(3 \cdot 256^2 + 4 \cdot 512^2 + 6 \cdot 1024^2 + 3 \cdot 2048^2) \) \( = 2.51 \) million parameters, 10% more, for 3.87 instead of 3.86 billion multiply-adds.</p>
+        </div>
+        <p class="lead">
+          The SE module slots into a residual block's branch just before the addition. SE-ResNet-50 cut top-1 error from 24.8% to 23.3% in the authors' own training, nearly matching ResNet-101 at half the computation, and an SE network won the last ImageNet classification challenge in 2017 with 2.25% top-5 error. SE modules became a standard part of later efficient networks, including MobileNetV3 and EfficientNet.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="mobilenet" class="section has-note">
+        <h1>MobileNet (2017–2018): Networks for Phones</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Depthwise separable conv: 8–9× cheaper than a 3×3 conv</li>
+            <li>MobileNetV2: inverted residual, narrow → wide → narrow</li>
+            <li>Linear bottleneck: no ReLU in the narrow layers</li>
+            <li>3.4 M parameters, 300 M multiply-adds, 72% top-1</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          ResNet-50's 4 billion multiply-adds per image are too many for a phone. MobileNetV1 replaced every 3×3 convolution with a <b>depthwise separable</b> one (Convolution Variants page): a 3×3 <b>depthwise</b> convolution that filters each channel on its own, followed by a 1×1 <b>pointwise</b> convolution that mixes channels. For kernel size \( k \), \( M \) input and \( N \) output channels, the cost relative to an ordinary convolution is
+        </p>
+        <div class="math-center">
+          $$ \frac{k^2 M + MN}{k^2 M N} = \frac{1}{N} + \frac{1}{k^2}, \qquad \text{for } k = 3,\; N = 256: \; \frac{1}{256} + \frac{1}{9} = 0.115, $$
+        </div>
+        <p class="lead">
+          about 8.7 times cheaper. MobileNetV1 reached 70.6% top-1 with 4.2 million parameters and 575 million multiply-adds, close to VGG-16's 71.5% at 1/27 of the computation.
+        </p>
+        <p class="lead">
+          <b>MobileNetV2</b> added residual connections, but upside down. A ResNet bottleneck goes wide → narrow → wide and puts the skip between the wide ends. The <b>inverted residual</b> block goes narrow → wide → narrow: a 1×1 convolution expands \( d' \) channels by a factor \( t = 6 \), a 3×3 depthwise convolution filters the wide tensor (cheap, since depthwise cost grows only linearly with channels), and a 1×1 convolution projects back down to \( d'' \) channels. The skip connects the narrow ends, so the tensors that are stored between blocks stay small.
+        </p>
+        <svg class="diagram" viewBox="0 0 680 300" role="img" aria-label="ResNet bottleneck versus MobileNetV2 inverted residual"><defs><marker id="arm" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#94a3b8" /></marker></defs><g font-family="Inter, sans-serif" font-size="12.5" text-anchor="middle" fill="currentColor"><text x="162.0" y="18" font-weight="700" font-size="13.5">ResNet bottleneck</text><text x="148.0" y="282" opacity=".8">x, 256 ch (wide)</text><path d="M148.0,260 V248" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arm)"/><rect x="63.0" y="214" width="170.0" height="32" rx="6" fill="#a78bfa" fill-opacity="0.25" stroke="#a78bfa"/><text x="148.0" y="234">1×1 conv → 64 · ReLU</text><path d="M148.0,214 V202" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arm)"/><rect x="66.7" y="168" width="162.6" height="32" rx="6" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8"/><text x="148.0" y="188">3×3 conv, 64 · ReLU</text><path d="M148.0,168 V156" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arm)"/><rect x="50.5" y="122" width="195.0" height="32" rx="6" fill="#a78bfa" fill-opacity="0.25" stroke="#a78bfa"/><text x="148.0" y="142">1×1 conv → 256</text><path d="M148.0,122 V102" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arm)"/><circle cx="148.0" cy="92" r="10" fill="none" stroke="#4ade80" stroke-width="2"/><text x="148.0" y="97" font-size="15" fill="#4ade80">+</text><path d="M148.0,264 H271.5 V92 H160.0" fill="none" stroke="#4ade80" stroke-width="2" marker-end="url(#arm)"/><text x="283.5" y="176.0" font-size="11" fill="#4ade80" text-anchor="middle" transform="rotate(90 283.5 176.0)">identity</text><path d="M148.0,82 V68" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arm)"/><text x="486.0" y="18" font-weight="700" font-size="13.5">MobileNetV2 inverted residual</text><text x="472.0" y="282" opacity=".8">x, 24 ch (narrow)</text><path d="M472.0,260 V248" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arm)"/><rect x="374.5" y="214" width="195.0" height="32" rx="6" fill="#a78bfa" fill-opacity="0.25" stroke="#a78bfa"/><text x="472.0" y="234">1×1 conv → 144 · ReLU6</text><path d="M472.0,214 V202" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arm)"/><rect x="364.8" y="168" width="214.4" height="32" rx="6" fill="#f472b6" fill-opacity="0.25" stroke="#f472b6"/><text x="472.0" y="188">3×3 depthwise, 144 · ReLU6</text><path d="M472.0,168 V156" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arm)"/><rect x="379.6" y="122" width="184.8" height="32" rx="6" fill="#a78bfa" fill-opacity="0.25" stroke="#a78bfa"/><text x="472.0" y="142">1×1 conv → 24 · linear</text><path d="M472.0,122 V102" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arm)"/><circle cx="472.0" cy="92" r="10" fill="none" stroke="#4ade80" stroke-width="2"/><text x="472.0" y="97" font-size="15" fill="#4ade80">+</text><path d="M472.0,264 H605.2 V92 H484.0" fill="none" stroke="#4ade80" stroke-width="2" marker-end="url(#arm)"/><text x="617.2" y="176.0" font-size="11" fill="#4ade80" text-anchor="middle" transform="rotate(90 617.2 176.0)">identity</text><path d="M472.0,82 V68" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arm)"/></g></svg>
+        <p class="viz-caption" style="text-align: center; margin-top: 6px">Box width suggests the number of channels. ReLU6 is min(max(0, x), 6), which behaves well in low-precision arithmetic.</p>
+        <p class="lead">
+          Note the last layer: the projection to the narrow tensor has <b>no activation</b>, a <b>linear bottleneck</b>. The paper's argument is that a ReLU is harmless in many dimensions but destroys information in few. ReLU sets every negative coordinate to zero, and in a low-dimensional space a large part of the data falls on the negative side of some coordinate and is flattened onto a face of the positive orthant. In a high-dimensional space each point has many positive coordinates left and can still be recovered. The figure runs a version of the paper's own experiment.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">A 2-D spiral is embedded in n dimensions by a random n × 2 matrix T and passed through ReLU. Each point is then recovered by least squares from the coordinates ReLU left positive, which needs at least two of them.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">dimensions n</span><button class="pill-btn active" data-mfn="2">2</button><button class="pill-btn" data-mfn="3">3</button><button class="pill-btn" data-mfn="5">5</button><button class="pill-btn" data-mfn="15">15</button><button class="pill-btn" data-mfn="30">30</button></span></div>
+          <div class="viz-row one"><div id="mfPlot" style="min-height:360px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="mfOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: the cost of one inverted residual block</p>
+          <p class="lead">The block's multiply-adds are \( h \cdot w \cdot d' \cdot t\,(d' + k^2 + d'') \): expansion \( h w \cdot d' \cdot t d' \), depthwise \( h w \cdot t d' \cdot k^2 \), projection \( h w \cdot t d' \cdot d'' \). At \( 56 \times 56 \) with \( d' = d'' = 24 \), \( t = 6 \), \( k = 3 \): \( 3{,}136 \times 24 \times 6 \times (24 + 9 + 24) \) \( = 3{,}136 \times 144 \times 57 \) \( = 25.7 \) million. A ResNet basic block at that resolution with 64 channels costs \( 3{,}136 \times 73{,}728 = 231 \) million, nine times more.</p>
+        </div>
+        <p class="lead">
+          MobileNetV2 reached 72.0% top-1 with 3.4 million parameters and 300 million multiply-adds, 75 ms per image on a 2016 phone CPU. Its inverted residual block, called MBConv, became the building block of the architectures found by neural architecture search, including MobileNetV3 and EfficientNet.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="efficientnet" class="section has-note">
+        <h1>EfficientNet (2019): Scaling All Three Dimensions</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A network can grow in depth, width or input resolution</li>
+            <li>Each alone saturates quickly</li>
+            <li>Compound scaling: d = 1.2^φ, w = 1.1^φ, r = 1.15^φ</li>
+            <li>B0 → B7: 77.1% → 84.3%, 8.4× smaller than the previous best</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Given a good small network and more compute, how should it grow? Earlier work made it deeper (ResNet-18 → 152), wider (Wide ResNets) or fed it larger images. EfficientNet's authors scaled each dimension alone and found each gives diminishing returns: past a point, a deeper network without more channels or pixels has nothing more to extract, a wider one without depth can't combine features, and a larger image without a larger receptive field can't use its detail. They should grow together.
+        </p>
+        <p class="lead">
+          Their <b>compound scaling</b> rule uses one coefficient \( \phi \) for all three:
+        </p>
+        <div class="math-center">
+          $$ \text{depth} \times \alpha^{\phi}, \qquad \text{width} \times \beta^{\phi}, \qquad \text{resolution} \times \gamma^{\phi}, \qquad \text{with } \alpha \cdot \beta^2 \cdot \gamma^2 \approx 2 . $$
+        </div>
+        <p class="lead">
+          Why squares? The multiply-adds of a convolution are \( H W k^2 C_{\text{in}} C_{\text{out}} \). Doubling the depth doubles the number of layers, so the cost grows like \( \alpha \). Multiplying the width by \( \beta \) multiplies both \( C_{\text{in}} \) and \( C_{\text{out}} \), so the cost grows like \( \beta^2 \). Multiplying the image side by \( \gamma \) multiplies both \( H \) and \( W \): \( \gamma^2 \). The constraint therefore makes each step of \( \phi \) double the computation. A small grid search on the base network found \( \alpha = 1.2 \), \( \beta = 1.1 \), \( \gamma = 1.15 \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Compound scaling: move φ and see how depth, width and resolution grow together.</p>
+          <div class="slider-row"><label for="efS">φ = <b id="efSv"></b></label><input type="range" id="efS" min="0" max="7" step="1" value="1" /></div>
+          <svg class="svgfig" id="efSvg" viewBox="0 0 640 180" style="max-width: 700px"></svg>
+          <p class="viz-caption below"><span class="readout" id="efOut"></span></p>
+        </div>
+        <div class="worked">
+          <p class="wt">By hand: one compound step</p>
+          <p class="lead">At \( \phi = 1 \): depth \( \times 1.2 \), width \( \times 1.1 \), resolution \( \times 1.15 \) (224 → 258 pixels). Cost factor \( 1.2 \times 1.1^2 \times 1.15^2 \) \( = 1.2 \times 1.21 \times 1.3225 \) \( = 1.920 \), close to 2. Spending the same factor on depth alone would mean 1.92 times the layers, on width alone \( \sqrt{1.92} = 1.39 \) times the channels.</p>
+        </div>
+        <p class="lead">
+          The base network, <b>EfficientNet-B0</b>, was itself found by neural architecture search, optimizing accuracy and computation together: a stem convolution and seven stages of MBConv blocks (MobileNetV2's inverted residual, with squeeze-and-excitation and the smooth SiLU activation \( x\,\sigma(x) \)), with 3×3 or 5×5 depthwise kernels. B0 has 5.3 million parameters and 0.39 billion multiply-adds and reaches 77.1% top-1, more than ResNet-50 with a fifth of the parameters and a tenth of the computation. Scaling it gives B1 to B7; B7 (66 million parameters, 600 × 600 input) reached 84.3%, equaling the previous best model, GPipe, which had 557 million parameters. The catch, visible in practice, is that multiply-adds are not speed: depthwise convolutions and large inputs use GPUs poorly, so EfficientNets are often slower to train and run than their multiply-add counts suggest.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="convnext" class="section has-note">
+        <h1>ConvNeXt (2022): A ConvNet for the 2020s</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Vision transformers overtook CNNs around 2021</li>
+            <li>ConvNeXt modernizes ResNet-50 one change at a time</li>
+            <li>Each change copies a design choice from Swin</li>
+            <li>Pure convolutions reach 82.1%, above Swin-T</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          By 2021 vision transformers (Vision Transformers chapter), and Swin in particular, had overtaken CNNs. Was attention the reason, or the many other things that came with it: training recipes, block design, layer layouts? ConvNeXt answered by starting from ResNet-50 and changing it, one decision at a time, towards the design of Swin-T, keeping only convolutions and measuring each step at matched computation.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">The modernization roadmap: ImageNet top-1 accuracy (line) and computation (bars) after each change, from the paper's ablation.</p>
+          <div class="ctrl-row"><button class="pill-btn" id="cxNext">Next change ▶</button><button class="pill-btn" id="cxAll">Show all</button></div>
+          <div class="viz-row one"><div id="cxPlot" style="min-height:430px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="cxOut"></span></p>
+        </div>
+        <p class="lead">
+          Three lessons come out of the roadmap. A third of the gain, 2.7 points, came from training alone, with no change to the network: much of the gap between 2015 CNNs and 2021 transformers was the recipe (300 epochs of AdamW with heavy augmentation, stochastic depth and label smoothing), and any comparison of architectures has to hold it fixed. Large kernels matter: a 7×7 depthwise convolution gives each block a wide view of space, as a local attention window does. And the rest is detail that transformers got right, fewer activations and normalizations, LayerNorm, separate downsampling.
+        </p>
+        <svg class="diagram" viewBox="0 0 680 300" role="img" aria-label="ResNet bottleneck versus ConvNeXt block"><defs><marker id="arc" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#94a3b8" /></marker></defs><g font-family="Inter, sans-serif" font-size="12.5" text-anchor="middle" fill="currentColor"><text x="162.0" y="18" font-weight="700" font-size="13.5">ResNet-50 bottleneck</text><text x="148.0" y="282" opacity=".8">x, 256 ch</text><path d="M148.0,260 V248" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arc)"/><rect x="44.5" y="214" width="207.0" height="32" rx="6" fill="#a78bfa" fill-opacity="0.25" stroke="#a78bfa"/><text x="148.0" y="234">1×1 conv → 64 · BN · ReLU</text><path d="M148.0,214 V202" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arc)"/><rect x="48.19999999999999" y="168" width="199.60000000000002" height="32" rx="6" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8"/><text x="148.0" y="188">3×3 conv, 64 · BN · ReLU</text><path d="M148.0,168 V156" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arc)"/><rect x="65.5" y="122" width="165.0" height="32" rx="6" fill="#a78bfa" fill-opacity="0.25" stroke="#a78bfa"/><text x="148.0" y="142">1×1 conv → 256 · BN</text><path d="M148.0,122 V102" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arc)"/><circle cx="148.0" cy="92" r="10" fill="none" stroke="#4ade80" stroke-width="2"/><text x="148.0" y="97" font-size="15" fill="#4ade80">+</text><path d="M148.0,264 H277.5 V92 H160.0" fill="none" stroke="#4ade80" stroke-width="2" marker-end="url(#arc)"/><text x="289.5" y="176.0" font-size="11" fill="#4ade80" text-anchor="middle" transform="rotate(90 289.5 176.0)">identity (then ReLU)</text><path d="M148.0,82 V68" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arc)"/><text x="486.0" y="18" font-weight="700" font-size="13.5">ConvNeXt block</text><text x="472.0" y="282" opacity=".8">x, 96 ch</text><path d="M472.0,260 V248" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arc)"/><rect x="379.6" y="214" width="184.8" height="32" rx="6" fill="#f472b6" fill-opacity="0.25" stroke="#f472b6"/><text x="472.0" y="234">7×7 depthwise, 96 · LN</text><path d="M472.0,214 V202" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arc)"/><rect x="378.25" y="168" width="187.5" height="32" rx="6" fill="#a78bfa" fill-opacity="0.25" stroke="#a78bfa"/><text x="472.0" y="188">1×1 conv → 384 · GELU</text><path d="M472.0,168 V156" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arc)"/><rect x="361.1" y="122" width="221.8" height="32" rx="6" fill="#a78bfa" fill-opacity="0.25" stroke="#a78bfa"/><text x="472.0" y="142">1×1 conv → 96 · layer scale</text><path d="M472.0,122 V102" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arc)"/><circle cx="472.0" cy="92" r="10" fill="none" stroke="#4ade80" stroke-width="2"/><text x="472.0" y="97" font-size="15" fill="#4ade80">+</text><path d="M472.0,264 H608.9 V92 H484.0" fill="none" stroke="#4ade80" stroke-width="2" marker-end="url(#arc)"/><text x="620.9" y="176.0" font-size="11" fill="#4ade80" text-anchor="middle" transform="rotate(90 620.9 176.0)">identity</text><path d="M472.0,82 V68" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arc)"/></g></svg>
+        <p class="viz-caption" style="text-align: center; margin-top: 6px">The block ConvNeXt ends with: one depthwise convolution for space, an inverted-bottleneck MLP for channels, one normalization and one activation.</p>
+        <div class="worked">
+          <p class="wt">By hand: the weights of one ConvNeXt-T block</p>
+          <p class="lead">At \( C = 96 \): the 7×7 depthwise convolution has \( 49 \times 96 + 96 = 4{,}800 \) weights and biases; LayerNorm \( 2 \times 96 = 192 \); the expansion to \( 4C = 384 \), \( 96 \times 384 + 384 = 37{,}248 \); the projection back, \( 384 \times 96 + 96 = 36{,}960 \); layer scale 96. Total \( 79{,}296 \), of which 94% are in the two 1×1 layers. Spatial mixing is almost free; channel mixing is where the weights are, exactly as in a transformer block, where the MLP holds two thirds of the parameters.</p>
+        </div>
+        <p class="lead">
+          ConvNeXt-T has 28.6 million parameters, 4.5 billion multiply-adds and 82.1% top-1, against Swin-T's 81.3% at the same size, and the larger versions kept pace with Swin up to pretraining on ImageNet-22K. The conclusion is not that convolutions beat attention but that at this scale the gap came from everything around the core operation. For images, where locality is a strong prior, a well-designed CNN remains competitive, fast and simple to deploy, and ConvNeXt-style backbones are widely used for detection and segmentation.
+        </p>
+
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="compare" class="section has-note">
+        <h1>Side by Side: Accuracy per Unit of Compute</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>ResNets: accuracy climbs with depth at moderate cost</li>
+            <li>MobileNet and EfficientNet: most accuracy per operation</li>
+            <li>ConvNeXt matches transformers at the same size</li>
+            <li>Recipes differ between papers: compare trends, not decimals</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Every network of this chapter on one chart. The horizontal axis is computation (or parameters) on a log scale, the vertical axis ImageNet top-1 accuracy, so up and to the left is better. ResNets trace the path of depth, EfficientNets the path of compound scaling, ConvNeXt and Swin sit together at the right.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">ImageNet-1K top-1 accuracy at a single crop, as reported in each model's paper or by torchvision's reference weights. Hover for values.</p>
+          <div class="ctrl-row"><span class="pill-group"><span class="lbl">horizontal axis</span><button class="pill-btn active" data-cmx="flops">multiply-adds</button><button class="pill-btn" data-cmx="params">parameters</button></span></div>
+          <div class="viz-row one"><div id="cmpPlot" style="min-height:520px"></div></div>
+        </div>
+        <p class="lead">
+          Two cautions make the chart fairer. The numbers come from different training recipes, the very thing ConvNeXt showed to be worth almost 3 points, so small differences between families mean little; ResNet-50 trained with a modern recipe reaches about 80.4%. And neither axis is time: MobileNets and EfficientNets save multiply-adds with depthwise convolutions that run at low hardware efficiency, while a ResNet's dense 3×3 convolutions keep a GPU busy, so on a GPU a ResNet-50 is often faster than an EfficientNet with a tenth of its operations. The Hardware for AI chapters return to why.
+        </p>
+        <div class="exercises">
+          <p class="lead"><b>Check yourself</b></p>
+          <details><summary>A residual block has \( F(h) = w h \) with \( w = -1 \). What does it compute, and why is this bad?</summary>
+            <p>\( h + (-1)h = 0 \): it outputs zero and its derivative \( 1 + w = 0 \) kills every path through the skip. Residual blocks work best when the branch is a small correction.</p></details>
+          <details><summary>How many paths run through a network of 10 residual blocks, and how many of them have length exactly 2?</summary>
+            <p>\( 2^{10} = 1{,}024 \) paths; \( \binom{10}{2} = 45 \) have length 2.</p></details>
+          <details><summary>With He initialization and no normalization, by what factor has the activation variance grown after 20 residual blocks? And with BatchNorm at the start of each branch?</summary>
+            <p>\( 2^{20} \approx 10^6 \); with BatchNorm about \( 20 + 1 = 21 \) times.</p></details>
+          <details><summary>Count the weights of a bottleneck block taking 1,024 channels, reducing to 256 and expanding back (no biases).</summary>
+            <p>\( 1{,}024 \times 256 + 9 \times 256^2 + 256 \times 1{,}024 \) \( = 262{,}144 + 589{,}824 + 262{,}144 \) \( = 1{,}114{,}112 \).</p></details>
+          <details><summary>A dense block has \( k_0 = 128 \) input channels, growth rate 32 and 12 layers. How many channels leave it, and how many after a transition with θ = 0.5?</summary>
+            <p>\( 128 + 12 \times 32 = 512 \); the transition keeps 256.</p></details>
+          <details><summary>An SE module on 512 channels with \( r = 16 \): how many weights (ignoring biases)?</summary>
+            <p>\( 2 \times 512^2/16 = 32{,}768 \).</p></details>
+          <details><summary>For EfficientNet's constants, by how much does computation grow from B0 at \( \phi = 3 \)? What is the input size?</summary>
+            <p>\( 1.92^3 \approx 7.1 \) (about \( 2^3 = 8 \)); resolution \( 224 \times 1.15^3 = 341 \) pixels.</p></details>
+          <details><summary>Why does MobileNetV2 leave out the ReLU after the projection layer but keep it after the expansion?</summary>
+            <p>After the expansion the tensor has \( 6\times \) more channels, so ReLU loses little information; the projection output is narrow, where ReLU would zero out a large part of the data (the spiral experiment).</p></details>
+        </div>
+        <p class="takeaway">
+          Plain networks beyond about 20 layers train worse because their gradients
+          shatter. A residual block adds a learned change to its input, h + F(h), so
+          the identity is free and the derivative of a block is I + ∂F/∂h; unraveled,
+          a ResNet is a sum of 2^L paths, mostly short, and trains like an ensemble of
+          shallow networks. Adding branches doubles the variance at every block, which
+          BatchNorm at the start of each branch turns into slow linear growth. ResNet
+          built this into basic and bottleneck blocks with projection shortcuts and
+          reached 152 layers; pre-activation made the skip path a pure identity, and
+          ResNeXt split the 3×3 into groups. DenseNet concatenates instead of adding,
+          SENet reweights channels from a global summary, MobileNetV2 inverts the
+          bottleneck and removes ReLU from its narrow layers, EfficientNet scales
+          depth, width and resolution together, and ConvNeXt showed that a ResNet
+          modernized step by step, with a transformer's recipe and block design,
+          matches vision transformers at the same cost.
+        </p>
+        <p class="refs">
+          <b>References:</b> He, Zhang, Ren &amp; Sun, "Deep residual learning for image
+          recognition", CVPR (2016), arXiv:1512.03385; He, Zhang, Ren &amp; Sun,
+          "Identity mappings in deep residual networks", ECCV (2016), arXiv:1603.05027;
+          Balduzzi et al., "The shattered gradients problem: If resnets are the answer,
+          then what is the question?", ICML (2017); Veit, Wilber &amp; Belongie,
+          "Residual networks behave like ensembles of relatively shallow networks",
+          NeurIPS (2016); Li, Xu, Taylor, Studer &amp; Goldstein, "Visualizing the loss
+          landscape of neural nets", NeurIPS (2018); Ioffe &amp; Szegedy, "Batch
+          normalization", ICML (2015); Zhang, Dauphin &amp; Ma, "Fixup initialization",
+          ICLR (2019); Xie, Girshick, Dollár, Tu &amp; He, "Aggregated residual
+          transformations for deep neural networks" (ResNeXt), CVPR (2017); Huang, Liu,
+          van der Maaten &amp; Weinberger, "Densely connected convolutional networks",
+          CVPR (2017), arXiv:1608.06993; Hu, Shen &amp; Sun, "Squeeze-and-excitation
+          networks", CVPR (2018), arXiv:1709.01507; Howard et al., "MobileNets",
+          arXiv:1704.04861 (2017); Sandler et al., "MobileNetV2: Inverted residuals and
+          linear bottlenecks", CVPR (2018), arXiv:1801.04381; Tan &amp; Le,
+          "EfficientNet: Rethinking model scaling for convolutional neural networks",
+          ICML (2019), arXiv:1905.11946; Liu et al., "A ConvNet for the 2020s", CVPR
+          (2022), arXiv:2201.03545; Wightman, Touvron &amp; Jégou, "ResNet strikes
+          back", arXiv:2110.00476 (2021); Prince, <i>Understanding Deep Learning</i>,
+          MIT Press (2023), chapter 11; Bishop &amp; Bishop, <i>Deep Learning:
+          Foundations and Concepts</i>, Springer (2024), chapter 9.
+        </p>
+        <nav class="page-nav">
+          <a href="../classic-cnns/classic-cnns.html">← Classic CNNs</a>
+          <a href="../what-cnns-learn/what-cnns-learn.html">Next: What CNNs Learn →</a>
+        </nav>
+      </section>
+
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="resnets.js?v=20270101f"></script>
+  </body>
+</html>
