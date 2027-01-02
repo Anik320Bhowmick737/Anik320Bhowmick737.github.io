@@ -1033,9 +1033,12 @@ input[type="range"] {
   cursor: pointer;
 }
 .auto-sticky-top > .pin-toggle,
-.auto-sticky-bottom > .pin-toggle { flex-basis: 100%; }
+.auto-sticky-bottom > .pin-toggle,
+.ctrl-sticky > .pin-toggle { flex-basis: 100%; }
 /* folded: only the toggle stays, as a slim bar */
 .pin-collapsed > :not(.pin-toggle) { display: none !important; }
+/* a tall pinned panel never covers more than 45% of the screen; it scrolls inside */
+.pin-tall:not(.pin-collapsed) { max-height: 45vh; overflow-y: auto; }
 .ctrl-row.pin-collapsed,
 .auto-sticky-group.pin-collapsed { padding: 6px 10px; }
 .pin-collapsed > .pin-toggle { margin: 0 auto; }

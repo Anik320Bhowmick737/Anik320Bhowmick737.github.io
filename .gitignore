@@ -1,5 +1,6 @@
-# Reference books: copyrighted, never publish
+# Reference books and papers: copyrighted, never publish
 *.pdf
+references/
 
 # macOS clutter
 .DS_Store

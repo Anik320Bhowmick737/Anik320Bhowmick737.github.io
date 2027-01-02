@@ -192,7 +192,7 @@
   // undo an earlier grouping (the layout may have changed since)
   function unwrap(box) {
     box.querySelectorAll(".pin-toggle").forEach((b) => b.remove());
-    box.querySelectorAll(".pin-collapsed").forEach((el) => el.classList.remove("pin-collapsed"));
+    box.querySelectorAll(".pin-collapsed, .pin-tall").forEach((el) => el.classList.remove("pin-collapsed", "pin-tall"));
     box.querySelectorAll(".auto-sticky-group").forEach((g) => {
       while (g.firstChild) g.parentNode.insertBefore(g.firstChild, g);
       g.remove();
@@ -202,7 +202,11 @@
   function apply() {
     const vh = window.innerHeight;
     document.querySelectorAll(".viz-box").forEach((box) => {
-      if (box.querySelector(".ctrl-sticky")) return; // hand-placed already
+      const hand = box.querySelector(".ctrl-sticky");
+      if (hand) { // pinned by hand: leave its position alone, but give it the Hide button too
+        if (!hand.querySelector(":scope > .pin-toggle")) addToggle(box, hand);
+        return;
+      }
       unwrap(box);
       const rows = Array.from(box.querySelectorAll(".ctrl-row")).filter(isCtl);
       rows.forEach((r) => r.classList.remove("auto-sticky-top", "auto-sticky-bottom"));
@@ -223,18 +227,22 @@
       for (let el = best.previousElementSibling; isCtl(el); el = el.previousElementSibling) run.unshift(el);
       for (let el = best.nextElementSibling; isCtl(el); el = el.nextElementSibling) run.push(el);
       const runH = run.reduce((s, r) => s + r.offsetHeight, 0) + 12 * (run.length - 1);
-      let target = best;
-      if (run.length > 1 && runH <= vh * 0.4) {
+      let target = best, tall;
+      if (run.length > 1) {
         const g = document.createElement("div");
         g.className = "auto-sticky-group";
         run[0].parentNode.insertBefore(g, run[0]);
         run.forEach((r) => g.appendChild(r));
         target = g;
-      } else if (best.offsetHeight > vh * 0.33) return; // too tall to pin
+        tall = runH > vh * 0.4;
+      } else tall = best.offsetHeight > vh * 0.33;
       const { before, after } = plotsAround(target, box);
       if (after) target.classList.add("auto-sticky-top");
       else if (before) target.classList.add("auto-sticky-bottom");
       else return;
+      // a tall panel (a phone, several sliders) is pinned too, so it always has
+      // its Hide button; CSS caps it at half the screen, scrolling inside
+      if (tall) target.classList.add("pin-tall");
       addToggle(box, target);
     });
   }
@@ -248,11 +256,12 @@
       panel.classList.toggle("pin-collapsed", collapsed);
       b.textContent = collapsed ? "▸ Show controls" : "▾ Hide controls";
       b.setAttribute("aria-expanded", collapsed ? "false" : "true");
-      box.dataset.pinCollapsed = collapsed ? "1" : "";
+      box.dataset.pinCollapsed = collapsed ? "1" : "0";
     };
     b.addEventListener("click", () => set(!panel.classList.contains("pin-collapsed")));
     panel.insertBefore(b, panel.firstChild);
-    set(box.dataset.pinCollapsed === "1");
+    const saved = box.dataset.pinCollapsed;
+    set(saved === "1");
   }
   // the toggle is not a figure control: keep its taps away from the
   // animations' "touching a control pauses me" rule

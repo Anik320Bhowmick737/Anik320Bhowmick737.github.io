@@ -433,7 +433,26 @@
     },
   };
 
-  const LIB = { fit, clusters, series, posterior, descent, network, conv, contrast, denoise, attention, stripes, edges, matches, flow, wave, spectro, words, tree, frontier, evolve };
+  /* deep learning, hardware: a systolic array, values pulsing right and down through the cells */
+  const chip = {
+    c: ["253,186,116", "194,65,12"], c2: ["254,243,199", "154,52,18"],
+    init() {},
+    draw(t, a) {
+      const cs = Math.max(40, Math.min(W, H) / 10), nx = Math.ceil(W / cs) + 1, ny = Math.ceil(H / cs) + 1;
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+        const ph = (t * 1.6 - (i + j) * 0.55) % 6.283, pulse = Math.max(0, Math.cos(ph)) ** 6;
+        ctx.strokeStyle = col(this.c, (0.07 + 0.06 * pulse) * a); ctx.lineWidth = 1;
+        ctx.strokeRect(i * cs + 5, j * cs + 5, cs - 10, cs - 10);
+        ctx.fillStyle = col(this.c, (0.015 + 0.08 * pulse) * a);
+        ctx.fillRect(i * cs + 5, j * cs + 5, cs - 10, cs - 10);
+        ctx.strokeStyle = col(this.c2, 0.1 * a);
+        ctx.beginPath(); ctx.moveTo(i * cs + cs - 5, j * cs + cs / 2); ctx.lineTo(i * cs + cs + 5, j * cs + cs / 2);
+        ctx.moveTo(i * cs + cs / 2, j * cs + cs - 5); ctx.lineTo(i * cs + cs / 2, j * cs + cs + 5); ctx.stroke();
+      }
+    },
+  };
+
+  const LIB = { fit, clusters, series, posterior, descent, network, conv, contrast, denoise, attention, stripes, edges, matches, flow, wave, spectro, words, tree, frontier, evolve, chip };
   const order = Array.from(document.querySelectorAll(".gs-track > .group")).map((g) => LIB[g.dataset.scene] || null);
   const n = order.length;
   if (!n) return;

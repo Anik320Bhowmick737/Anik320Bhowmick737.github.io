@@ -42,6 +42,7 @@
       <a href="#representation">Representations</a>
       <a href="#generative">Generative</a>
       <a href="#llms">LLMs</a>
+      <a href="#hardware">Hardware</a>
     </nav>
         <button class="gs-btn next" type="button" aria-label="Next group"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
@@ -430,6 +431,81 @@
         </div>
       </div>
     </section>
+
+    <section class="group" id="hardware" data-scene="chip">
+      <h2 class="group-title">Hardware for AI</h2>
+      <p class="group-desc">Why models run fast or slow: GPUs, memory, TPUs and NPUs, the tricks that make training and inference efficient, and a look ahead at quantum processors.</p>
+      <div class="subrow">
+        <h3 class="subgroup">Chips &amp; memory</h3>
+        <div class="grid">
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/why-gpus.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Why GPUs</h3>
+              <p>Thousands of simple cores: threads, warps, blocks &amp; streaming multiprocessors</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/gpu-memory.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Memory Is the Bottleneck</h3>
+              <p>The memory hierarchy, arithmetic intensity &amp; the roofline model</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/gpu-matmul.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Matrix Multiplication on a GPU</h3>
+              <p>Tiling, shared memory, coalesced access &amp; tensor cores</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/accelerators.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Accelerators: TPUs &amp; NPUs</h3>
+              <p>Systolic arrays, scaled up into TPU pods and down into phone NPUs</p>
+            </div>
+        </div>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Making models fast</h3>
+        <div class="grid">
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/mixed-precision.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Mixed Precision</h3>
+              <p>FP32, FP16, BF16 &amp; FP8: bits, rounding &amp; loss scaling</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/flash-attention.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>FlashAttention</h3>
+              <p>Tiled attention with an online softmax: exact, and far less memory</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/inference-efficiency.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Inference Efficiency</h3>
+              <p>KV cache, batching, quantization &amp; running models on-device</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/training-scale.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Training at Scale</h3>
+              <p>Data, tensor &amp; pipeline parallelism, all-reduce, ZeRO &amp; FSDP</p>
+            </div>
+        </div>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Beyond silicon</h3>
+        <div class="grid">
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/quantum-processors.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Quantum Processors</h3>
+              <p>How QPUs work, why noise limits them, and where quantum ML really stands</p>
+            </div>
+        </div>
+      </div>
+    </section>
+
         </div>
       </div>
     </div>
@@ -443,7 +519,7 @@
     </footer>
 
     <script src="../foundations/animations.js?v=20270101f"></script>
-    <script src="../js/group-bg.js?v=20270101f"></script>
+    <script src="../js/group-bg.js?v=20270102a"></script>
     <script src="../js/group-slider.js?v=20270101f"></script>
   </body>
 </html>
