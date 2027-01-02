@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Word Embeddings | AI Notes</title>
-    <meta name="description" content="Word embeddings from first principles: one-hot vectors and why they fail, the distributional hypothesis, co-occurrence counts, pointwise mutual information and PPMI, dense vectors by truncated SVD, word2vec skip-gram with negative sampling and its gradients derived step by step, GloVe, the link between word2vec and matrix factorization, analogies, and the limits of static embeddings, with embeddings trained live in the browser." />
+    <meta name="description" content="Word embeddings from first principles, worked by hand: one-hot vectors, the distributional hypothesis, counting co-occurrences, cosine similarity, PMI and PPMI, SVD, word2vec skip-gram with negative sampling and one gradient step with real numbers, live training and analogies, GloVe, fastText subwords, evaluation and bias." />
     <meta property="og:title" content="Word Embeddings: word2vec, GloVe and Meaning as Geometry | AI Beyond the Surface" />
     <meta property="og:description" content="Train word2vec live in your browser and watch king − man + woman land on queen." />
     <meta property="og:type" content="article" />
@@ -42,6 +42,45 @@
       .an-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
       .an-row input { width: 7.5em; }
       .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .svgfig text { font-family: Inter, system-ui, sans-serif; }
+      .two-up { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; }
+      .two-up > figure { margin: 0; flex: 1 1 320px; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+      .two-up figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      .sents { font: 0.98rem/2.1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); overflow-x: auto; }
+      .sents div { white-space: nowrap; }
+      .tok { padding: 2px 4px; border-radius: 5px; transition: background 0.2s; }
+      .tok.tgt { background: rgba(250, 204, 21, 0.45); font-weight: 700; }
+      .tok.win { background: rgba(56, 189, 248, 0.16); }
+      .tok.cur { background: rgba(56, 189, 248, 0.5); outline: 2px solid #38bdf8; }
+      .tok.hit { background: rgba(74, 222, 128, 0.55); outline: 2px solid #4ade80; }
+      .tok.neg { background: rgba(244, 114, 182, 0.4); }
+      .tok.blank { background: rgba(250, 204, 21, 0.25); border-bottom: 2px dashed #facc15; }
+      table.ct { border-collapse: separate; border-spacing: 3px; margin: 10px auto; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.ct th { font-weight: 600; padding: 4px 8px; font-size: 0.82rem; opacity: 0.85; }
+      table.ct td { min-width: 3.2em; padding: 6px 8px; text-align: center; border-radius: 5px; background: rgba(148, 163, 184, 0.14); transition: background 0.25s; }
+      table.ct td.flash { background: rgba(74, 222, 128, 0.6); }
+      table.ct td.sel { outline: 2px solid #f59e0b; }
+      table.ct td.click { cursor: pointer; }
+      table.ct th.rowh { text-align: right; }
+      .pairs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 10px 0; font: 0.82rem ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 2em; }
+      .pairs span { padding: 3px 8px; border-radius: 999px; background: rgba(74, 222, 128, 0.2); border: 1px solid rgba(74, 222, 128, 0.55); }
+      .pairs span.n { background: rgba(244, 114, 182, 0.16); border-color: rgba(244, 114, 182, 0.55); }
+      .pairs span.new { animation: pop 0.5s; }
+      @keyframes pop { from { transform: scale(1.5); } to { transform: scale(1); } }
+      .steppanel { font-size: 0.95rem; line-height: 1.6; padding: 12px 16px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); min-height: 7.5em; }
+      .steppanel .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; }
+      .steppanel h4 { margin: 0 0 6px; font-size: 1rem; }
+      .ngrams { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 10px 0; font: 0.88rem ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 2.2em; }
+      .ngrams span { padding: 3px 9px; border-radius: 6px; background: rgba(167, 139, 250, 0.22); border: 1px solid rgba(167, 139, 250, 0.5); }
+      .ngrams span.shared { background: rgba(74, 222, 128, 0.3); border-color: #4ade80; }
+      .chars { display: flex; gap: 3px; justify-content: center; font: 1.2rem ui-monospace, SFMono-Regular, Menlo, monospace; margin: 8px 0; }
+      .chars span { width: 1.6em; text-align: center; padding: 6px 0; border-radius: 5px; background: rgba(148, 163, 184, 0.14); }
+      .chars span.on { background: rgba(167, 139, 250, 0.55); }
+      .chars span.bd { opacity: 0.7; }
+      .mini-in { width: 9em; }
+      #sgPanel { min-height: 13em; margin-top: 10px; }
+      @media (max-width: 600px) { table.ct td { min-width: 2.4em; padding: 5px 4px; font-size: 0.78rem; } .sents { font-size: 0.82rem; } }
     </style>
   </head>
 
@@ -53,10 +92,18 @@
       <h2>Word Embeddings</h2>
       <a href="#onehot" class="nav">Why Not One-Hot?</a>
       <a href="#company" class="nav">The Company Words Keep</a>
-      <a href="#svd" class="nav">Counting and Compressing</a>
-      <a href="#w2v" class="nav">word2vec</a>
+      <a href="#counting" class="nav">Counting by Hand</a>
+      <a href="#cosine" class="nav">Cosine by Hand</a>
+      <a href="#ppmi" class="nav">PMI and PPMI</a>
+      <a href="#svd" class="nav">Compressing with SVD</a>
+      <a href="#net" class="nav">CBOW and Skip-gram</a>
+      <a href="#w2v" class="nav">Negative Sampling</a>
+      <a href="#grad" class="nav">The Loss and Its Gradients</a>
+      <a href="#step" class="nav">One Training Step by Hand</a>
       <a href="#train" class="nav">Training It Live</a>
-      <a href="#glove" class="nav">GloVe, and What Both Learn</a>
+      <a href="#glove" class="nav">GloVe</a>
+      <a href="#fasttext" class="nav">Subwords: fastText</a>
+      <a href="#evaluate" class="nav">Evaluation and Bias</a>
       <a href="#limits" class="nav">Limits</a>
       <a href="../index.html#representing" class="nav back-link">← All Classical NLP</a>
     </aside>
@@ -85,24 +132,68 @@
           </ul>
         </aside>
         <p class="lead">
-          The bag of words gives each word its own dimension. In vector form,
-          the word with index \( i \) in a vocabulary of size \( |V| \) is a
-          <b>one-hot vector</b>: all zeros except a 1 in position \( i \). Any
-          two different one-hot vectors have dot product 0, so <i>car</i> is
-          exactly as unrelated to <i>automobile</i> as to <i>banana</i>. That is
-          the synonym blindness the last two chapters ran into.
+          A computer sees a word as a string of letters, or as a position in
+          a vocabulary list. The bag of words from the earlier chapters turns
+          that position into a vector. Number the words of the
+          <b>vocabulary</b> \( V \) (the list of all distinct words we keep)
+          from 1 to \( |V| \), where \( |V| \) is the number of words in it.
+          The word with number \( i \) becomes a <b>one-hot vector</b>: a list
+          of \( |V| \) numbers, all 0 except a single 1 in position \( i \).
         </p>
         <p class="lead">
-          A <b>word embedding</b> replaces this with a short, dense vector
-          \( \mathbf{v}_w \in \mathbb{R}^d \) for each word \( w \), with
-          \( d \) typically 50 to 300, chosen so that words with similar
-          meanings get similar vectors, measured by the cosine from the Bag of
-          Words chapter. The surprise of the early 2010s was that such vectors
-          can be learned from nothing but raw text, and that their geometry
-          carries meaning in directions as well as distances: the famous
-          \( \mathbf{v}_{\text{king}} - \mathbf{v}_{\text{man}} + \mathbf{v}_{\text{woman}} \approx \mathbf{v}_{\text{queen}} \).
-          This chapter builds embeddings two ways, by counting and by
-          predicting, and trains them live in your browser.
+          Take a three-word vocabulary: <i>car</i> = (1, 0, 0),
+          <i>automobile</i> = (0, 1, 0), <i>banana</i> = (0, 0, 1). The
+          <b>dot product</b> of two vectors multiplies them position by
+          position and adds the results:
+          \( \mathbf{a} \cdot \mathbf{b} = a_1 b_1 + a_2 b_2 + \dots + a_n b_n \).
+          For <i>car</i> and <i>automobile</i> it is
+          \( 1 \cdot 0 + 0 \cdot 1 + 0 \cdot 0 = 0 \), and for <i>car</i> and
+          <i>banana</i> it is also 0. Geometrically the three vectors point
+          along three perpendicular axes, so every pair meets at 90°. To a
+          one-hot representation, <i>car</i> is exactly as unrelated to
+          <i>automobile</i> as to <i>banana</i>. That is the synonym
+          blindness that the Bag of Words and Retrieval chapters ran into: a
+          query about cars misses a document about automobiles.
+        </p>
+        <p class="lead">
+          A <b>word embedding</b> fixes this by giving each word \( w \) a
+          short list of real numbers, a vector
+          \( \mathbf{v}_w \in \mathbb{R}^d \), with \( d \) typically 50 to 300
+          however large the vocabulary is. The numbers are chosen so that
+          words with similar meanings get vectors pointing in similar
+          directions. The vectors are <b>dense</b>: most entries are nonzero,
+          and they can be negative. The surprise of the early 2010s was that
+          such vectors can be learned from nothing but raw text, and that their
+          geometry carries meaning in directions as well as distances.
+        </p>
+
+        <div class="viz-box">
+          <p class="viz-caption">
+            The same three words, two ways. Left: one-hot vectors lie along
+            perpendicular axes, so every pair is 90° apart. Right: 2-dimensional
+            embeddings (numbers picked by hand for the picture), where the angle
+            between <i>car</i> and <i>automobile</i> is small and
+            <i>banana</i> points elsewhere. Pick a pair to see its angle and
+            cosine.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">pair</span>
+              <button class="pill-btn active" data-oh="0,1">car · automobile</button>
+              <button class="pill-btn" data-oh="0,2">car · banana</button>
+              <button class="pill-btn" data-oh="1,2">automobile · banana</button></span>
+          </div>
+          <div class="two-up">
+            <figure><svg class="svgfig" id="ohA" viewBox="0 0 400 320"></svg><figcaption>one-hot: 3 dimensions, one per word</figcaption></figure>
+            <figure><svg class="svgfig" id="ohB" viewBox="0 0 400 320"></svg><figcaption>embedding: 2 dimensions for any vocabulary size</figcaption></figure>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="ohOut"></span></p>
+        </div>
+        <p class="lead">
+          The right-hand picture is what we want. The rest of the chapter is
+          about where such numbers come from. There are two routes, and we
+          will work both by hand before running them at scale: <b>counting</b>
+          which words appear near which, and <b>predicting</b> a word's
+          neighbors with a tiny classifier.
         </p>
       </section>
 
@@ -112,50 +203,285 @@
         <aside class="key-note" aria-label="Key points">
           <div class="key-note-title">📌 Key points</div>
           <ul>
-            <li>Distributional hypothesis: meaning = typical contexts</li>
-            <li>Context = the words within a small window</li>
-            <li>PMI: how much more often than chance they co-occur</li>
-            <li>Positive PMI keeps only the informative pairs</li>
+            <li>Distributional hypothesis: meaning shows in typical contexts</li>
+            <li>You can guess an unknown word from its neighbors</li>
+            <li>Words with shared neighbors have related meanings</li>
           </ul>
         </aside>
         <p class="lead">
-          The idea goes back to linguists of the 1950s, Harris and Firth:
-          words that appear in similar contexts have similar meanings. In
-          Firth's words, "you shall know a word by the company it keeps." If you
-          read "the ___ sits on the throne and wears the crown", you can guess
-          the missing word's meaning without ever having seen it. This is the
-          <b>distributional hypothesis</b>.
+          Suppose you meet a word you have never seen, <i>ongchoi</i>, in a
+          few sentences. You don't know what it is, but the words around it
+          give it away. Try it in the figure before revealing the answer.
         </p>
-        <p class="lead">
-          To make it computable, fix a <b>window</b>: the context words of a
-          word are the \( L \) words on each side of it. Count, over the whole
-          corpus, how often each word \( w \) appears with each context word
-          \( c \): the <b>co-occurrence count</b> \( \#(w, c) \). Raw counts are
-          dominated by frequent words like <i>the</i>, so measure instead how
-          much more often the pair occurs than it would by chance. With
-          \( P(w, c) \) the fraction of all (word, context) pairs that are
-          \( (w, c) \), and \( P(w) \), \( P(c) \) the fractions involving
-          \( w \) and \( c \), the <b>pointwise mutual information</b> is
-        </p>
-        <div class="math-center">
-          $$ \mathrm{PMI}(w, c) = \log \frac{P(w, c)}{P(w)\, P(c)} . $$
+        <div class="viz-box">
+          <p class="viz-caption">
+            Step 1: read the three sentences about the mystery word. Step 2:
+            press the button to see sentences about three words you do know.
+            Context words shared with the mystery word light up, and the table
+            counts them.
+          </p>
+          <div class="sents" id="ocA"></div>
+          <div class="ctrl-row"><button class="pill-btn" id="ocBtn">Show sentences about other words</button></div>
+          <div class="sents" id="ocB" style="display: none"></div>
+          <div class="table-wrap" id="ocTab"></div>
+          <p class="viz-caption below"><span class="readout" id="ocOut"></span></p>
         </div>
         <p class="lead">
-          If \( w \) and \( c \) were independent, \( P(w, c) \) would equal
-          \( P(w) P(c) \) and the PMI would be 0. Positive means they attract
-          (<i>throne</i> and <i>king</i>), negative means they avoid each other.
-          Negative values are unreliable (they need huge corpora to estimate), so
-          the standard choice is <b>positive PMI</b>,
-          \( \mathrm{PPMI} = \max(0, \mathrm{PMI}) \). A small correction helps
-          too: computing \( P(c) \) from counts raised to the power 0.75 stops
-          rare context words from getting inflated PMI.
+          <i>Ongchoi</i> keeps company with <i>delicious</i>, <i>garlic</i>,
+          <i>rice</i>, <i>leaves</i> and <i>salty</i>, and so do
+          <i>spinach</i>, <i>chard</i> and <i>collard greens</i>. So
+          <i>ongchoi</i> is probably a leafy green, and it is: water spinach,
+          common in East and Southeast Asian cooking. This idea was put forward
+          by linguists in the 1950s: words that occur in similar contexts tend
+          to have similar meanings. It is called the <b>distributional
+          hypothesis</b>, because it reads a word's meaning off its
+          <i>distribution</i>, the contexts in which it turns up. Every method
+          in this chapter is a way of turning it into numbers.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="counting" class="section has-note">
+        <h1>Counting Co-occurrences by Hand</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Context window: the L words on each side</li>
+            <li>Count each (word, context word) pair</li>
+            <li>Each row of counts is a word's vector</li>
+            <li>Real rows are |V| long and mostly zero</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          To make "the words around it" precise, fix a <b>context window</b> of
+          \( L \) words on each side of a word. The word in the middle is the
+          <b>target word</b>, and the words inside the window are its
+          <b>context words</b>. Slide the window over every occurrence of the
+          target in a corpus (a collection of text) and count how often each
+          context word appears. Writing \( \#(w, c) \) for the number of times
+          context word \( c \) falls in a window around target word \( w \),
+          the counts fill a table with one row per target word and one column
+          per context word, the <b>word–context matrix</b>.
         </p>
         <p class="lead">
-          The corpus for this chapter is a small made-up world, generated by
-          the page: 4,000 sentences about people, royalty, countries and their
-          capitals, with about 90 distinct words. It is tiny next to the
-          billions of words real embeddings are trained on, but small enough to
-          train in seconds and inspect by eye.
+          Here is the smallest possible example: four snippets of text, one for
+          each of the target words <i>cherry</i>, <i>strawberry</i>,
+          <i>digital</i> and <i>information</i>, a window of
+          \( L = 4 \) words on each side, and only three context words kept as
+          columns: <i>a</i>, <i>computer</i> and <i>pie</i>. Before pressing
+          Play, try filling the table yourself.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Yellow: the target word. Light blue: its ±4 window. The dark-blue box
+            visits each window word in turn; if it is one of the three context
+            words, it turns green and its cell in the table goes up by 1.
+            Punctuation is dropped.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="cnPlay">▶ Play</button>
+            <button class="pill-btn" id="cnStep">Next word ▶</button>
+            <button class="pill-btn" id="cnReset">↺ Reset</button>
+          </div>
+          <div class="sents" id="cnSents"></div>
+          <div class="table-wrap" id="cnTab"></div>
+          <p class="viz-caption below"><span class="readout" id="cnOut"></span></p>
+        </div>
+        <p class="lead">
+          Each row is now a vector: <i>cherry</i> = (1, 0, 1) and
+          <i>information</i> = (1, 1, 0), one number per context word. In a real
+          corpus we count every occurrence of every word, and keep every word as
+          a column, so each row has \( |V| \) entries, often 10,000 to 50,000.
+          Most of them are zero, because most pairs of words never meet: the
+          vectors are long and <b>sparse</b>. Here are real counts from
+          Wikipedia for the same four words, on five hand-picked columns:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th></th><th>computer</th><th>data</th><th>result</th><th>pie</th><th>sugar</th></tr></thead>
+            <tbody>
+              <tr><td><b>cherry</b></td><td class="mono">2</td><td class="mono">8</td><td class="mono">9</td><td class="mono">442</td><td class="mono">25</td></tr>
+              <tr><td><b>strawberry</b></td><td class="mono">0</td><td class="mono">0</td><td class="mono">1</td><td class="mono">60</td><td class="mono">19</td></tr>
+              <tr><td><b>digital</b></td><td class="mono">1670</td><td class="mono">1683</td><td class="mono">85</td><td class="mono">5</td><td class="mono">4</td></tr>
+              <tr><td><b>information</b></td><td class="mono">3325</td><td class="mono">3982</td><td class="mono">378</td><td class="mono">5</td><td class="mono">13</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Already the rows tell a story: the fruits live near <i>pie</i> and
+          <i>sugar</i>, the other two near <i>computer</i> and <i>data</i>. To
+          turn "the rows look alike" into a number we need a similarity measure.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="cosine" class="section has-note">
+        <h1>Cosine Similarity by Hand</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Dot product: large when both are large in the same places</li>
+            <li>But it favors long vectors, i.e. frequent words</li>
+            <li>Divide by both lengths: the cosine of the angle</li>
+            <li>1 = same direction, 0 = perpendicular</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The dot product \( \mathbf{v} \cdot \mathbf{w} = \sum_{i=1}^{N} v_i w_i \)
+          is large when two vectors have large values in the same dimensions,
+          and 0 when their nonzero entries never overlap. It has a flaw as a
+          similarity measure: it grows with the size of the numbers. Frequent
+          words have big counts everywhere, so their dot products with
+          everything are big. The fix is to divide by the <b>length</b> of each
+          vector, \( |\mathbf{v}| = \sqrt{\sum_i v_i^2} \) (Pythagoras in
+          \( N \) dimensions). Since
+          \( \mathbf{v} \cdot \mathbf{w} = |\mathbf{v}|\,|\mathbf{w}| \cos\theta \),
+          where \( \theta \) is the angle between the vectors, the result is the
+          cosine of that angle:
+        </p>
+        <div class="math-center">
+          $$ \cos(\mathbf{v}, \mathbf{w}) = \frac{\mathbf{v} \cdot \mathbf{w}}{|\mathbf{v}|\,|\mathbf{w}|} = \frac{\sum_{i=1}^{N} v_i w_i}{\sqrt{\sum_{i=1}^{N} v_i^2}\,\sqrt{\sum_{i=1}^{N} w_i^2}} . $$
+        </div>
+        <p class="lead">
+          It is 1 when the vectors point the same way, 0 when they are
+          perpendicular, and, since counts are never negative, it stays between
+          0 and 1 for count vectors. Let's check whether <i>information</i> is
+          closer to <i>cherry</i> or to <i>digital</i>, using three of the
+          columns above: (pie, data, computer).
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>step</th><th>cherry = (442, 8, 2) vs information = (5, 3982, 3325)</th><th>digital = (5, 1683, 1670) vs information</th></tr></thead>
+            <tbody>
+              <tr><td>dot product</td><td class="mono">442·5 + 8·3982 + 2·3325<br />= 2,210 + 31,856 + 6,650 = 40,716</td><td class="mono">5·5 + 1683·3982 + 1670·3325<br />= 25 + 6,701,706 + 5,552,750 = 12,254,481</td></tr>
+              <tr><td>first length</td><td class="mono">√(442² + 8² + 2²) = √195,432 = 442.08</td><td class="mono">√(5² + 1683² + 1670²) = √5,621,414 = 2,370.95</td></tr>
+              <tr><td>length of information</td><td class="mono" colspan="2">√(5² + 3982² + 3325²) = √26,912,318 = 5,187.68</td></tr>
+              <tr><td>cosine</td><td class="mono">40,716 / (442.08 × 5,187.68) = <b>0.018</b></td><td class="mono">12,254,481 / (2,370.95 × 5,187.68) = <b>0.996</b></td></tr>
+              <tr><td>angle</td><td class="mono">arccos 0.018 = 89.0°</td><td class="mono">arccos 0.996 = 5.0°</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The same three vectors drawn on two of their dimensions (counts of
+            <i>computer</i> across, counts of <i>pie</i> up). The cosine only
+            cares about direction: <i>digital</i> is much shorter than
+            <i>information</i> (it is a rarer word), but the two point almost
+            the same way. Drag the slider to scale <i>digital</i> and watch the
+            cosine stay put while the dot product changes.
+          </p>
+          <div class="ctrl-row">
+            <label>scale digital by <span class="readout" id="cosSv">1.0</span>
+              <input type="range" id="cosS" min="0.2" max="3" step="0.1" value="1" /></label>
+          </div>
+          <svg class="svgfig" id="cosSvg" viewBox="0 0 640 340" style="max-width: 680px"></svg>
+          <p class="viz-caption below"><span class="readout" id="cosOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="ppmi" class="section has-note">
+        <h1>Raw Counts Mislead: PMI and PPMI</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>"the" is near everything, so raw counts blur words together</li>
+            <li>PMI: how much more often than chance a pair co-occurs</li>
+            <li>Negative PMI is unreliable, so clip it: PPMI</li>
+            <li>Smooth the context counts with a power of 0.75</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The Wikipedia columns above were hand-picked. Keep every context word
+          and the biggest counts belong to words like <i>the</i>, <i>of</i> and
+          <i>a</i>, which sit next to everything and say nothing about meaning.
+          The toy table below shows the damage. It has the same four targets and
+          five context words, one of them <i>the</i>. By raw counts,
+          <i>cherry</i> and <i>digital</i> have a cosine of 0.84: they look
+          nearly alike, only because both are followed by <i>the</i> a lot.
+        </p>
+        <p class="lead">
+          The cure is to ask not "how often do \( w \) and \( c \) meet?" but
+          "how much more often do they meet than they would by chance?".
+          Turn counts into probabilities by dividing by the grand total
+          \( N \) of all counts in the table:
+        </p>
+        <div class="math-center">
+          $$ P(w, c) = \frac{\#(w, c)}{N}, \qquad P(w) = \frac{\sum_{c'} \#(w, c')}{N}, \qquad P(c) = \frac{\sum_{w'} \#(w', c)}{N} . $$
+        </div>
+        <p class="lead">
+          \( P(w, c) \) is the fraction of all pairs in the table that are
+          \( (w, c) \), the <b>joint probability</b>. \( P(w) \) adds up row
+          \( w \) and \( P(c) \) adds up column \( c \), the <b>marginal
+          probabilities</b>. If the two words had nothing to do with each other
+          (were <b>independent</b>), the chance of seeing them together would be
+          the product \( P(w)\,P(c) \). The <b>pointwise mutual information</b>
+          compares what we observe with that baseline:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{PMI}(w, c) = \log_2 \frac{P(w, c)}{P(w)\, P(c)} . $$
+        </div>
+        <p class="lead">
+          A ratio of 1 gives \( \log_2 1 = 0 \): no association. A ratio of 4
+          gives 2: they meet four times as often as chance. Below 1 the log is
+          negative: they avoid each other. Negative values are untrustworthy,
+          because "meets less than chance" needs an enormous corpus to estimate
+          (with a zero count the log is \( -\infty \)), so the standard choice
+          is <b>positive PMI</b>, which replaces every negative value by 0:
+        </p>
+        <div class="math-center">
+          $$ \mathrm{PPMI}(w, c) = \max\big(0,\ \mathrm{PMI}(w, c)\big) . $$
+        </div>
+
+        <div class="viz-box">
+          <p class="viz-caption">
+            The toy table, step by step. Pick a stage to see the whole table
+            transformed; click any cell to see its computation spelled out. The
+            heatmaps compare the cosine between every pair of words from raw
+            counts and from PPMI rows.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">stage</span>
+              <button class="pill-btn active" data-pp="count">1 counts</button>
+              <button class="pill-btn" data-pp="joint">2 P(w,c)</button>
+              <button class="pill-btn" data-pp="indep">3 P(w)·P(c)</button>
+              <button class="pill-btn" data-pp="ratio">4 ratio</button>
+              <button class="pill-btn" data-pp="pmi">5 PMI</button>
+              <button class="pill-btn" data-pp="ppmi">6 PPMI</button></span>
+          </div>
+          <div class="table-wrap" id="ppTab"></div>
+          <div class="steppanel" id="ppCell"></div>
+          <div class="viz-row mid"><div id="ppCosRaw"></div><div id="ppCosPP"></div></div>
+          <p class="viz-caption below"><span class="readout" id="ppOut"></span></p>
+        </div>
+        <p class="lead">
+          Look at the <i>the</i> column: its PMI is about 0 everywhere, because
+          <i>the</i> appears near each word exactly as often as its overall
+          frequency predicts. Clipping turns it into zeros, and what is left is
+          the informative part: <i>pie</i> and <i>sugar</i> for the fruits,
+          <i>computer</i> and <i>data</i> for the other two. The cross-group
+          cosines drop to 0.
+        </p>
+        <p class="lead">
+          One refinement: PMI is biased toward rare context words, because a
+          word seen twice, both times near \( w \), gets a huge ratio. A common
+          fix raises the column counts to a power \( \alpha = 0.75 \) before
+          turning them into probabilities:
+          \( P_\alpha(c) = \#(c)^{\alpha} / \sum_{c'} \#(c')^{\alpha} \). Take
+          two context words with probabilities 0.99 and 0.01. Then
+          \( 0.99^{0.75} = 0.9925 \) and \( 0.01^{0.75} = 0.0316 \), and
+          dividing each by their sum 1.0241 gives 0.969 and 0.031. The rare
+          word's probability triples, so its PMI, which has
+          \( P(c) \) in the denominator, comes down. word2vec uses the same
+          trick for its negative samples.
+        </p>
+        <p class="lead">
+          Now at scale. The corpus for the rest of this chapter is a small
+          made-up world, generated by the page: 4,000 sentences about people,
+          royalty, countries and capitals, about 90 distinct words. It is tiny
+          next to the billions of words real embeddings use, but small enough to
+          train in seconds and inspect by eye. The figure counts with a window
+          of ±2 and uses the 0.75 smoothing.
         </p>
         <div class="viz-box">
           <p class="viz-caption">
@@ -182,97 +508,428 @@
 
       <!-- ===================================================== -->
       <section id="svd" class="section has-note">
-        <h1>Counting and Compressing: PPMI + SVD</h1>
+        <h1>Compressing with SVD</h1>
         <aside class="key-note" aria-label="Key points">
           <div class="key-note-title">📌 Key points</div>
           <ul>
-            <li>Rows of the PPMI matrix are already word vectors</li>
-            <li>But long and sparse: one entry per context word</li>
-            <li>Truncated SVD keeps the strongest d directions</li>
-            <li>Too few dimensions blur distinctions</li>
+            <li>PPMI rows are word vectors, but |V| long</li>
+            <li>SVD finds the few directions that carry most of the matrix</li>
+            <li>Keep d of them: short, dense vectors</li>
+            <li>Applied to word–document counts: LSA</li>
           </ul>
         </aside>
         <p class="lead">
-          Each row of the PPMI matrix is a vector describing a word by its
-          company, and words with similar rows have similar meanings. But the
-          rows are as long as the vocabulary and mostly zero. The <b>singular
-          value decomposition</b> (SVD, from the Linear Algebra chapter)
-          compresses them: any matrix \( M \) can be written
-          \( M = U \Sigma V^{\top} \), with orthonormal columns in \( U \) and
-          \( V \) and the <b>singular values</b> on the diagonal of
-          \( \Sigma \) in decreasing order. Keeping only the largest \( d \)
-          gives the best rank-\( d \) approximation of \( M \) in squared error,
-          and the rows of \( U_d \Sigma_d^{1/2} \) become \( d \)-dimensional
-          word vectors. Applied to word–document matrices this is <b>latent
-          semantic analysis</b> (LSA, 1990); the Topic Models chapter returns to
-          it. The choice of \( d \) matters, as the training figure below shows:
-          with too few dimensions, distinctions such as which capital belongs to
-          which country get merged.
+          PPMI rows already work as word vectors, but they are as long as the
+          vocabulary. The <b>singular value decomposition</b> (SVD, from the
+          Linear Algebra chapter) shortens them. Any matrix \( M \) with one row
+          per word can be written as \( M = U \Sigma V^{\top} \): the columns of
+          \( U \) and \( V \) are unit-length, mutually perpendicular directions,
+          and \( \Sigma \) is diagonal with the <b>singular values</b>
+          \( \sigma_1 \ge \sigma_2 \ge \dots \ge 0 \), which measure how much of
+          the matrix each direction carries. Keeping only the largest \( d \) of
+          them gives the closest rank-\( d \) matrix to \( M \) in squared
+          error, and row \( i \) of \( U_d \Sigma_d \) (the first \( d \)
+          columns of \( U \), each multiplied by its singular value) becomes a
+          \( d \)-number vector for word \( i \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The toy PPMI matrix (4 words × 5 context words) compressed to 2
+            numbers per word. Left: the singular values; the first two carry
+            most of the matrix. Right: each word placed at its row of
+            \( U_2 \Sigma_2 \). The two groups land on the two axes, at 90° from
+            each other, exactly what their PPMI rows said.
+          </p>
+          <div class="viz-row mid"><div id="svdS"></div><div id="svdMap"></div></div>
+          <p class="viz-caption below"><span class="readout" id="svdOut"></span></p>
+        </div>
+        <p class="lead">
+          Applied to a word–document matrix, the same computation is
+          <b>latent semantic analysis</b> (LSA), which the Topic Models chapter
+          works through. The choice of \( d \) matters, as the live training
+          figure further down shows: with too few dimensions, distinctions such
+          as which capital belongs to which country get merged.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="net" class="section has-note">
+        <h1>Predicting Words with a Tiny Network: CBOW and Skip-gram</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>One-hot × matrix = pick one column</li>
+            <li>That column is the word's embedding</li>
+            <li>CBOW: average the context columns, predict the middle word</li>
+            <li>Skip-gram: from the middle word, predict each context word</li>
+            <li>The softmax over the whole vocabulary is the bottleneck</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Counting builds the whole co-occurrence matrix first. The
+          <b>prediction</b> route instead trains a small neural network on a
+          fill-in-the-blank task and reads the embeddings off its weights. Take
+          the sentence "he sat on a chair" and a window of one word on each
+          side. The <b>continuous bag of words</b> (CBOW) model sees the
+          context words <i>he</i> and <i>on</i> and must predict the word in
+          the middle, <i>sat</i>. The <b>skip-gram</b> model does the reverse:
+          from <i>sat</i> it predicts <i>he</i>, and separately <i>on</i>.
+        </p>
+        <p class="lead">
+          The network has two weight matrices, each with one column per
+          vocabulary word and \( k \) rows (the embedding size):
+          \( W_{\text{context}} \in \mathbb{R}^{k \times |V|} \) for words as
+          inputs and \( W_{\text{word}} \in \mathbb{R}^{k \times |V|} \) for
+          words as outputs. The input word arrives as a one-hot vector
+          \( \mathbf{x} \). Multiplying a matrix by a one-hot vector just
+          selects a column: every column is multiplied by 0 except the one where
+          \( \mathbf{x} \) has its 1. For example,
+        </p>
+        <div class="math-center">
+          $$ \begin{pmatrix} 1 & 0 & 2 \\ 0 & 1 & 1 \\ 2 & 1 & 0 \end{pmatrix} \begin{pmatrix} 0 \\ 1 \\ 0 \end{pmatrix} = \begin{pmatrix} 0 \\ 1 \\ 1 \end{pmatrix} , $$
+        </div>
+        <p class="lead">
+          the second column. So the "hidden layer"
+          \( \mathbf{h} = W_{\text{context}}\,\mathbf{x} \) is simply the
+          input word's column, and that column <i>is</i> the word's embedding.
+          For CBOW, with several context words, \( \mathbf{h} \) is the
+          average of their columns. The output layer scores every vocabulary
+          word \( i \) by the dot product of its output column
+          \( \mathbf{u}_i \) (column \( i \) of \( W_{\text{word}} \)) with
+          \( \mathbf{h} \), and a <b>softmax</b> (the Losses chapter) turns
+          the scores into probabilities:
+        </p>
+        <div class="math-center">
+          $$ P(\text{word } i \mid \text{context}) = \frac{\exp(\mathbf{u}_i \cdot \mathbf{h})}{\sum_{j=1}^{|V|} \exp(\mathbf{u}_j \cdot \mathbf{h})} , \qquad \text{loss} = -\log P(\text{correct word} \mid \text{context}) . $$
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A five-word vocabulary with \( k = 3 \) (numbers made up, as at
+            the start of training). Step through one CBOW prediction of
+            <i>sat</i> from <i>he</i> and <i>on</i>, or switch to one skip-gram
+            prediction of <i>on</i> from <i>sat</i>.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">model</span>
+              <button class="pill-btn active" data-nnm="cbow">CBOW: he, on → sat</button>
+              <button class="pill-btn" data-nnm="sg">skip-gram: sat → on</button></span>
+            <button class="pill-btn" id="nnPrev">◀ Back</button>
+            <button class="pill-btn" id="nnNext">Next ▶</button>
+          </div>
+          <svg class="svgfig" id="nnSvg" viewBox="0 0 760 360" style="max-width: 800px"></svg>
+          <div class="steppanel" id="nnPanel"></div>
+        </div>
+        <p class="lead">
+          Training lowers the loss by gradient descent. The derivative of the
+          loss with respect to each score is \( p_i - y_i \), the predicted
+          probability minus 1 for the correct word and minus 0 for the others
+          (derived in the Losses chapter). So each output column
+          \( \mathbf{u}_i \) moves by \( -\eta (p_i - y_i)\,\mathbf{h} \): the
+          correct word's column toward \( \mathbf{h} \), every other column
+          away from it in proportion to its probability. And \( \mathbf{h} \),
+          meaning the input words' columns, moves toward the correct word's
+          \( \mathbf{u} \). Words that predict, and are predicted by, the same
+          neighbors end up with similar columns.
+        </p>
+        <p class="lead">
+          The catch is the denominator of the softmax: it sums over the whole
+          vocabulary, and the update touches every column of
+          \( W_{\text{word}} \). With \( |V| = 100{,}000 \) that is 100,000
+          dot products for every single training pair, and there are billions of
+          pairs. Two fixes became standard. <b>Hierarchical softmax</b>
+          arranges the vocabulary as the leaves of a binary tree and gives each
+          inner node a vector \( \mathbf{u}_n \). Predicting a word becomes
+          predicting the path from the root to its leaf, one left/right decision
+          per node, each a sigmoid: \( P(\text{left at } n) = \sigma(\mathbf{u}_n \cdot \mathbf{h}) \)
+          and \( P(\text{right at } n) = 1 - \sigma(\mathbf{u}_n \cdot \mathbf{h}) \).
+          A word's probability is the product along its path, which costs about
+          \( \log_2 |V| \approx 17 \) sigmoids instead of 100,000 exponentials,
+          and the leaf probabilities still add up to 1, because at every node
+          the two branches split the probability that reached it.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Hierarchical softmax over the same five words, with the CBOW hidden
+            vector \( \mathbf{h} \) from the figure above. Pick a word to
+            follow its path; the numbers on the branches are the probabilities
+            of going that way.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">word</span>
+              <button class="pill-btn" data-hsw="he">he</button>
+              <button class="pill-btn active" data-hsw="sat">sat</button>
+              <button class="pill-btn" data-hsw="on">on</button>
+              <button class="pill-btn" data-hsw="a">a</button>
+              <button class="pill-btn" data-hsw="chair">chair</button></span>
+          </div>
+          <svg class="svgfig" id="hsSvg" viewBox="0 0 700 330" style="max-width: 740px"></svg>
+          <p class="viz-caption below"><span class="readout" id="hsOut"></span></p>
+        </div>
+        <p class="lead">
+          The second fix, <b>negative sampling</b>, drops the normalized
+          probability altogether and turns the task into yes/no questions about
+          a few sampled words. It is the version almost everyone uses, and the
+          next sections take it apart.
         </p>
       </section>
 
       <!-- ===================================================== -->
       <section id="w2v" class="section has-note">
-        <h1>word2vec: Predicting the Company</h1>
+        <h1>word2vec with Negative Sampling</h1>
         <aside class="key-note" aria-label="Key points">
           <div class="key-note-title">📌 Key points</div>
           <ul>
-            <li>Skip-gram: from a word, predict its context words</li>
-            <li>A full softmax over the vocabulary is too slow</li>
-            <li>Negative sampling: tell real pairs from random ones</li>
-            <li>Each update nudges two vectors toward or apart</li>
+            <li>Turn running text into a yes/no classification task</li>
+            <li>Positive pairs: target and a real neighbor</li>
+            <li>Negative pairs: target and a random word</li>
+            <li>The classifier's weights are the embeddings</li>
           </ul>
         </aside>
         <p class="lead">
-          <b>word2vec</b> (Mikolov and colleagues, 2013) learns the vectors by
-          prediction instead of counting. Each word gets two vectors: a
-          <b>word vector</b> \( \mathbf{v}_w \), used when it is the center
-          word, and a <b>context vector</b> \( \mathbf{u}_c \), used when it
-          appears in a window. The <b>skip-gram</b> model predicts each context
-          word from the center word with a softmax (the Losses chapter):
+          <b>word2vec</b> (2013) made the prediction route fast enough for
+          billions of words. Its trick is to replace "which word comes next,
+          out of 100,000?" with a yes/no classification task nobody actually
+          cares about: given a target word \( w \) and a
+          candidate word \( c \), is \( c \) a real neighbor of \( w \) in the
+          text, or a random word? Running text supplies unlimited training
+          examples for free, because every real neighbor is a "yes". Training
+          on data whose labels come from the data itself is called
+          <b>self-supervision</b>. We train a classifier on this task and keep
+          its weights as the embeddings. The variant here is <b>skip-gram with
+          negative sampling</b> (SGNS):
         </p>
-        <div class="math-center">
-          $$ P(c \mid w) = \frac{\exp(\mathbf{u}_c \cdot \mathbf{v}_w)}{\sum_{c' \in V} \exp(\mathbf{u}_{c'} \cdot \mathbf{v}_w)} , $$
+        <ol class="lead">
+          <li>Pair the target word with each word in its window: <b>positive
+            examples</b>.</li>
+          <li>For each positive pair, pair the target with \( k \) random words
+            from the vocabulary: <b>negative examples</b>.</li>
+          <li>Train a logistic-regression-style classifier to tell them apart.</li>
+          <li>Use its learned weights as the embeddings.</li>
+        </ol>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Where the training data comes from. The window (±2) slides along the
+            sentence; each position emits positive pairs (green). When the target
+            is <i>apricot</i>, the figure also draws \( k = 2 \) negative words
+            for each positive pair (pink), sampled at random from the
+            vocabulary.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="pgPlay">▶ Play</button>
+            <button class="pill-btn" id="pgStep">Next position ▶</button>
+            <button class="pill-btn" id="pgReset">↺ Reset</button>
+          </div>
+          <div class="sents" id="pgSent"></div>
+          <div class="pairs" id="pgPairs"></div>
+          <p class="viz-caption below"><span class="readout" id="pgOut"></span></p>
         </div>
         <p class="lead">
-          and training maximizes the log-likelihood of all (word, context) pairs
-          in the corpus. The denominator sums over the whole vocabulary, often
-          millions of words, for every single pair: far too slow. <b>Negative
-          sampling</b> replaces the question "which word is the context?" with
-          "is this pair real or random?". For a real pair \( (w, c) \), draw
-          \( k \) <b>negative</b> words \( n_1, \dots, n_k \) at random from a
-          noise distribution \( P_n \) (word frequency to the power 0.75), and
-          maximize
+          How does the classifier decide? It gives every word two vectors of
+          \( d \) numbers: a <b>target embedding</b> \( \mathbf{w} \), used when
+          the word is in the middle of the window, and a <b>context
+          embedding</b> \( \mathbf{c} \), used when it is a neighbor (or a
+          random negative). The two sets are stored as two matrices, \( W \) and
+          \( C \), each with one row per vocabulary word. The classifier scores
+          a pair by the dot product \( \mathbf{c} \cdot \mathbf{w} \): high when
+          the vectors point the same way. A dot product can be any real number,
+          so the <b>sigmoid</b> (logistic) function
+          \( \sigma(x) = 1 / (1 + e^{-x}) \) squashes it into a probability
+          between 0 and 1, exactly as in the Logistic Regression chapter:
         </p>
         <div class="math-center">
-          $$ \ell(w, c) = \log \sigma(\mathbf{u}_c \cdot \mathbf{v}_w) + \sum_{i=1}^{k} \log \sigma(-\,\mathbf{u}_{n_i} \cdot \mathbf{v}_w), \qquad \sigma(x) = \frac{1}{1 + e^{-x}} . $$
+          $$ P(+ \mid w, c) = \sigma(\mathbf{c} \cdot \mathbf{w}), \qquad P(- \mid w, c) = 1 - \sigma(\mathbf{c} \cdot \mathbf{w}) = \sigma(-\,\mathbf{c} \cdot \mathbf{w}) . $$
         </div>
         <p class="lead">
-          The logistic function \( \sigma \) (the Logistic Regression chapter)
-          turns a dot product into a probability that the pair is real. The
-          first term rewards a large dot product for the real pair; each other
-          term rewards a large <i>negative</i> dot product for a random pair,
-          since \( \sigma(-x) = 1 - \sigma(x) \). The gradients follow from
-          \( \frac{d}{dx} \log \sigma(x) = 1 - \sigma(x) \) and
-          \( \frac{d}{dx} \log \sigma(-x) = -\sigma(x) \), with the chain rule
-          through the dot products:
+          The last equality holds because
+          \( 1 - \frac{1}{1 + e^{-x}} = \frac{e^{-x}}{1 + e^{-x}} = \frac{1}{e^{x} + 1} = \sigma(-x) \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The two embedding matrices, for a toy vocabulary and \( d = 4 \).
+            Scoring the pair (apricot, jam) takes the apricot row of \( W \) and
+            the jam row of \( C \); their dot product goes through the sigmoid.
+            Pick a context word to score a different pair.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">context word</span>
+              <button class="pill-btn active" data-wc="jam">jam</button>
+              <button class="pill-btn" data-wc="tablespoon">tablespoon</button>
+              <button class="pill-btn" data-wc="aardvark">aardvark</button>
+              <button class="pill-btn" data-wc="zebra">zebra</button></span>
+          </div>
+          <svg class="svgfig" id="wcSvg" viewBox="0 0 760 330" style="max-width: 800px"></svg>
+          <p class="viz-caption below"><span class="readout" id="wcOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="grad" class="section has-note">
+        <h1>The Loss and Its Gradients</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Loss: −log P(real pair is real) − Σ log P(noise is noise)</li>
+            <li>Derivative of log σ(x) is 1 − σ(x)</li>
+            <li>Each gradient = (prediction − label) × the other vector</li>
+            <li>Same shape as the logistic regression gradient</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Take one positive pair \( (w, c_{+}) \) and its \( k \) negatives
+          \( c_1, \dots, c_k \). We want the classifier to say "yes" to the
+          first and "no" to each of the others. Treating the \( k + 1 \)
+          decisions as independent, the probability of getting all of them
+          right is a product, and the loss is its negative log (negative so
+          that lower is better, log so that the product becomes a sum, as in
+          the Losses chapter):
         </p>
         <div class="math-center">
-          $$ \frac{\partial \ell}{\partial \mathbf{v}_w} = \big(1 - \sigma(\mathbf{u}_c \cdot \mathbf{v}_w)\big)\, \mathbf{u}_c - \sum_{i} \sigma(\mathbf{u}_{n_i} \cdot \mathbf{v}_w)\, \mathbf{u}_{n_i}, \quad \frac{\partial \ell}{\partial \mathbf{u}_c} = \big(1 - \sigma(\mathbf{u}_c \cdot \mathbf{v}_w)\big)\, \mathbf{v}_w, \quad \frac{\partial \ell}{\partial \mathbf{u}_{n_i}} = -\sigma(\mathbf{u}_{n_i} \cdot \mathbf{v}_w)\, \mathbf{v}_w . $$
+          $$ L = -\log \Big[ P(+ \mid w, c_{+}) \prod_{i=1}^{k} P(- \mid w, c_i) \Big] = -\log \sigma(\mathbf{c}_{+} \cdot \mathbf{w}) - \sum_{i=1}^{k} \log \sigma(-\,\mathbf{c}_i \cdot \mathbf{w}) . $$
         </div>
         <p class="lead">
-          Each step of stochastic gradient ascent moves the word's vector toward
-          its real context's vector and away from the random ones, in proportion
-          to how wrong the current prediction is. Two words that share many
-          contexts get pulled toward the same context vectors again and again,
-          and so end up close to each other: the distributional hypothesis,
-          learned by gradient descent.
+          Training lowers \( L \) by gradient descent, so we need its partial
+          derivatives with respect to \( \mathbf{w} \), \( \mathbf{c}_{+} \)
+          and each \( \mathbf{c}_i \). Four small facts do all the work.
+        </p>
+        <p class="lead">
+          <b>Fact 1, the sigmoid's derivative.</b> Write
+          \( \sigma(x) = (1 + e^{-x})^{-1} \). The chain rule gives
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial \sigma}{\partial x} = -(1 + e^{-x})^{-2} \cdot (-e^{-x}) = \frac{1}{1 + e^{-x}} \cdot \frac{e^{-x}}{1 + e^{-x}} = \sigma(x)\,\big(1 - \sigma(x)\big), $$
+        </div>
+        <p class="lead">
+          where the last step uses \( \frac{e^{-x}}{1 + e^{-x}} = 1 - \sigma(x) \),
+          shown above.
+        </p>
+        <p class="lead">
+          <b>Fact 2, the log of the sigmoid.</b> The derivative of
+          \( \log u \) is \( 1/u \) times the derivative of \( u \), so
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial}{\partial x} \log \sigma(x) = \frac{\sigma(x)\,(1 - \sigma(x))}{\sigma(x)} = 1 - \sigma(x) . $$
+        </div>
+        <p class="lead">
+          <b>Fact 3, the flipped version.</b> Apply Fact 2 at \( -x \) and
+          multiply by the inner derivative \( -1 \):
+          \( \frac{\partial}{\partial x} \log \sigma(-x) = -\big(1 - \sigma(-x)\big) = -\sigma(x) \),
+          since \( 1 - \sigma(-x) = \sigma(x) \).
+        </p>
+        <p class="lead">
+          <b>Fact 4, dot products.</b> Since
+          \( \mathbf{c} \cdot \mathbf{w} = c_1 w_1 + \dots + c_d w_d \), the
+          partial derivative with respect to \( c_j \) is \( w_j \). Collected
+          over all \( j \): the gradient of \( \mathbf{c} \cdot \mathbf{w} \)
+          with respect to \( \mathbf{c} \) is \( \mathbf{w} \), and with respect
+          to \( \mathbf{w} \) it is \( \mathbf{c} \).
+        </p>
+        <p class="lead">
+          Now put them together. \( \mathbf{c}_{+} \) appears only in the first
+          term of \( L \); by Fact 2 and Fact 4, with a minus sign in front:
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial L}{\partial \mathbf{c}_{+}} = -\big(1 - \sigma(\mathbf{c}_{+} \cdot \mathbf{w})\big)\, \mathbf{w} = \big[\sigma(\mathbf{c}_{+} \cdot \mathbf{w}) - 1\big]\, \mathbf{w} . $$
+        </div>
+        <p class="lead">
+          Each \( \mathbf{c}_i \) appears only in its own term; by Fact 3 and
+          Fact 4, again with the minus sign:
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial L}{\partial \mathbf{c}_i} = -\big(-\sigma(\mathbf{c}_i \cdot \mathbf{w})\big)\, \mathbf{w} = \sigma(\mathbf{c}_i \cdot \mathbf{w})\, \mathbf{w} . $$
+        </div>
+        <p class="lead">
+          And \( \mathbf{w} \) appears in every term, so its gradient is the
+          sum of the same pieces with the roles of the vectors swapped (Fact 4):
+        </p>
+        <div class="math-center">
+          $$ \frac{\partial L}{\partial \mathbf{w}} = \big[\sigma(\mathbf{c}_{+} \cdot \mathbf{w}) - 1\big]\, \mathbf{c}_{+} + \sum_{i=1}^{k} \sigma(\mathbf{c}_i \cdot \mathbf{w})\, \mathbf{c}_i . $$
+        </div>
+        <p class="lead">
+          Read the brackets as <b>prediction minus label</b>. For the real pair
+          the label is 1, and \( \sigma(\mathbf{c}_{+} \cdot \mathbf{w}) - 1 \)
+          is how far short of certain the classifier is. For a negative the
+          label is 0, and \( \sigma(\mathbf{c}_i \cdot \mathbf{w}) - 0 \) is how
+          much it wrongly believes in the pair. Each error multiplies the
+          <i>other</i> vector in the pair, exactly the logistic regression
+          gradient (error × input). A gradient descent step with learning rate
+          \( \eta \) subtracts \( \eta \) times each gradient:
+        </p>
+        <div class="math-center">
+          $$ \mathbf{c}_{+} \leftarrow \mathbf{c}_{+} - \eta \frac{\partial L}{\partial \mathbf{c}_{+}}, \qquad \mathbf{c}_i \leftarrow \mathbf{c}_i - \eta \frac{\partial L}{\partial \mathbf{c}_i}, \qquad \mathbf{w} \leftarrow \mathbf{w} - \eta \frac{\partial L}{\partial \mathbf{w}} . $$
+        </div>
+        <p class="lead">
+          Since \( \sigma(\mathbf{c}_{+} \cdot \mathbf{w}) - 1 \) is negative,
+          subtracting it <i>adds</i> a bit of \( \mathbf{w} \) to
+          \( \mathbf{c}_{+} \): the real neighbor is pulled toward the target.
+          Each negative has a bit of \( \mathbf{w} \) taken away: it is pushed
+          off. The next section does one such step with actual numbers.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="step" class="section has-note">
+        <h1>One Training Step by Hand</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>2-dimensional vectors so we can draw them</li>
+            <li>Before: the noise words score higher than jam</li>
+            <li>After one step: jam up, noise down, loss down</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Use \( d = 2 \) so every vector is an arrow on the page. The target is
+          <i>apricot</i> with \( \mathbf{w} = (0.5, 0.3) \); its real neighbor
+          is <i>jam</i> with \( \mathbf{c}_{+} = (-0.2, 0.8) \); the \( k = 2 \)
+          negatives are <i>matrix</i>, \( \mathbf{c}_1 = (0.8, 0.1) \), and
+          <i>Tolstoy</i>, \( \mathbf{c}_2 = (0.5, 0.6) \). These starting
+          values are deliberately bad: the two random words score higher than
+          the real neighbor. We take one step with \( \eta = 1 \), far larger
+          than real training uses, so that the arrows visibly move.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Step through the computation. The panel shows each stage with every
+            number; the picture shows the arrows (target in yellow, real neighbor
+            in green, negatives in pink). At the update stage the arrows glide to
+            their new positions; the dashed outlines mark where they started.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="sgPrev">◀ Back</button>
+            <button class="pill-btn" id="sgNext">Next ▶</button>
+            <button class="pill-btn" id="sgReset">↺ Reset</button>
+          </div>
+          <svg class="svgfig" id="sgSvg" viewBox="-50 20 490 330" style="max-width: 460px"></svg>
+          <div class="steppanel" id="sgPanel"></div>
+          <p class="viz-caption below"><span class="readout" id="sgOut"></span></p>
+        </div>
+        <p class="lead">
+          One step took the loss from 2.49 to 1.89, raised the real pair's
+          score from 0.14 to 0.22, and sent <i>matrix</i>'s score from 0.43 to
+          −0.21. Real training does this hundreds of millions of times with a
+          small learning rate and fresh random negatives each time. A word
+          that keeps meeting <i>jam</i>, <i>pie</i> and <i>sugar</i> gets its
+          target vector pulled toward those words' context vectors again and
+          again, and so does every other word with the same neighbors. Words
+          with shared neighbors end up pointing the same way: the
+          distributional hypothesis, learned by gradient descent.
+        </p>
+        <p class="lead">
+          After training each word has two vectors. It is common to keep
+          \( \mathbf{w} \) alone, or to use \( \mathbf{w} + \mathbf{c} \). Two
+          practical details: the negatives are sampled with the 0.75-smoothed
+          frequencies from the PPMI section, so that frequent words are drawn
+          often but not overwhelmingly; and the window size matters. Short
+          windows (±1 to ±3) give neighbors that play the same grammatical role
+          (<i>Hogwarts</i> near other fictional schools), long windows (±5 and
+          more) give topically related words (<i>Hogwarts</i> near
+          <i>Dumbledore</i>).
         </p>
       </section>
 
       <!-- ===================================================== -->
       <section id="train" class="section has-note">
-        <h1>Training It Live</h1>
+        <h1>Training It Live, and Analogies</h1>
         <aside class="key-note" aria-label="Key points">
           <div class="key-note-title">📌 Key points</div>
           <ul>
@@ -283,23 +940,52 @@
           </ul>
         </aside>
         <p class="lead">
-          Press Train. The map shows the learned vectors squashed into two
-          dimensions by principal component analysis (the PCA chapter), with a
-          line from each male word to its female counterpart and from each
-          country to its capital. Before training the vectors are random and
-          the lines point every which way; after training they become nearly
-          parallel. That shared direction is what makes
-          <b>analogies</b> work: to solve "man is to king as woman is to ?",
-          compute \( \mathbf{v}_{\text{king}} - \mathbf{v}_{\text{man}} + \mathbf{v}_{\text{woman}} \)
-          (using unit-length vectors) and take the nearest word by cosine,
-          excluding the three you started with.
+          Trained embeddings do more than cluster. The difference between two
+          vectors can encode a relation, and the same relation gives nearly the
+          same difference everywhere. That makes <b>analogies</b> computable. To
+          solve "man is to king as woman is to ?", take the arrow from
+          <i>man</i> to <i>king</i>, place it at <i>woman</i>, and look at what
+          is there: \( \mathbf{v}_{\text{king}} - \mathbf{v}_{\text{man}} + \mathbf{v}_{\text{woman}} \).
+          The four points form a parallelogram.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The parallelogram method on a 2-dimensional sketch (positions drawn
+            by hand). Play: the arrow from a to b is drawn, copied to start at c,
+            and the word nearest its tip is the answer.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">analogy</span>
+              <button class="pill-btn active" data-pg="0">man : king :: woman : ?</button>
+              <button class="pill-btn" data-pg="1">france : paris :: italy : ?</button></span>
+            <button class="pill-btn" id="plPlay">▶ Play</button>
+          </div>
+          <svg class="svgfig" id="plSvg" viewBox="0 0 560 330" style="max-width: 600px"></svg>
+          <p class="viz-caption below"><span class="readout" id="plOut"></span></p>
+        </div>
+        <p class="lead">
+          In real, high-dimensional embeddings the nearest word to
+          \( \mathbf{b} - \mathbf{a} + \mathbf{c} \) is usually one of the three
+          input words themselves (often \( \mathbf{b} \)), so they are excluded
+          from the search. And the method works best for frequent words and
+          regular relations such as country and capital, or a verb and its
+          past tense; for many other relations it fails.
+        </p>
+        <p class="lead">
+          Now train on the generated corpus. The map shows the learned vectors
+          squashed into two dimensions by principal component analysis (the PCA
+          chapter), with a line from each male word to its female counterpart
+          and from each country to its capital. Before training the vectors are
+          random and the lines point every which way; after training they
+          become nearly parallel. The analogy search uses unit-length vectors
+          and cosine.
         </p>
         <div class="viz-box">
           <p class="viz-caption">
             Nothing is trained until you press Train. word2vec runs four passes
-            over the corpus (skip-gram, 24 dimensions, window 2, 5 negatives);
+            over the corpus (skip-gram, 24 dimensions, window ±2, 5 negatives);
             PPMI + SVD is computed in one go with the dimension you pick. The
-            loss is the average of −ℓ per pair.
+            loss is the average of \( L \) per pair.
           </p>
           <div class="ctrl-row">
             <span class="pill-group"><span class="lbl">method</span>
@@ -337,44 +1023,173 @@
 
       <!-- ===================================================== -->
       <section id="glove" class="section has-note">
-        <h1>GloVe, and What Both Methods Learn</h1>
+        <h1>GloVe, and Why Counting and Predicting Agree</h1>
         <aside class="key-note" aria-label="Key points">
           <div class="key-note-title">📌 Key points</div>
           <ul>
-            <li>GloVe: fit dot products to log co-occurrence counts</li>
-            <li>word2vec secretly factorizes a shifted PMI matrix</li>
-            <li>Counting and predicting meet in the middle</li>
             <li>Ratios of co-occurrence probabilities carry meaning</li>
+            <li>GloVe: fit dot products to log counts</li>
+            <li>word2vec implicitly factorizes a shifted PMI matrix</li>
           </ul>
         </aside>
         <p class="lead">
-          <b>GloVe</b> (Pennington, Socher and Manning, 2014) starts from the
-          co-occurrence counts \( X_{wc} \) and asks the vectors to reproduce
-          them directly, with a least-squares loss:
+          Why should vector <i>differences</i> encode relations? Look at
+          conditional probabilities \( P(k \mid w) = \#(w, k) / \sum_{c} \#(w, c) \),
+          the chance that a context word of \( w \) is \( k \). The table below
+          computes them from the generated corpus for \( w \) = <i>king</i> and
+          <i>boy</i>, counting with a wide window of ±6 words so that
+          <i>throne</i> in "the king sits on the throne" falls inside it. On their own the numbers are hard to read; their
+          <b>ratio</b> is not. A probe word related to <i>king</i> only
+          (<i>throne</i>) gives a large ratio, one related to <i>boy</i> only
+          (<i>school</i>) a small one, and one related to both or to neither
+          (<i>he</i>, <i>the</i>) a ratio near 1. The ratio isolates what
+          distinguishes the two words.
+        </p>
+        <div class="table-wrap" id="glTab"></div>
+        <p class="lead">
+          <b>GloVe</b> (2014) builds this into its loss. It asks for vectors
+          whose dot product, plus a per-word offset \( b_w \) and a per-context
+          offset \( \tilde{b}_c \), equals the log of the count \( X_{wc} \)
+          (the co-occurrence count \( \#(w, c) \)). Then a difference of two
+          word vectors dotted with a context vector gives a difference of logs,
+          which is the log of a ratio:
+          \( (\mathbf{v}_{\text{king}} - \mathbf{v}_{\text{boy}}) \cdot \mathbf{u}_k \approx \log \frac{X_{\text{king},k}}{X_{\text{boy},k}} + \text{offsets} \).
+          The fit is by weighted least squares:
         </p>
         <div class="math-center">
           $$ J = \sum_{w, c} g(X_{wc}) \left( \mathbf{v}_w \cdot \mathbf{u}_c + b_w + \tilde{b}_c - \log X_{wc} \right)^2, \qquad g(x) = \min\!\left(1, \left(\frac{x}{x_{\max}}\right)^{3/4}\right), $$
         </div>
         <p class="lead">
-          where \( b_w \) and \( \tilde{b}_c \) are learned per-word offsets and
-          the weight \( g \) stops rare, noisy counts from mattering much (and
-          skips pairs that never co-occur). Its motivation is that
-          <i>ratios</i> carry meaning: \( P(\text{throne} \mid \text{king}) / P(\text{throne} \mid \text{boy}) \)
-          is large while \( P(\text{he} \mid \text{king}) / P(\text{he} \mid \text{boy}) \)
-          is near 1, so the difference between two vectors should encode what
-          distinguishes them. Fitting logs turns ratios into differences, which
-          is why vector differences line up in the map above.
+          where \( \mathbf{u}_c \) is the context vector and the weight \( g \)
+          is 0 for pairs that never co-occur (where the log is undefined), small
+          for rare and noisy counts, and 1 from a cap \( x_{\max} \) (100 in the
+          original paper) upward.
         </p>
         <p class="lead">
-          The two families turned out to be closer than they looked. Levy and
-          Goldberg (2014) showed that skip-gram with negative sampling is
-          optimized when every dot product equals a shifted PMI,
-          \( \mathbf{u}_c \cdot \mathbf{v}_w = \mathrm{PMI}(w, c) - \log k \):
-          word2vec is implicitly factorizing the same kind of matrix that the
-          counting approach factorizes explicitly, with a weighting that favors
-          frequent pairs. With comparable settings the methods perform
-          similarly, as the two options in the figure do on the gender
-          analogies.
+          Counting and predicting turn out to be two faces of one idea. In 2014
+          Levy and Goldberg showed that skip-gram with \( k \) negatives reaches
+          its best possible loss when every dot product equals a shifted PMI,
+          \( \mathbf{c} \cdot \mathbf{w} = \mathrm{PMI}(w, c) - \log k \). So
+          word2vec implicitly factorizes the same kind of matrix that PPMI + SVD
+          factorizes explicitly, with a different weighting of the entries. With
+          comparable settings the methods perform similarly, as the two options
+          in the training figure do.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="fasttext" class="section has-note">
+        <h1>Subwords: fastText</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>word2vec has no vector for unseen words</li>
+            <li>fastText: a word = its character n-grams</li>
+            <li>Word vector = sum of its n-gram vectors</li>
+            <li>Unseen words borrow from the pieces they share</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          word2vec learns one vector per vocabulary word, so a word that never
+          appeared in training has no vector at all, and a rare form of a common
+          word (<i>unrecognizable</i>) gets a poor one. This hurts most in
+          languages with many word forms. <b>fastText</b> (2017) represents a
+          word as a bag of its <b>character n-grams</b>: every run of \( n \)
+          consecutive characters, after marking the word's start and end with
+          <code>&lt;</code> and <code>&gt;</code>, plus the whole word itself.
+          Skip-gram learns a vector for each n-gram, and a word's vector is the
+          sum of its n-grams' vectors. A new word still breaks into known
+          pieces.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The n-gram window slides across the marked word. Type two words to
+            see which n-grams they share (green): the shared pieces are the
+            vectors the two words have in common.
+          </p>
+          <div class="ctrl-row">
+            <label>word 1 <input class="tp-input mini-in" id="ftA" value="where" spellcheck="false" /></label>
+            <label>word 2 <input class="tp-input mini-in" id="ftB" value="nowhere" spellcheck="false" /></label>
+            <span class="pill-group"><span class="lbl">n</span>
+              <button class="pill-btn active" data-fn="3">3</button>
+              <button class="pill-btn" data-fn="4">4</button>
+              <button class="pill-btn" data-fn="5">5</button></span>
+            <button class="pill-btn" id="ftPlay">▶ Slide</button>
+          </div>
+          <div class="chars" id="ftChars"></div>
+          <div class="ngrams" id="ftA_n"></div>
+          <div class="ngrams" id="ftB_n"></div>
+          <p class="viz-caption below"><span class="readout" id="ftOut"></span></p>
+        </div>
+        <p class="lead">
+          Note that the n-gram <code>her</code> inside <code>&lt;where&gt;</code>
+          is a different item from the whole word <code>&lt;her&gt;</code>: the
+          boundary marks keep them apart. In practice fastText uses all n from 3
+          to 6 at once, and hashes the millions of possible n-grams into a fixed
+          number of buckets to bound memory.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="evaluate" class="section has-note">
+        <h1>Evaluation and Bias</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Intrinsic: compare cosines with human similarity ratings</li>
+            <li>Analogy accuracy: fraction of b − a + c solved</li>
+            <li>Extrinsic: does a downstream task improve?</li>
+            <li>Embeddings absorb stereotypes from their text</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          How do we know one set of embeddings is better than another? The
+          direct way, <b>intrinsic evaluation</b>, compares them with people.
+          Datasets such as SimLex-999 asked people to rate the similarity of
+          word pairs from 0 to 10:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>pair</th><th>human similarity (0–10)</th></tr></thead>
+            <tbody>
+              <tr><td>vanish, disappear</td><td class="mono">9.8</td></tr>
+              <tr><td>belief, impression</td><td class="mono">5.95</td></tr>
+              <tr><td>muscle, bone</td><td class="mono">3.65</td></tr>
+              <tr><td>modest, flexible</td><td class="mono">0.98</td></tr>
+              <tr><td>hole, agreement</td><td class="mono">0.3</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          The score of an embedding is the <b>Spearman rank correlation</b>
+          between its cosines and the human ratings over all pairs: rank the
+          pairs by each, and measure how well the two orders agree (1 = same
+          order). Analogy test sets give a second number, the fraction of
+          \( a : b :: c : ? \) questions whose nearest word is right; the
+          training figure above reports it for the toy corpus. Intrinsic scores
+          are quick but only loosely predict usefulness, so the final test is
+          <b>extrinsic</b>: plug the embeddings into a real task, such as
+          sentiment classification or retrieval, and measure that.
+        </p>
+        <p class="lead">
+          Similarity scores also show what embeddings do <i>not</i> capture.
+          Datasets separate <b>similarity</b> (<i>cat</i> and <i>dog</i>) from
+          <b>relatedness</b> (<i>coffee</i> and <i>cup</i>: not alike, but used
+          together). Embeddings tend to mix the two, and antonyms such as
+          <i>hot</i> and <i>cold</i> come out close because they appear in the
+          same contexts.
+        </p>
+        <p class="lead">
+          Finally, <b>bias</b>. Embeddings learn whatever associations their
+          text contains, including stereotypes. In word2vec vectors trained on
+          news, the analogy method completes "man is to computer programmer as
+          woman is to ?" with <i>homemaker</i>. Because the same arithmetic that
+          finds capitals also finds these, the relation lives as a direction in
+          the space (roughly \( \mathbf{v}_{\text{he}} - \mathbf{v}_{\text{she}} \)),
+          and occupation words lie along it to different degrees. This matters
+          whenever embeddings feed decisions about people, such as ranking job
+          applicants, and debiasing methods that remove such directions reduce
+          the effect but do not eliminate it.
         </p>
       </section>
 
@@ -385,51 +1200,43 @@
           <div class="key-note-title">📌 Key points</div>
           <ul>
             <li>One vector per word: "bank" gets one meaning</li>
-            <li>Opposites share contexts and end up close</li>
-            <li>They absorb the biases in their text</li>
+            <li>Similarity of use, not of meaning</li>
             <li>Contextual embeddings (BERT, GPT) fix the first</li>
           </ul>
         </aside>
         <p class="lead">
-          Look at the nearest neighbors in the figure: <i>she</i>'s closest
-          word is <i>he</i>, and <i>paris</i>'s are the other capitals.
-          Embeddings measure similarity of <i>use</i>, not of meaning, so
-          opposites and counterparts that appear in the same contexts come out
-          close; only the directions, as in the analogies, tell them apart.
-          Other limits matter more in practice. Each word gets <b>one
-          vector</b>, so the river <i>bank</i> and the money <i>bank</i> are
-          averaged together. Words never seen in training have no vector at all;
-          <b>fastText</b> (2017) addresses this by building a word's vector from
-          vectors of its character n-grams, so <i>unseeable</i> borrows from
-          <i>unseen</i> and <i>see</i>. And embeddings faithfully absorb the
-          associations in their training text, including stereotypes: in
-          vectors trained on news, "man is to computer programmer as woman is to
-          homemaker" (Bolukbasi and colleagues, 2016), which matters whenever
-          they feed decisions about people.
+          Look at the nearest neighbors in the training figure: <i>she</i>'s
+          closest word is <i>he</i>, and <i>paris</i>'s are the other capitals.
+          Embeddings measure similarity of <i>use</i>: counterparts and
+          opposites that appear in the same contexts come out close, and only
+          directions tell them apart. The biggest limit is that these are
+          <b>static</b> embeddings, one vector per word, so the river
+          <i>bank</i> and the money <i>bank</i> are averaged together.
         </p>
         <p class="lead">
-          The first limit is what modern language models remove. A transformer
-          computes a fresh vector for every occurrence of a word from the whole
-          sentence around it, a <b>contextual embedding</b>, so <i>bank</i>
-          next to <i>river</i> and <i>bank</i> next to <i>loan</i> get different
+          That is what modern language models remove. A transformer computes a
+          fresh vector for every occurrence of a word from the whole sentence
+          around it, a <b>contextual embedding</b>, so <i>bank</i> next to
+          <i>river</i> and <i>bank</i> next to <i>loan</i> get different
           vectors. Their first layer is still an embedding table much like the
-          ones here; the Tokenization &amp; Embeddings chapter in Deep Learning
+          ones here; the Attention &amp; Transformers chapter in Deep Learning
           picks up the story.
         </p>
         <p class="takeaway">
           One-hot vectors make all words equally unrelated; embeddings give each
-          word a short dense vector so that words used in similar contexts are
-          close. Counting gives one route: co-occurrence counts within a window,
-          reweighted by positive PMI and compressed by truncated SVD. Predicting
-          gives another: skip-gram with negative sampling trains word and
-          context vectors so that real pairs have large dot products and random
-          pairs small ones, with gradients that pull and push vectors in
-          proportion to the error. GloVe fits dot products to log counts, and
-          word2vec implicitly factorizes a shifted PMI matrix, so the two routes
-          meet. Consistent vector differences encode relations and make
-          analogies work, while one vector per word, similarity of use rather
-          than meaning, missing words and absorbed biases are the limits that
-          contextual embeddings and subword models address.
+          word a short dense vector so that words used in similar contexts point
+          the same way. Counting gives one route: slide a window, count
+          co-occurrences, compare rows by cosine, reweight by positive PMI to
+          discount words like "the", and compress with truncated SVD. Predicting
+          gives another: skip-gram with negative sampling trains a classifier to
+          tell real neighbors from random words, with gradients of the form
+          (prediction − label) × the other vector that pull neighbors together
+          and push noise apart. GloVe fits dot products to log counts and
+          word2vec implicitly factorizes a shifted PMI matrix, so the routes
+          meet. Consistent vector differences make analogies work, fastText's
+          character n-grams cover unseen words, and evaluation compares cosines
+          with human judgments. Static vectors still give each word one meaning
+          and absorb the biases of their text.
         </p>
         <p class="refs">
           <b>References:</b> Harris, "Distributional structure", <i>Word</i>
@@ -438,21 +1245,27 @@
           information, and lexicography", <i>Computational Linguistics</i> 16(1),
           22–29 (1990); Deerwester et al., "Indexing by latent semantic
           analysis", <i>Journal of the American Society for Information
-          Science</i> 41(6), 391–407 (1990); Mikolov et al., "Efficient
-          estimation of word representations in vector space",
-          arXiv:1301.3781 (2013); Mikolov et al., "Distributed representations
-          of words and phrases and their compositionality", NeurIPS (2013);
-          Pennington, Socher &amp; Manning, "GloVe: Global vectors for word
-          representation", EMNLP (2014); Levy &amp; Goldberg, "Neural word
-          embedding as implicit matrix factorization", NeurIPS (2014); Levy,
-          Goldberg &amp; Dagan, "Improving distributional similarity with lessons
-          learned from word embeddings", <i>TACL</i> 3, 211–225 (2015);
-          Bojanowski et al., "Enriching word vectors with subword information",
-          <i>TACL</i> 5, 135–146 (2017); Bolukbasi et al., "Man is to computer
-          programmer as woman is to homemaker? Debiasing word embeddings",
-          NeurIPS (2016); Jurafsky &amp; Martin, <i>Speech and Language
-          Processing</i>, 3rd edition draft (2026), the chapter on vector
-          semantics and embeddings.
+          Science</i> 41(6), 391–407 (1990); Rumelhart &amp; Abrahamson, "A model
+          for analogical reasoning", <i>Cognitive Psychology</i> 5(1), 1–28
+          (1973); Mikolov et al., "Efficient estimation of word representations
+          in vector space", arXiv:1301.3781 (2013); Mikolov et al.,
+          "Distributed representations of words and phrases and their
+          compositionality", NeurIPS (2013); Pennington, Socher &amp; Manning,
+          "GloVe: Global vectors for word representation", EMNLP (2014); Levy
+          &amp; Goldberg, "Neural word embedding as implicit matrix
+          factorization", NeurIPS (2014); Levy &amp; Goldberg,
+          "Dependency-based word embeddings", ACL (2014); Levy, Goldberg &amp;
+          Dagan, "Improving distributional similarity with lessons learned from
+          word embeddings", <i>TACL</i> 3, 211–225 (2015); Hill, Reichart &amp;
+          Korhonen, "SimLex-999: Evaluating semantic models with (genuine)
+          similarity estimation", <i>Computational Linguistics</i> 41(4),
+          665–695 (2015); Bojanowski et al., "Enriching word vectors with
+          subword information", <i>TACL</i> 5, 135–146 (2017); Bolukbasi et al.,
+          "Man is to computer programmer as woman is to homemaker? Debiasing
+          word embeddings", NeurIPS (2016); Jurafsky &amp; Martin, <i>Speech and
+          Language Processing</i>, 3rd edition draft (2026), chapter 5
+          (Embeddings): the ongchoi, cherry/digital/information and apricot
+          examples; Khapra, <i>CS7015: Deep Learning</i>, Lecture 10, "Learning vectorial representations of words", IIT Madras (2018).
         </p>
         <nav class="page-nav">
           <a href="../topic-models/topic-models.html">← Topic Models</a>
@@ -471,5 +1284,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="word-embeddings.js?v=20270101f"></script>
+    <script src="word-embeddings-hand.js?v=20270101f"></script>
   </body>
 </html>

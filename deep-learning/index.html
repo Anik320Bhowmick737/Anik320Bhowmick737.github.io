@@ -84,12 +84,11 @@
       <h2 class="group-title">Training &amp; Optimization</h2>
       <p class="group-desc">How networks actually learn, and how to keep them learning well.</p>
       <div class="grid">
-        <div class="card soon" aria-disabled="true">
+        <a href="optimizers/optimizers.html" class="card">
           <img class="thumb" src="../images/thumbs/deep-learning/optimizers.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
-          <span class="badge">Coming soon</span>
           <h3>Optimizers</h3>
-          <p>SGD, momentum, Nesterov, RMSProp, Adam &amp; AdamW, racing on one landscape</p>
-        </div>
+          <p>Nesterov, inside Adam, AdamW &amp; six optimizers training one network</p>
+        </a>
         <div class="card soon" aria-disabled="true">
           <img class="thumb" src="../images/thumbs/deep-learning/lr-schedules.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
           <span class="badge">Coming soon</span>
@@ -123,24 +122,21 @@
       <div class="subrow">
         <h3 class="subgroup">Convolutional networks</h3>
         <div class="grid">
-          <div class="card soon" aria-disabled="true">
+          <a href="conv-basics/conv-basics.html" class="card">
             <img class="thumb" src="../images/thumbs/deep-learning/cnn.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
-            <span class="badge">Coming soon</span>
             <h3>Convolution Basics</h3>
             <p>Kernels, channels, padding, stride, output size, pooling &amp; receptive fields</p>
-          </div>
-          <div class="card soon" aria-disabled="true">
+          </a>
+          <a href="conv-variants/conv-variants.html" class="card">
             <img class="thumb" src="../images/thumbs/deep-learning/conv-variants.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
-            <span class="badge">Coming soon</span>
             <h3>Convolution Variants</h3>
             <p>1D &amp; 3D, dilated, transposed, depthwise-separable &amp; deformable convolutions</p>
-          </div>
-          <div class="card soon" aria-disabled="true">
+          </a>
+          <a href="classic-cnns/classic-cnns.html" class="card">
             <img class="thumb" src="../images/thumbs/deep-learning/classic-cnns.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
-            <span class="badge">Coming soon</span>
             <h3>Classic CNNs</h3>
             <p>LeNet, AlexNet, VGG &amp; GoogLeNet: the ideas each one introduced</p>
-          </div>
+          </a>
           <div class="card soon" aria-disabled="true">
             <img class="thumb" src="../images/thumbs/deep-learning/resnets.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
             <span class="badge">Coming soon</span>
@@ -210,18 +206,16 @@
       <div class="subrow">
         <h3 class="subgroup">Transformers</h3>
         <div class="grid">
-          <div class="card soon" aria-disabled="true">
+          <a href="attention/attention.html" class="card">
             <img class="thumb" src="../images/thumbs/deep-learning/transformers.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
-            <span class="badge">Coming soon</span>
             <h3>Attention &amp; Transformers</h3>
-            <p>Self-attention, multi-head attention &amp; positional encodings</p>
-          </div>
-          <div class="card soon" aria-disabled="true">
+            <p>Queries, keys &amp; values, multi-head attention, positional encodings &amp; the block</p>
+          </a>
+          <a href="vit/vit.html" class="card">
             <img class="thumb" src="../images/thumbs/deep-learning/vit.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
-            <span class="badge">Coming soon</span>
             <h3>Vision Transformers</h3>
             <p>ViT, Swin, DETR &amp; SAM: transformers for images</p>
-          </div>
+          </a>
         </div>
       </div>
       <div class="subrow">
@@ -326,43 +320,113 @@
 
     <section class="group" id="llms" data-scene="attention">
       <h2 class="group-title">Large Language Models</h2>
-      <p class="group-desc">How modern language models are built, trained, aligned and served.</p>
-      <div class="grid">
-        <div class="card soon" aria-disabled="true">
-          <img class="thumb" src="../images/thumbs/deep-learning/tokenization.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
-          <span class="badge">Coming soon</span>
-          <h3>Tokenization &amp; Embeddings</h3>
-          <p>BPE &amp; subword tokenizers, embedding layers &amp; contextual embeddings</p>
+      <p class="group-desc">How modern language models are built, trained, aligned and served. The transformer itself is covered under Architectures → Transformers.</p>
+      <div class="subrow">
+        <h3 class="subgroup">Foundations</h3>
+        <div class="grid">
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/tokenization.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Tokenization &amp; Embeddings</h3>
+              <p>BPE &amp; subword tokenizers, embedding layers &amp; contextual embeddings</p>
+            </div>
         </div>
-        <div class="card soon" aria-disabled="true">
-          <img class="thumb" src="../images/thumbs/deep-learning/gpt.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
-          <span class="badge">Coming soon</span>
-          <h3>The GPT Architecture</h3>
-          <p>Next-token prediction with a decoder-only transformer</p>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Encoder-only</h3>
+        <div class="grid">
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/bert.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>BERT &amp; Masked Language Models</h3>
+              <p>Masked-token pretraining: BERT, RoBERTa, ALBERT, DistilBERT, ELECTRA &amp; DeBERTa</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/sentence-embeddings.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Sentence Embeddings &amp; Rerankers</h3>
+              <p>SBERT, contrastive training, bi-encoders vs cross-encoders for search</p>
+            </div>
         </div>
-        <div class="card soon" aria-disabled="true">
-          <img class="thumb" src="../images/thumbs/deep-learning/rlhf.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
-          <span class="badge">Coming soon</span>
-          <h3>Pretraining, Fine-Tuning &amp; RLHF</h3>
-          <p>From raw text to a helpful assistant: SFT, RLHF &amp; DPO</p>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Encoder–decoder</h3>
+        <div class="grid">
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/t5-bart.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>T5 &amp; BART</h3>
+              <p>Denoising objectives, span corruption &amp; text-to-text for everything</p>
+            </div>
         </div>
-        <div class="card soon" aria-disabled="true">
-          <img class="thumb" src="../images/thumbs/deep-learning/inference.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
-          <span class="badge">Coming soon</span>
-          <h3>Inference &amp; Sampling</h3>
-          <p>Temperature, top-p, beam search &amp; the KV cache</p>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Decoder-only</h3>
+        <div class="grid">
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/gpt.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>The GPT Architecture</h3>
+              <p>Next-token prediction with a decoder-only transformer</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/modern-llm.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Modern LLM Architectures</h3>
+              <p>RoPE, RMSNorm, SwiGLU &amp; grouped-query attention: what Llama and Mistral changed</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/moe.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Mixture of Experts</h3>
+              <p>Routers, sparse experts &amp; load balancing: Mixtral &amp; DeepSeek</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/long-context.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Long Context &amp; Efficient Attention</h3>
+              <p>FlashAttention, sliding windows &amp; stretching the context length</p>
+            </div>
         </div>
-        <div class="card soon" aria-disabled="true">
-          <img class="thumb" src="../images/thumbs/deep-learning/peft-rag.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
-          <span class="badge">Coming soon</span>
-          <h3>LoRA, PEFT &amp; RAG</h3>
-          <p>Adapting and grounding models cheaply</p>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Training &amp; adaptation</h3>
+        <div class="grid">
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/rlhf.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Pretraining, Fine-Tuning &amp; RLHF</h3>
+              <p>From raw text to a helpful assistant: SFT, RLHF &amp; DPO</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/peft-rag.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>LoRA &amp; PEFT</h3>
+              <p>Adapting billion-parameter models by training a tiny fraction of them</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/scaling.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Scaling Laws</h3>
+              <p>How loss falls with data, parameters &amp; compute</p>
+            </div>
         </div>
-        <div class="card soon" aria-disabled="true">
-          <img class="thumb" src="../images/thumbs/deep-learning/scaling.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
-          <span class="badge">Coming soon</span>
-          <h3>Scaling Laws</h3>
-          <p>How loss falls with data, parameters &amp; compute</p>
+      </div>
+      <div class="subrow">
+        <h3 class="subgroup">Using LLMs</h3>
+        <div class="grid">
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/inference.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Inference &amp; Sampling</h3>
+              <p>Temperature, top-p, beam search &amp; the KV cache</p>
+            </div>
+            <div class="card soon" aria-disabled="true">
+              <img class="thumb" src="../images/thumbs/deep-learning/rag.svg" alt="" width="400" height="200" loading="lazy" draggable="false" />
+              <span class="badge">Coming soon</span>
+              <h3>Retrieval-Augmented Generation</h3>
+              <p>Grounding answers in retrieved documents: chunking, retrieval &amp; reranking</p>
+            </div>
         </div>
       </div>
     </section>

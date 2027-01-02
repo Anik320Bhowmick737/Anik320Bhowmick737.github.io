@@ -379,6 +379,35 @@ d s s   i s        </div>
           the best alignment. Fewer and more natural edits give a higher
           \( P(w \mid c) \); the prior then breaks the ties.
         </p>
+        <p class="lead">
+          <b>By hand, for the typo <i>thier</i>.</b> Take every edit to have
+          probability \( p = 0.01 \), so a candidate one edit away has
+          \( P(w \mid c) = 0.01 \) and one two edits away has
+          \( 0.01^2 = 0.0001 \). For the prior, use how often each word occurs
+          per million words of text (round illustrative figures, not
+          measurements):
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>candidate c</th><th>edits from c to “thier”</th><th>P(w | c)</th><th>P(c)</th><th>P(w | c) · P(c)</th><th>share</th></tr></thead>
+            <tbody>
+              <tr><td><b>their</b></td><td>swap “ei” → “ie” (1)</td><td class="mono">0.01</td><td class="mono">2,800 / 10⁶</td><td class="mono">2.8 × 10⁻⁵</td><td class="mono"><b>84.2%</b></td></tr>
+              <tr><td>the</td><td>insert “i”, insert “r” (2)</td><td class="mono">0.0001</td><td class="mono">50,000 / 10⁶</td><td class="mono">5.0 × 10⁻⁶</td><td class="mono">15.0%</td></tr>
+              <tr><td>tier</td><td>insert “h” (1)</td><td class="mono">0.01</td><td class="mono">15 / 10⁶</td><td class="mono">1.5 × 10⁻⁷</td><td class="mono">0.5%</td></tr>
+              <tr><td>thief</td><td>“f” typed as “r” (1)</td><td class="mono">0.01</td><td class="mono">10 / 10⁶</td><td class="mono">1.0 × 10⁻⁷</td><td class="mono">0.3%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          The share is each product divided by their sum,
+          \( 3.325 \times 10^{-5} \) (that division is exactly the
+          \( P(w) \) that Bayes' rule dropped). <i>Their</i> wins: one edit
+          away and common. <i>The</i> is two edits away, a hundred times less
+          likely as a typo, but it is eighteen times more common than
+          <i>their</i>, so it keeps 15%. <i>Tier</i> and <i>thief</i> are as
+          close as <i>their</i> but rare words. The figure below does the same
+          computation for many candidates at once, with a smarter error model.
+        </p>
         <div class="viz-box">
           <p class="viz-caption">
             A small noisy-channel corrector. It generates every dictionary word

@@ -45,6 +45,14 @@
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .svgfig text { font-family: Inter, system-ui, sans-serif; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .n1-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      .n1-row > div { min-height: 380px; }
+      @media (max-width: 800px) { .n1-row { grid-template-columns: 1fr; } }
+    </style>
   </head>
 
   <body>
@@ -160,6 +168,105 @@
             <li>Large \( \kappa \): zigzag across the valley, crawl along it</li>
           </ul>
         </aside>
+        <p class="lead">
+          <b>A first problem, small enough to see whole.</b> One neuron with a
+          sigmoid, \( f(x) = \sigma(wx + b) = 1/(1 + e^{-(wx + b)}) \), and two
+          training points, \( (x, y) = (0.5, 0.2) \) and \( (2.5, 0.9) \). We
+          want the S-curve to pass through both, so we minimize the squared
+          error
+          \( L(w, b) = \tfrac12 \sum_{i=1}^{2} \big(f(x_i) - y_i\big)^2 \).
+          There are only two parameters, so we can try guessing:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>guess (w, b)</th><th>f(0.5)</th><th>f(2.5)</th><th>loss L</th><th>verdict</th></tr></thead>
+            <tbody id="n1Guess"></tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Guessing got there in the end, but only because two parameters can be
+          eyeballed. A network has millions. We need a rule that says, from the
+          current \( (w, b) \) alone, which way to move.
+        </p>
+        <p class="lead">
+          <b>Which way is downhill?</b> Collect the parameters into
+          \( \boldsymbol{\theta} = (w, b) \) and consider a small step of
+          length \( \eta \) in some direction \( \mathbf{u} \). For small
+          \( \eta \), the first-order Taylor expansion says
+        </p>
+        <div class="math-center">
+          $$ L(\boldsymbol{\theta} + \eta\mathbf{u}) \approx L(\boldsymbol{\theta}) + \eta\, \mathbf{u}^{\top} \nabla L(\boldsymbol{\theta}) , $$
+        </div>
+        <p class="lead">
+          where \( \nabla L = (\partial L/\partial w,\ \partial L/\partial b) \)
+          is the gradient (the higher-order terms carry \( \eta^2, \eta^3, \dots \)
+          and are negligible for small \( \eta \)). The step helps when
+          \( \mathbf{u}^{\top}\nabla L < 0 \). Writing \( \beta \) for the
+          angle between \( \mathbf{u} \) and \( \nabla L \),
+          \( \mathbf{u}^{\top}\nabla L = \lVert\mathbf{u}\rVert\,\lVert\nabla L\rVert \cos\beta \),
+          which for a fixed step length is most negative when \( \cos\beta = -1 \),
+          that is \( \beta = 180^\circ \): move exactly opposite to the
+          gradient.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The first-order change in loss, \( \eta\,\mathbf{u}^{\top}\nabla L \),
+            for a unit step in every direction around the current point. Turn
+            the step direction \( \mathbf{u} \) (green) with the slider; the
+            ring is blue where the loss would go down, pink where it would go
+            up.
+          </p>
+          <div class="ctrl-row">
+            <label style="min-width: 260px">angle β between u and ∇L <span class="readout" id="tyBv"></span><input type="range" id="tyB" min="0" max="360" step="5" value="180" /></label>
+          </div>
+          <svg class="svgfig" id="tySvg" viewBox="0 0 420 320" style="max-width: 440px"></svg>
+          <p class="viz-caption below"><span class="readout" id="tyOut"></span></p>
+        </div>
+        <p class="lead">
+          <b>The gradient for our neuron.</b> For one point, by the chain rule
+          and the sigmoid's derivative \( \sigma' = \sigma(1 - \sigma) \) (the
+          Logistic Regression page),
+          \( \partial L/\partial w = (f(x) - y)\, f(x)\,(1 - f(x))\, x \) and
+          \( \partial L/\partial b = (f(x) - y)\, f(x)\,(1 - f(x)) \); for two
+          points, add the two. At the first guess \( (0.5, 0) \):
+          \( f(0.5) = \sigma(0.25) = 0.562 \) and \( f(2.5) = \sigma(1.25) = 0.777 \), so
+          the per-point factors \( (f - y) f (1 - f) \) are
+          \( (0.362)(0.562)(0.438) = 0.0891 \) and
+          \( (-0.123)(0.777)(0.223) = -0.0212 \). Then
+          \( \partial L/\partial w = 0.0891 \times 0.5 - 0.0212 \times 2.5 = -0.0085 \)
+          and \( \partial L/\partial b = 0.0891 - 0.0212 = 0.0679 \). A step with
+          \( \eta = 1 \) moves to \( (0.5 + 0.0085,\ 0 - 0.0679) = (0.509, -0.068) \).
+          Repeat that and you have gradient descent.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The loss surface of the two-point problem, as a 3D surface (left,
+            drag to rotate) and as contour lines seen from above (right), with
+            the current fit drawn underneath. Start on the flat plateau at
+            (w, b) = (−4, 0) and run 500 steps of each method with η = 1.
+            Nothing moves until you press Run.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">method</span>
+              <button class="pill-btn active" data-n1m="gd">gradient descent</button>
+              <button class="pill-btn" data-n1m="mom">momentum (β = 0.9)</button>
+              <button class="pill-btn" data-n1m="nag">Nesterov (β = 0.9)</button></span>
+            <button class="pill-btn" id="n1Run">▶ Run 500 steps</button>
+          </div>
+          <div class="n1-row"><div id="n1Surf"></div><div id="n1Cont"></div></div>
+          <div class="viz-row" style="min-height: 240px"><div id="n1Fit" style="min-height: 240px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="n1Out"></span></p>
+        </div>
+        <p class="lead">
+          Read the contours as a map: where the lines crowd together the surface
+          is steep, where they spread apart it is flat. On the flat plateau the
+          gradient is tiny, so gradient descent, whose step is η times the
+          gradient, barely moves; it is still stuck after 500 steps. Momentum
+          keeps building speed on the plateau and gets out, then overshoots and
+          U-turns around the valley before settling; Nesterov's look-ahead
+          trims those U-turns. The rest of this page develops each of these
+          ideas properly, on functions whose behavior can be worked out exactly.
+        </p>
         <p class="lead">
           The negative gradient is the direction of steepest descent, so take a
           step that way:
@@ -678,7 +785,7 @@
           <b>References:</b> Boyd &amp; Vandenberghe, <i>Convex Optimization</i>;
           Deisenroth, Faisal &amp; Ong, <i>Mathematics for Machine Learning</i>,
           chapter on continuous optimization; Kingma &amp; Ba, "Adam: A Method
-          for Stochastic Optimization" (2015).
+          for Stochastic Optimization" (2015); Khapra, <i>CS7015: Deep Learning</i>, Lecture 5, "Gradient descent, momentum, Nesterov, stochastic GD, AdaGrad, RMSProp, Adam", IIT Madras (2018) (the one-neuron, two-point example).
         </p>
         <nav class="page-nav">
           <a href="../matrix-calculus/matrix-calculus.html">← Matrix Calculus</a>
@@ -696,6 +803,7 @@
     </main>
 
     <script src="../../js/article.js?v=20270101f"></script>
+    <script src="opt-hand.js?v=20270101f"></script>
     <script src="opt.js?v=20270101f"></script>
   </body>
 </html>

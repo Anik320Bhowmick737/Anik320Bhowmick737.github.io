@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Convolution Variants | AI Notes</title>
+    <meta name="description" content="Convolution variants from first principles: 1D convolution on signals and 3D convolution on video and volumes, dilated causal stacks as in WaveNet, transposed convolution and its checkerboard artifacts, 1×1 and grouped convolutions, depthwise-separable convolution and its savings derived, and deformable convolution, with live figures." />
+    <meta property="og:title" content="Convolution Variants: 1D, 3D, Dilated, Transposed, Separable and Deformable | AI Beyond the Surface" />
+    <meta property="og:description" content="Find heartbeats with a 1D kernel, see where transposed convolutions print checkerboards, and count what depthwise-separable convolutions save." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .viz-row.mid > div { min-height: 300px; }
+      .viz-row.short > div { min-height: 220px; }
+      @media (max-width: 700px) { .viz-row.mid > div { min-height: 280px; } }
+      .img-row { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; align-items: flex-start; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; flex: 0 1 280px; min-width: 0; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; image-rendering: pixelated; border-radius: 10px; display: block; background: #000; }
+      canvas.click { cursor: crosshair; }
+      canvas.wide { width: 100%; max-width: 820px; height: auto; display: block; margin: 12px auto 0; }
+      .sliders { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center; }
+      .sliders label { min-width: 150px; }
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .svgfig text { font-family: Inter, system-ui, sans-serif; }
+      .steppanel { font-size: 0.95rem; line-height: 1.6; padding: 12px 16px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); min-height: 6em; margin-top: 10px; }
+      .steppanel .mono, td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.86rem; }
+      table.ct { border-collapse: separate; border-spacing: 3px; margin: 8px auto; font: 0.88rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.ct td, table.ct th { min-width: 2.6em; padding: 5px 6px; text-align: center; border-radius: 5px; }
+      table.ct td { background: rgba(148, 163, 184, 0.14); }
+      table.ct th { font-weight: 600; font-size: 0.8rem; opacity: 0.85; }
+      table.ct td.hot { background: rgba(245, 158, 11, 0.4); }
+      table.ct td.zero { opacity: 0.35; }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Convolution Variants</h2>
+      <a href="#dims" class="nav">1D &amp; 3D Convolutions</a>
+      <a href="#dilated" class="nav">Dilated &amp; Causal</a>
+      <a href="#transposed" class="nav">Transposed Convolution</a>
+      <a href="#pointwise" class="nav">1×1 &amp; Grouped</a>
+      <a href="#separable" class="nav">Depthwise-Separable</a>
+      <a href="#deformable" class="nav">Deformable</a>
+      <a href="../index.html#architectures" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#architectures">Architectures</a>
+        <span>›</span>
+        <span>Convolution Variants</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="dims" class="section has-note">
+        <h1>Convolution Variants: 1D, 3D, Dilated, Transposed, Separable and Deformable</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>The kernel slides along as many axes as the data has</li>
+            <li>1D: audio, sensors, text; 3D: video, CT and MRI scans</li>
+            <li>Same idea: local weights, shared across positions</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <a href="../conv-basics/conv-basics.html">Convolution Basics</a>
+          chapter slid a \( k \times k \) kernel over an image. Nothing in the
+          idea needs two axes. A <b>1D convolution</b> slides a kernel of
+          \( k \) weights along a sequence: a sound wave, a sensor trace, or the
+          word vectors of a sentence. The output at time \( t \) is
+          \( o(t) = b + \sum_{j} w_j\, x(t + j) \), summed over the channels too
+          when there are several. A <b>3D convolution</b> slides a
+          \( k \times k \times k \) block through a volume: the frames of a
+          video (height, width and time) or the slices of a CT or MRI scan. Its
+          parameter count is \( C_{\text{out}}(k^3 C_{\text{in}} + 1) \), so a
+          3×3×3 kernel costs three times a 3×3 one.
+        </p>
+        <p class="lead">
+          A kernel shaped like the pattern it should find responds most strongly
+          where that pattern occurs. This is the <b>matched filter</b> of signal
+          processing, and it is what a trained 1D network's first layer tends to
+          learn: small templates of the shapes that matter.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Four seconds of a simulated heart monitor (ECG) at 250 samples per
+            second, with baseline drift, noise and 50 Hz mains hum. Pick a 1D
+            kernel; the lower plot is its output.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">kernel</span>
+              <button class="pill-btn" data-ek="smooth">moving average</button>
+              <button class="pill-btn" data-ek="deriv">difference</button>
+              <button class="pill-btn active" data-ek="match">heartbeat template</button></span>
+          </div>
+          <div class="viz-row short"><div id="eSig"></div></div>
+          <div class="viz-row short"><div id="eOut"></div></div>
+          <p class="viz-caption below"><span class="readout" id="eTxt"></span></p>
+        </div>
+        <p class="lead">
+          A 3D kernel is easiest to picture on video. Stack the frames of a
+          clip along a third axis, time, and the input becomes a block of
+          height × width × frames. A 3×3×3 kernel covers 3 rows, 3 columns and
+          3 consecutive frames at once, so a single output can respond to
+          <i>motion</i>: an edge that is here in one frame and one pixel to the
+          right in the next. It slides along all three axes.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A clip of 6 frames of 6×6 pixels (a bright square moving right),
+            and a 3×3×3 kernel (orange box) sliding through it. Each position
+            gives one output value; the outputs form a 4×4×4 block (no padding).
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="v3Play">▶ Slide the kernel</button>
+          </div>
+          <svg class="svgfig" id="v3Svg" viewBox="0 0 760 330" style="max-width: 800px"></svg>
+          <p class="viz-caption below"><span class="readout" id="v3Out"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="dilated" class="section has-note">
+        <h1>Dilated and Causal Convolutions</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Causal: the output at t uses only inputs up to t</li>
+            <li>Dilation skips inputs: taps d apart</li>
+            <li>Doubling d per layer: reach grows as 2ᴸ</li>
+            <li>WaveNet, TCNs and segmentation networks use it</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          To generate audio one sample at a time, a model must not see the
+          future. A <b>causal</b> convolution shifts the kernel so that the
+          output at time \( t \) uses only \( x(t), x(t-1), \dots \) (pad on the
+          left only). The difficulty is reach: audio has 16,000 or more samples
+          per second, and a stack of \( L \) causal layers with kernel size 2 sees
+          only \( L + 1 \) samples. A <b>dilated</b> kernel with dilation
+          \( d \) takes its taps \( d \) steps apart:
+          \( o(t) = \sum_j w_j\, x(t - j d) \). Doubling the dilation at every
+          layer, \( d = 1, 2, 4, \dots, 2^{L-1} \), makes the receptive field
+          \( 1 + \sum_{\ell} (k - 1) d_\ell = 2^{L} \) for \( k = 2 \): exponential
+          in depth, with every layer still at full time resolution. WaveNet
+          (2016) generated speech this way, repeating such stacks several times.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Four causal layers with kernel size 2 over 32 time steps. The
+            highlighted units and connections are everything the last output
+            depends on.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">dilations</span>
+              <button class="pill-btn" data-dd="0">1, 1, 1, 1</button>
+              <button class="pill-btn active" data-dd="1">1, 2, 4, 8</button></span>
+          </div>
+          <canvas class="wide" id="dCan" width="820" height="260"></canvas>
+          <p class="viz-caption below"><span class="readout" id="dOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="transposed" class="section has-note">
+        <h1>Transposed Convolution: Learned Upsampling</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Goes from small to large: each input stamps a kernel</li>
+            <li>Output size: (n − 1)s − 2p + k</li>
+            <li>Overlaps are uneven when s does not divide k</li>
+            <li>Uneven overlap prints checkerboards</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Segmentation networks, autoencoders and GANs need to go from a small
+          feature map back to a full-size image. A <b>transposed
+          convolution</b> (sometimes misleadingly called deconvolution) does this
+          with learned weights. The clearest way to see it is as a scatter:
+          each input pixel places a copy of the kernel, scaled by the pixel's
+          value, onto the output, with copies \( s \) pixels apart, and where
+          copies overlap their contributions add. An \( n \)-pixel input then
+          gives \( (n-1)s + k \) output pixels, minus \( 2p \) if \( p \) pixels
+          are trimmed from each side. The name comes from linear algebra: an
+          ordinary convolution is a matrix \( C \) acting on the flattened image,
+          and this operation multiplies by its transpose \( C^{\top} \), which is
+          also exactly what backpropagation does to send gradients through a
+          convolution.
+        </p>
+        <p class="lead">
+          The copies overlap evenly only when the stride divides the kernel
+          size. With \( k = 3 \) and \( s = 2 \), some output pixels receive one
+          stamp, some two and some four, so even a flat input comes out as a grid
+          of brighter and darker pixels. Networks can learn to cancel this, but
+          often do not quite, which is the source of the <b>checkerboard
+          artifacts</b> once common in generated images. Two fixes: use
+          \( k \) divisible by \( s \) (4 with stride 2), or resize the image first
+          (nearest-neighbor or bilinear) and follow with an ordinary convolution.
+        </p>
+        <p class="lead">
+          In one dimension with numbers: input \( \mathbf{x} = (1, 2, 3) \),
+          kernel \( \mathbf{w} = (0.5, 1, 0.5) \), stride 2. Input 1 stamps
+          \( 1 \times \mathbf{w} \) at positions 0–2, input 2 stamps
+          \( 2 \times \mathbf{w} \) at positions 2–4, input 3 stamps
+          \( 3 \times \mathbf{w} \) at positions 4–6, and overlapping stamps add.
+          That gives \( (3 - 1) \times 2 + 3 = 7 \) outputs.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Step through the stamps; the bottom row is their sum. The matrix
+            view underneath shows the same numbers as \( C^{\top}\mathbf{x} \),
+            where \( C \) is the 3×7 matrix of an ordinary stride-2 convolution
+            with the same kernel. Switch to a flat kernel to see where the
+            checkerboard comes from.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">kernel</span>
+              <button class="pill-btn active" data-tck="interp">(0.5, 1, 0.5)</button>
+              <button class="pill-btn" data-tck="flat">(1, 1, 1), flat</button></span>
+            <button class="pill-btn" id="tcPrev">◀ Back</button>
+            <button class="pill-btn" id="tcNext">Next stamp ▶</button>
+          </div>
+          <div class="table-wrap" id="tcTab"></div>
+          <div class="table-wrap" id="tcMat"></div>
+          <p class="viz-caption below"><span class="readout" id="tcOut"></span></p>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The scene shrunk to 32×32, then upsampled by 2 with a transposed
+            convolution whose kernel is flat (every weight equal), so any pattern
+            comes only from the overlaps.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">upsampler</span>
+              <button class="pill-btn active" data-tk="k3">transposed, k = 3, s = 2</button>
+              <button class="pill-btn" data-tk="k4">transposed, k = 4, s = 2</button>
+              <button class="pill-btn" data-tk="resize">resize + 3×3 conv</button></span>
+          </div>
+          <div class="img-row">
+            <figure><canvas class="img" id="tIn" width="32" height="32"></canvas><figcaption>input, 32×32</figcaption></figure>
+            <figure><canvas class="img" id="tOut" width="64" height="64"></canvas><figcaption>upsampled</figcaption></figure>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="tOut2"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="pointwise" class="section has-note">
+        <h1>1×1 and Grouped Convolutions</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>1×1: a small dense layer applied at every pixel</li>
+            <li>Mixes channels, changes their number cheaply</li>
+            <li>Groups: split channels, convolve each group alone</li>
+            <li>g groups divide the weights by g</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A <b>1×1 convolution</b> looks at one pixel at a time, but at all of
+          its channels: output channel \( f \) at a pixel is
+          \( \sum_c w_{fc}\, x_c + b_f \). It is a dense layer applied
+          identically at every position, with \( C_{\text{in}} C_{\text{out}} \)
+          weights. It cannot see neighbors, but it can mix channels and change
+          their number cheaply, for instance squeezing 256 channels to 64 before
+          an expensive 3×3 layer and expanding them after. GoogLeNet and ResNet's
+          bottleneck blocks (the Classic CNNs and ResNets chapters) are built
+          around this.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A 1×1 convolution with 4 input channels and 2 filters. At every
+            pixel it takes the column of 4 values (orange) and forms 2 weighted
+            sums, the same two sets of weights everywhere. Press Slide to move
+            across the image.
+          </p>
+          <div class="ctrl-row"><button class="pill-btn" id="pwPlay">▶ Slide</button></div>
+          <svg class="svgfig" id="pwSvg" viewBox="0 0 760 330" style="max-width: 800px"></svg>
+          <p class="viz-caption below"><span class="readout" id="pwOut"></span></p>
+        </div>
+        <p class="lead">
+          Why does that save work? Take a 28×28 feature map with 192 channels
+          and a layer of 32 filters of 5×5. Computed directly, each of the
+          28 × 28 × 32 outputs needs 5 × 5 × 192 multiply-adds:
+          28 × 28 × 32 × 4,800 ≈ <b>120.4 million</b>. Squeeze the channels first
+          with 16 1×1 filters (28 × 28 × 16 × 192 ≈ 2.4 million), then apply the
+          5×5 filters to 16 channels instead of 192
+          (28 × 28 × 32 × 5 × 5 × 16 ≈ 10.0 million): <b>12.4 million</b> in
+          total, about a tenth. This "reduce, then convolve" pattern is the
+          heart of the Inception module in the Classic CNNs chapter.
+        </p>
+        <p class="lead">
+          A <b>grouped convolution</b> splits the input channels into \( g \)
+          groups and gives each group its own filters, which see only that group.
+          Each filter then has \( k^2 C_{\text{in}}/g \) weights instead of
+          \( k^2 C_{\text{in}} \), so the layer costs \( 1/g \) as much.
+          AlexNet used two groups to split its work across two GPUs; ResNeXt
+          later used 32 on purpose, finding that many narrow groups beat fewer
+          wide ones at equal cost.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Which input channels each output channel can see, for 8 input and 8
+            output channels with 3×3 kernels. Each line is one 3×3 slice of
+            weights. With g = 8 every output sees only its own input channel:
+            that is the depthwise convolution of the next section.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">groups g</span>
+              <button class="pill-btn active" data-grg="1">1 (ordinary)</button>
+              <button class="pill-btn" data-grg="2">2</button>
+              <button class="pill-btn" data-grg="4">4</button>
+              <button class="pill-btn" data-grg="8">8 (depthwise)</button></span>
+          </div>
+          <svg class="svgfig" id="grSvg" viewBox="0 0 760 300" style="max-width: 760px"></svg>
+          <p class="viz-caption below"><span class="readout" id="grOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="separable" class="section has-note">
+        <h1>Depthwise-Separable Convolution</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Split “where” from “which channels”</li>
+            <li>Depthwise: one k×k filter per channel</li>
+            <li>Pointwise: a 1×1 convolution mixes channels</li>
+            <li>Cost ratio: 1/C<sub>out</sub> + 1/k²</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          An ordinary convolution does two jobs at once: it combines
+          neighboring pixels and it combines channels, with
+          \( k^2 C_{\text{in}} C_{\text{out}} \) weights. A
+          <b>depthwise-separable</b> convolution does them one after the other.
+          The <b>depthwise</b> step is a grouped convolution with one group per
+          channel: each channel gets its own \( k \times k \) filter,
+          \( k^2 C_{\text{in}} \) weights. The <b>pointwise</b> step is a 1×1
+          convolution that mixes the channels, \( C_{\text{in}} C_{\text{out}} \)
+          weights. The ratio of the costs is
+        </p>
+        <div class="math-center">
+          $$ \frac{k^2 C_{\text{in}} + C_{\text{in}} C_{\text{out}}}{k^2 C_{\text{in}} C_{\text{out}}} = \frac{1}{C_{\text{out}}} + \frac{1}{k^2} , $$
+        </div>
+        <p class="lead">
+          found by dividing both terms of the numerator by the denominator. For
+          3×3 kernels and a few hundred channels, that is about 1/9 of the
+          weights and of the multiply-adds, since every weight is used once per
+          output pixel in both versions. It is less expressive, because each
+          output can only use channel mixtures of spatially filtered channels, but
+          the savings pay for more layers or channels. MobileNet and Xception are
+          built from it, and ConvNeXt uses large 7×7 depthwise kernels.
+        </p>
+        <p class="lead">
+          Concretely, for a 56×56 feature map going from 64 to 128 channels
+          with 3×3 kernels: a standard layer has 3 × 3 × 64 × 128 = 73,728
+          weights and does 56 × 56 × 73,728 ≈ 231 million multiply-adds. The
+          separable version has 3 × 3 × 64 = 576 depthwise weights plus
+          64 × 128 = 8,192 pointwise weights, 8,768 in all, and
+          56 × 56 × 8,768 ≈ 27.5 million multiply-adds: 11.9% of the cost, as the
+          formula predicts (1/128 + 1/9 = 0.119).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">Weights of one layer, standard versus separable.</p>
+          <div class="sliders">
+            <label>C<sub>in</sub> <span class="readout" id="sCinVal">128</span><input type="range" id="sCin" min="8" max="512" step="8" value="128" /></label>
+            <label>C<sub>out</sub> <span class="readout" id="sCoutVal">128</span><input type="range" id="sCout" min="8" max="512" step="8" value="128" /></label>
+            <label>k <span class="readout" id="sKVal">3</span><input type="range" id="sK" min="1" max="7" step="2" value="3" /></label>
+          </div>
+          <div class="viz-row short"><div id="sBars"></div></div>
+          <p class="viz-caption below"><span class="readout" id="sOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="deformable" class="section has-note">
+        <h1>Deformable Convolution</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Regular kernels sample a rigid grid</li>
+            <li>Deformable: each sample gets a learned 2D offset</li>
+            <li>Offsets come from another small convolution</li>
+            <li>Fractional positions: bilinear interpolation</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Objects bend, rotate and vary in scale, but a kernel's samples sit on a
+          rigid grid. A <b>deformable convolution</b> (2017) lets every sample
+          move. A small extra convolution looks at the input and predicts, at each
+          position, an offset \( \Delta\mathbf{p}_j \) for each of the
+          \( k^2 \) taps, and the kernel reads the input at
+          \( \mathbf{p} + \mathbf{p}_j + \Delta\mathbf{p}_j \) instead of
+          \( \mathbf{p} + \mathbf{p}_j \), where \( \mathbf{p}_j \) is the tap's
+          usual place in the grid. Offsets are fractional, so the value there is
+          interpolated bilinearly from the four surrounding pixels, which keeps
+          everything differentiable and lets the offsets be trained by
+          backpropagation with the rest of the network. It helps most in object
+          detection and segmentation, where shapes vary.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Where a 3×3 kernel reads the image around the point you click.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">sampling</span>
+              <button class="pill-btn active" data-fm="regular">regular</button>
+              <button class="pill-btn" data-fm="dilated">dilated</button>
+              <button class="pill-btn" data-fm="deform">deformable (illustration)</button></span>
+          </div>
+          <div class="img-row">
+            <figure><canvas class="img click" id="fImg" width="256" height="256"></canvas><figcaption>click to move the kernel</figcaption></figure>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="fOut"></span></p>
+        </div>
+        <p class="takeaway">
+          The convolution idea, local weights shared across positions, works along
+          any number of axes: 1D for signals and text, 3D for video and scans.
+          Causal and dilated kernels reach far back in time with few layers.
+          Transposed convolutions upsample by stamping kernels, and print
+          checkerboards when the stride does not divide the kernel size. 1×1
+          convolutions mix channels, grouped ones split them, and
+          depthwise-separable convolutions separate spatial filtering from channel
+          mixing at about 1/k² of the cost. Deformable convolutions let the
+          sampling grid bend to the shape in view.
+        </p>
+        <p class="refs">
+          <b>References:</b> van den Oord et al., "WaveNet: A generative model
+          for raw audio", arXiv:1609.03499 (2016); Bai, Kolter &amp; Koltun, "An
+          empirical evaluation of generic convolutional and recurrent networks
+          for sequence modeling", arXiv:1803.01271 (2018); Yu &amp; Koltun,
+          "Multi-scale context aggregation by dilated convolutions",
+          arXiv:1511.07122 (2015); Tran et al., "Learning spatiotemporal features
+          with 3D convolutional networks", ICCV (2015); Dumoulin &amp; Visin, "A
+          guide to convolution arithmetic for deep learning", arXiv:1603.07285
+          (2016); Zeiler et al., "Deconvolutional networks", CVPR (2010); Odena,
+          Dumoulin &amp; Olah, "Deconvolution and checkerboard artifacts",
+          <i>Distill</i> (2016); Lin, Chen &amp; Yan, "Network in network",
+          arXiv:1312.4400 (2013); Krizhevsky, Sutskever &amp; Hinton, "ImageNet
+          classification with deep convolutional neural networks", NeurIPS (2012);
+          Xie et al., "Aggregated residual transformations for deep neural
+          networks" (ResNeXt), CVPR (2017); Chollet, "Xception: Deep learning with
+          depthwise separable convolutions", CVPR (2017); Howard et al.,
+          "MobileNets: Efficient convolutional neural networks for mobile vision
+          applications", arXiv:1704.04861 (2017); Dai et al., "Deformable
+          convolutional networks", ICCV (2017); Kiranyaz et al., "1D
+          convolutional neural networks and applications: A survey",
+          <i>Mechanical Systems and Signal Processing</i> 151 (2021); Szegedy et al., "Going deeper with convolutions" (GoogLeNet), CVPR (2015); Prince, <i>Understanding Deep Learning</i>, MIT Press (2023), chapter 10; Khapra, <i>CS7015: Deep Learning</i>, Lecture 11, "Convolutional neural networks", IIT Madras (2018).
+        </p>
+        <nav class="page-nav">
+          <a href="../conv-basics/conv-basics.html">← Convolution Basics</a>
+          <a href="../classic-cnns/classic-cnns.html">Next: Classic CNNs →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="conv-variants.js?v=20270101f"></script>
+    <script src="conv-variants-hand.js?v=20270101f"></script>
+  </body>
+</html>

@@ -55,6 +55,7 @@
   const TOT = X.reduce((s, r) => s + r.reduce((a, b) => a + b, 0), 0), RS = X.map((r) => r.reduce((a, b) => a + b, 0));
   const CS = RS.map((x) => x ** 0.75), CZ = CS.reduce((a, b) => a + b, 0);
   const PPMI = X.map((r, i) => Float64Array.from(r, (x, j) => (x ? Math.max(0, Math.log(x / TOT / ((RS[i] / TOT) * (CS[j] / CZ)))) : 0)));
+  window.WE = { SENT, TOK, X, RS, ID, VOCAB, CNT, PPMI };
 
   /* =========================================================
      1. THE COMPANY WORDS KEEP
@@ -178,7 +179,17 @@
       analog();
       $("tOut").textContent = (trained ? "" : running ? "Training… " : "Not trained yet: the vectors are random, so the lines point every which way and the analogies are guesses. Press Train. ") +
         `How parallel are the arrows (mean cosine between the offset vectors): man→woman family ${parallel(GENDER).toFixed(2)}, country→capital ${parallel(CAP).toFixed(2)} (1 = perfectly parallel, 0 = unrelated).` +
+        (() => { const [ok, n] = accuracy(); return ` Analogy accuracy on all ${n} gender and capital questions: ${ok} correct (${Math.round((100 * ok) / n)}%).`; })() +
         (method === "svd" && trained && svdDim < 24 ? " With so few dimensions, the capitals blur together: there is no room to keep each country's city apart." : "");
+    }
+    function accuracy() { // every a : b :: c : d within the gender pairs and within the country-capital pairs
+      let ok = 0, n = 0;
+      for (const set of [GENDER, CAP]) for (const [a, b] of set) for (const [c, d] of set) {
+        if (a === c) continue; n++;
+        const q = vec(b).map((x, j) => x - vec(a)[j] + vec(c)[j]);
+        if (nearest(q, 1, [a, b, c])[0][0] === d) ok++;
+      }
+      return [ok, n];
     }
     function analog() {
       const a = $("aA").value.trim().toLowerCase(), b = $("aB").value.trim().toLowerCase(), c = $("aC").value.trim().toLowerCase();

@@ -1,0 +1,894 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Convolution Basics | AI Notes</title>
+    <meta name="description" content="Convolutional layers from first principles: why dense layers fail on images, local connections and weight sharing, the sliding kernel and cross-correlation, padding, stride and dilation with the output-size formula derived, multiple channels and parameter counts, pooling and small shifts, and receptive fields, with every figure computed live on a scene." />
+    <meta property="og:title" content="Convolution Basics: Kernels, Channels, Stride, Pooling and Receptive Fields | AI Beyond the Surface" />
+    <meta property="og:description" content="Edit a 3×3 kernel and watch it filter a scene, slide a kernel across a padded grid, and see how far one unit of a deep network can see." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .img-row { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; align-items: flex-start; margin-top: 16px; }
+      .img-row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; flex: 0 1 280px; min-width: 0; }
+      .img-row.small figure { flex: 0 1 180px; }
+      #kernel .img-row figure { flex: 0 1 236px; }
+      #kernel .img-row figure.mid { flex: 0 1 210px; }
+      .img-row figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      canvas.img { width: 100%; max-width: 280px; aspect-ratio: 1 / 1; image-rendering: pixelated; border-radius: 10px; display: block; cursor: crosshair; background: #000; }
+      .img-row.small canvas.img { max-width: 180px; cursor: default; }
+      table.pix { border-collapse: separate; border-spacing: 2px; margin: 0 auto; font: 0.72rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.pix td { width: 3.4em; height: 2.6em; text-align: center; border-radius: 4px; padding: 0; line-height: 1.25; }
+      .kgrid { display: grid; grid-template-columns: repeat(3, 3.6em); gap: 4px; justify-content: center; }
+      .kgrid input { width: 100%; box-sizing: border-box; text-align: center; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; padding: 6px 2px; border-radius: 6px; border: 1px solid rgba(148, 163, 184, 0.4); background: rgba(15, 23, 42, 0.55); color: inherit; }
+      [data-theme="light"] .kgrid input { background: #fff; }
+      canvas.wide { width: 100%; max-width: 820px; height: auto; display: block; margin: 12px auto 0; }
+      canvas.grid { width: 100%; max-width: 760px; height: auto; display: block; margin: 12px auto 0; }
+      .sliders { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center; }
+      .sliders label { min-width: 150px; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .viz-row.mid > div { min-height: 360px; }
+      canvas.img.nocur { cursor: default; }
+      table.wg.sym td { width: auto; padding: 4px 8px; font-size: 0.8rem; }
+      table.wg td.q1 { background: rgba(248, 113, 113, 0.28); } table.wg td.q2 { background: rgba(74, 222, 128, 0.28); } table.wg td.q3 { background: rgba(96, 165, 250, 0.28); } table.wg td.q4 { background: rgba(245, 158, 11, 0.28); }
+      .tnRow { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 6px; }
+      .tnStage { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 132px; }
+      .tnStage h5 { margin: 0; text-align: center; font-size: 0.82rem; min-height: 3.4em; }
+      .tnStage h5 small { font-weight: 400; opacity: 0.8; }
+      canvas.img.tiny { width: 120px; max-width: 120px; cursor: default; }
+      .tnStage figcaption { max-width: 124px; text-align: center; }
+      .img-row.three figure { flex: 0 1 230px; }
+      .wpair { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; margin: 12px 0; }
+      .wpair figure, .wrow figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+      .wpair figcaption, .wrow figcaption { font-size: 0.82rem; opacity: 0.85; }
+      table.wg { border-collapse: separate; border-spacing: 3px; font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.wg td { width: 2.3em; height: 2.1em; text-align: center; border-radius: 5px; background: rgba(148, 163, 184, 0.16); }
+      table.wg td.pad { color: #94a3b8; background: rgba(148, 163, 184, 0.06); border: 1px dashed rgba(148, 163, 184, 0.45); }
+      table.wg td.win { background: rgba(245, 158, 11, 0.28); outline: 2px solid #f59e0b; }
+      table.wg.k td { background: rgba(167, 139, 250, 0.25); }
+      table.wg.p td { width: 2.9em; height: 2.6em; line-height: 1.05; background: rgba(56, 189, 248, 0.18); }
+      table.wg.p small { opacity: 0.7; font-size: 0.66rem; }
+      table.wg.out td { background: rgba(245, 158, 11, 0.12); min-width: 2.3em; }
+      table.wg.out td.now { background: rgba(245, 158, 11, 0.45); font-weight: 700; }
+      .wrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 10px 0; }
+      .wrow .op { font-size: 1.3rem; opacity: 0.7; }
+      .sumbox { min-width: 2.8em; padding: 8px 6px; text-align: center; border: 2px solid #f59e0b; border-radius: 8px; font: 700 1.05rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .wksum { text-align: center; font: 0.88rem ui-monospace, SFMono-Regular, Menlo, monospace; margin: 6px 0; overflow-wrap: anywhere; }
+      @media (max-width: 600px) { table.wg td { width: 1.9em; height: 1.8em; font-size: 0.78rem; } table.wg.p td { width: 2.5em; } .wrow .op { display: none; } }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      .exercises details[open] { border-color: rgba(56, 189, 248, 0.5); }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Convolution Basics</h2>
+      <a href="#why" class="nav">Why Not a Dense Layer</a>
+      <a href="#kernel" class="nav">The Sliding Kernel</a>
+      <a href="#worked" class="nav">Worked Example by Hand</a>
+      <a href="#equivariance" class="nav">Shift Equivariance</a>
+      <a href="#size" class="nav">Padding, Stride, Dilation</a>
+      <a href="#channels" class="nav">Channels</a>
+      <a href="#pooling" class="nav">Pooling</a>
+      <a href="#receptive" class="nav">Receptive Fields</a>
+      <a href="#together" class="nav">A Tiny CNN</a>
+      <a href="../index.html#architectures" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#architectures">Architectures</a>
+        <span>›</span>
+        <span>Convolution Basics</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>Convolution Basics: Kernels, Channels, Stride, Pooling and Receptive Fields</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Images are huge: a dense layer needs billions of weights</li>
+            <li>Pixel order carries the meaning; dense layers ignore it</li>
+            <li>Locality: each unit looks at a small patch</li>
+            <li>Weight sharing: the same detector at every position</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A digital image is a grid of numbers (the
+          <a href="../../computer-vision/images-as-signals/images-as-signals.html">Images as Signals</a>
+          chapter): for a color photo, three numbers per pixel giving its red,
+          green and blue brightness. Suppose we want a neural network to say
+          what is in the photo. The networks of the <a href="../mlp/mlp.html">MLP</a>
+          chapter take a list of numbers as input, and each hidden unit computes
+          a weighted sum of <i>all</i> of them, with its own weight for every
+          input number, followed by an activation function. Nothing stops us from
+          flattening the image into one long list and feeding it in. This
+          section shows why that goes badly, and what a convolutional layer does
+          instead.
+        </p>
+
+        <h2>Problem 1: far too many weights</h2>
+        <p class="lead">
+          Count them. A modest 224×224 color photo is
+          \( 224 \times 224 \times 3 = 150{,}528 \) numbers. A hidden unit with
+          one weight per input number needs 150,528 weights, and a first layer of
+          1,000 units needs \( 150{,}528 \times 1{,}000 \approx 150 \) million,
+          before the network has done anything clever. For a one-megapixel photo
+          it is 3 billion. Every weight must be stored, multiplied at every use
+          and learned from data, and a model with more free parameters needs more
+          training examples before it stops memorizing and starts generalizing.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Weights in the first layer, for color images of growing size: a dense
+            layer of 1,000 units against a convolutional layer of 64 filters of
+            size 3×3 (log scale: each grid line is ten times the one below).
+          </p>
+          <div class="ctrl-row"><label style="min-width: 260px">image size <span class="readout" id="cntSVal"></span><input type="range" id="cntS" min="28" max="1024" step="4" value="224" /></label></div>
+          <div class="viz-row mid"><div id="cntPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="cntOut"></span></p>
+        </div>
+
+        <h2>Problem 2: a dense layer does not know which pixels are neighbors</h2>
+        <p class="lead">
+          Once flattened, the image is just a list, and a dense layer treats the
+          list positions as unrelated: pixel 1 and pixel 2 are no more connected
+          to each other than pixel 1 and pixel 50,000. Yet almost everything we
+          see in an image lives in the relations between <i>nearby</i> pixels: an
+          edge is a jump in brightness between neighbors, a texture is a pattern
+          repeated among neighbors. Shuffle the pixels of a photo and the same
+          numbers become meaningless noise to us, while to a dense layer the
+          shuffled photo is just as natural an input as the original.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: the scene used throughout this chapter. Middle: exactly the same
+            pixels in a random order. Right: random pixel values. Only the left
+            one looks like anything, because in real images neighboring pixels are
+            similar.
+          </p>
+          <div class="img-row three">
+            <figure><canvas class="img nocur" id="scOrig" width="256" height="256"></canvas><figcaption>the scene</figcaption></figure>
+            <figure><canvas class="img nocur" id="scPerm" width="256" height="256"></canvas><figcaption>same pixels, shuffled</figcaption></figure>
+            <figure><canvas class="img nocur" id="scRand" width="256" height="256"></canvas><figcaption>random pixels</figcaption></figure>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="scOut"></span></p>
+        </div>
+
+        <h2>Problem 3: the same thing in a new place looks new</h2>
+        <p class="lead">
+          A dense layer's weights are tied to positions: the weights that detect
+          a house in the top-left corner are different weights from those that
+          would detect it in the bottom-right. To recognize houses anywhere, it
+          must see training examples of houses everywhere, and learn the same
+          detector again and again, once per position. We will see this directly
+          in the “shift” figure below.
+        </p>
+
+        <h2>The fix: look locally, and share the weights</h2>
+        <p class="lead">
+          A convolutional layer builds two facts about images into the network.
+          <b>Locality</b>: each hidden unit looks only at a small patch of
+          neighboring pixels, say 3×3, not at the whole image. <b>Weight
+          sharing</b>: every unit uses the <i>same</i> small set of weights, so
+          the detector learned in one place automatically works in every other
+          place. That set of weights is the <b>kernel</b> (or <b>filter</b>). The
+          figure below shows the three stages on one row of pixels: all lines of
+          the same color are one and the same weight.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Nine input pixels and seven hidden units, wired three ways. Each line
+            is a connection; lines of different colors are different weights.
+            Press Play to compute the hidden units one at a time: each one
+            multiplies the pixels it is connected to by the weights on its lines
+            and adds them up.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">wiring</span>
+              <button class="pill-btn active" data-wm="dense">1. fully connected</button>
+              <button class="pill-btn" data-wm="local">2. local</button>
+              <button class="pill-btn" data-wm="shared">3. local + shared = convolution</button></span>
+          </div>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="wirePlay">▶ Play</button>
+            <button class="pill-btn" id="wireStep">Next unit ▶</button>
+            <button class="pill-btn" id="wireReset">↺ Reset</button>
+          </div>
+          <canvas class="wide" id="wireCan" width="820" height="410"></canvas>
+          <p class="viz-caption below"><span class="readout" id="wireOut"></span></p>
+        </div>
+        <p class="lead">
+          In two dimensions, a 3×3 kernel on a color image has
+          \( 3 \times 3 \times 3 = 27 \) weights plus one bias, whatever the size
+          of the image, against 150,528 weights per unit for the dense layer.
+          Sharing has a second, equally important effect: if the input moves, the
+          output moves with it, a property called <b>translation
+          equivariance</b>. Finally, a network stacks such layers, so that later
+          layers combine the simple patterns found by earlier ones into larger
+          ones, edges into parts and parts into objects:
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The hierarchy a trained CNN tends to build, illustrated with pieces of
+            our scene: small edge patches, parts made of edges, and the object made
+            of parts.
+          </p>
+          <canvas class="wide" id="hierCan" width="820" height="270"></canvas>
+        </div>
+        <p class="lead">
+          The kernels are not designed by hand: they start random and are learned
+          by <a href="../backprop/backprop.html">backpropagation</a>, like any other
+          weights. To see clearly what convolution does, this chapter uses
+          hand-picked kernels whose effect is easy to read.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="kernel" class="section has-note">
+        <h1>The Sliding Kernel</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Output pixel = weighted sum of the patch under the kernel</li>
+            <li>Slide the kernel to every position</li>
+            <li>Deep learning's "convolution" is cross-correlation</li>
+            <li>Kernels summing to 0 detect change; to 1, keep brightness</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Start in one dimension.</b> Suppose a sensor reports the position
+          of an aircraft every second, but each reading is noisy. A better
+          estimate of where the aircraft is now averages the last few readings,
+          trusting recent ones more. With three readings and weights
+          \( \mathbf{w} = (w_{-2}, w_{-1}, w_0) = (0.2, 0.3, 0.5) \), which add
+          up to 1, the smoothed position at time \( t \) is
+        </p>
+        <div class="math-center">
+          $$ s_t = w_{-2}\,x_{t-2} + w_{-1}\,x_{t-1} + w_0\,x_t = 0.2\,x_{t-2} + 0.3\,x_{t-1} + 0.5\,x_t . $$
+        </div>
+        <p class="lead">
+          The same three weights are used at every time step: the weight array
+          slides along the readings. That sliding weighted sum is a
+          one-dimensional convolution, and the weight array is its
+          <b>kernel</b> (or <b>filter</b>).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Top: the noisy readings (blue dots) and the smoothed track (green)
+            that the kernel produces, with the aircraft at the latest smoothed
+            position. Bottom: the kernel sliding along the readings, one output
+            per position, with the arithmetic for the current one.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="odPlay">▶ Play</button>
+            <button class="pill-btn" id="odStep">Next position ▶</button>
+            <button class="pill-btn" id="odReset">↺ Reset</button>
+          </div>
+          <div class="viz-row mid"><div id="odPlot"></div></div>
+          <div class="table-wrap" id="odTab"></div>
+          <p class="viz-caption below"><span class="readout" id="odOut"></span></p>
+        </div>
+        <p class="lead">
+          An image is the same idea in two dimensions: a small grid of weights
+          slides over the grid of pixels, and each position gives one output
+          value.
+        </p>
+        <p class="lead">
+          Write the input image as \( I \), with \( I(i, j) \) the value at row
+          \( i \), column \( j \), and a kernel \( K \) of size
+          \( k \times k \) with \( k = 2r + 1 \) (so \( r = 1 \) for 3×3), indexed
+          from \( -r \) to \( r \). The output at position \( (i, j) \) places the
+          kernel's center there, multiplies each kernel weight by the pixel under
+          it, and adds everything up, plus a bias \( b \):
+        </p>
+        <div class="math-center">
+          $$ O(i, j) = b + \sum_{a=-r}^{r} \sum_{c=-r}^{r} K(a, c)\, I(i + a,\; j + c) . $$
+        </div>
+        <p class="lead">
+          Strictly, this is <b>cross-correlation</b>. The convolution of signal
+          processing flips the kernel first, \( I(i - a, j - c) \), which makes the
+          operation commutative and gives it neat algebra. Since a network learns
+          its kernels, a flipped kernel is just another kernel, so deep learning
+          libraries skip the flip and keep the name. Where the kernel hangs over
+          the border, the missing pixels are taken as 0 (zero padding, next
+          section).
+        </p>
+        <p class="lead">
+          The sum of the weights says what happens on a flat region, where every
+          pixel under the kernel has the same value \( v \): the output is
+          \( v \) times the sum. A blur's weights add to 1 and keep brightness. An
+          edge detector's add to 0, so it answers 0 wherever nothing changes and
+          responds only where brightness changes. The Sobel kernel for vertical
+          edges, for example, subtracts the left column from the right, with
+          double weight on the middle row.
+        </p>
+        <p class="lead">
+          It helps to see the formula with letters instead of numbers. Here a
+          3×3 image with pixels \( a \) to \( i \) is combined with a 2×2
+          kernel with weights \( w, x, y, z \). Each output is the sum of the four
+          pixels under the kernel, each times the weight on top of it:
+        </p>
+        <div class="wpair">
+          <figure><figcaption>image</figcaption><table class="wg static"><tr><td>a</td><td>b</td><td>c</td></tr><tr><td>d</td><td>e</td><td>f</td></tr><tr><td>g</td><td>h</td><td>i</td></tr></table></figure>
+          <figure><figcaption>kernel</figcaption><table class="wg static k"><tr><td>w</td><td>x</td></tr><tr><td>y</td><td>z</td></tr></table></figure>
+          <figure><figcaption>output (2×2)</figcaption><table class="wg static sym"><tr><td>aw + bx + dy + ez</td><td>bw + cx + ey + fz</td></tr><tr><td>dw + ex + gy + hz</td><td>ew + fx + hy + iz</td></tr></table></figure>
+        </div>
+        <p class="lead">
+          <b>A kernel is a template.</b> Which patch makes a unit respond most
+          strongly? Write the kernel's weights and the patch's pixels as two lists
+          (vectors) \( \mathbf{w} \) and \( \mathbf{x} \); the response is
+          their dot product \( \mathbf{w} \cdot \mathbf{x} \). Among patches of
+          the same overall strength (the same length
+          \( \lVert \mathbf{x} \rVert \)), the dot product is largest when
+          \( \mathbf{x} \) points the same way as \( \mathbf{w} \), that is,
+          when the patch is a scaled copy of the kernel (the Cauchy–Schwarz
+          inequality, \( \mathbf{w}\cdot\mathbf{x} \le \lVert\mathbf{w}\rVert\,\lVert\mathbf{x}\rVert \),
+          with equality only then). With one row of the edge kernel,
+          \( \mathbf{w} = (1, 0, -1) \), and four patches of equal length
+          \( \sqrt{8} \):
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>patch x</th><th>w · x</th><th>what it looks like</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">(2, 0, −2)</td><td class="mono">2 + 0 + 2 = <b>4</b></td><td>bright to dark, the kernel's own shape: strongest</td></tr>
+              <tr><td class="mono">(0, 2, −2)</td><td class="mono">0 + 0 + 2 = 2</td><td>a weaker, shifted step</td></tr>
+              <tr><td class="mono">(2, −2, 0)</td><td class="mono">2 + 0 + 0 = 2</td><td>a step in a different place</td></tr>
+              <tr><td class="mono">(−2, 0, 2)</td><td class="mono">−2 + 0 − 2 = −4</td><td>the opposite edge, dark to bright: most negative</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          So each kernel is a small picture of the pattern it detects, and the
+          output map, the <b>feature map</b>, shows how strongly that pattern is
+          present at every position. After a ReLU, \( \max(0, \cdot) \), only
+          positions where the match beats a threshold (set by the bias) remain.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Pick a kernel or type your own weights; the output is recomputed over
+            the whole scene. Click either image to see the arithmetic at that
+            pixel: the 3×3 patch, each pixel's weight, and their sum.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">kernel</span>
+              <button class="pill-btn" data-kp="identity">identity</button>
+              <button class="pill-btn" data-kp="blur">blur</button>
+              <button class="pill-btn" data-kp="sharpen">sharpen</button>
+              <button class="pill-btn active" data-kp="vedge">vertical edges</button>
+              <button class="pill-btn" data-kp="hedge">horizontal edges</button>
+              <button class="pill-btn" data-kp="outline">outline</button></span>
+          </div>
+          <div class="img-row">
+            <figure><canvas class="img" id="kIn" width="256" height="256"></canvas><figcaption>input (gray)</figcaption></figure>
+            <figure class="mid"><div class="kgrid" id="kGrid"><input aria-label="w11" /><input aria-label="w12" /><input aria-label="w13" /><input aria-label="w21" /><input aria-label="w22" /><input aria-label="w23" /><input aria-label="w31" /><input aria-label="w32" /><input aria-label="w33" /></div><figcaption>kernel (editable)</figcaption><div id="kCalc" style="margin-top: 8px"></div><figcaption>patch at the red square, × weights</figcaption></figure>
+            <figure><canvas class="img" id="kOut" width="256" height="256"></canvas><figcaption>output</figcaption></figure>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="kOut2"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="worked" class="section has-note">
+        <h1>A Worked Example, Fully by Hand</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Lay the kernel on a patch, multiply cell by cell, add</li>
+            <li>That sum is one output number</li>
+            <li>Slide by the stride and repeat</li>
+            <li>Padding adds zeros; channels add their sums</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Before any images, let's compute every number. Take a tiny grayscale
+          “image” of 5×5 pixel values and a 3×3 kernel. This kernel has +1 in
+          its left column, 0 in the middle and −1 on the right, so it measures how
+          much brighter the left side of a patch is than the right: a
+          vertical-edge detector. The bias is 0.
+        </p>
+        <div class="wpair">
+          <figure><figcaption>input \( I \) (5×5)</figcaption><table class="wg static"><tr><td>1</td><td>2</td><td>0</td><td>3</td><td>1</td></tr><tr><td>0</td><td>1</td><td>2</td><td>1</td><td>0</td></tr><tr><td>2</td><td>1</td><td>0</td><td>1</td><td>3</td></tr><tr><td>1</td><td>0</td><td>2</td><td>2</td><td>1</td></tr><tr><td>3</td><td>1</td><td>1</td><td>0</td><td>2</td></tr></table></figure>
+          <figure><figcaption>kernel \( K \) (3×3)</figcaption><table class="wg static"><tr><td>1</td><td>0</td><td>-1</td></tr><tr><td>1</td><td>0</td><td>-1</td></tr><tr><td>1</td><td>0</td><td>-1</td></tr></table></figure>
+        </div>
+
+        <p class="lead">
+          Step through it below. At each position the kernel lies on a 3×3 patch;
+          each input value is multiplied by the kernel weight on top of it (an
+          <b>elementwise product</b>), the nine products are added, and the sum is
+          one output number. Then the kernel moves on by the <b>stride</b> and
+          repeats. Try stride 2 (the kernel jumps two columns, so fewer
+          positions and a smaller output), <b>padding</b> 1 (a ring of zeros lets
+          the kernel sit on the border pixels, so the output keeps the input's
+          size), and 3 channels (one 3×3 slice per color, whose three sums are
+          added together with the bias into a single output number).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            One position at a time. Choose 1 or 3 channels,
+            the stride and the padding, then step or play. The colored square
+            marks the patch under the kernel; gray zeros are padding.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">channels</span>
+              <button class="pill-btn active" data-wkc="1">1 (gray)</button>
+              <button class="pill-btn" data-wkc="3">3 (RGB)</button></span>
+            <span class="pill-group"><span class="lbl">stride</span>
+              <button class="pill-btn active" data-wks="1">1</button>
+              <button class="pill-btn" data-wks="2">2</button></span>
+            <span class="pill-group"><span class="lbl">padding</span>
+              <button class="pill-btn active" data-wkp="0">0</button>
+              <button class="pill-btn" data-wkp="1">1</button></span>
+          </div>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="wkBack">◀ Back</button>
+            <button class="pill-btn" id="wkPlay">▶ Play</button>
+            <button class="pill-btn" id="wkStep">Step ▶</button>
+          </div>
+          <div id="wkIn"></div>
+          <p class="wksum" id="wkSum"></p>
+          <div class="wpair"><figure><figcaption id="wkOutCap">output</figcaption><div id="wkOut"></div></figure></div>
+          <p class="viz-caption below"><span class="readout" id="wkTxt"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="equivariance" class="section has-note">
+        <h1>Move the Input, the Output Moves: Translation Equivariance</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Same weights everywhere ⇒ same response everywhere</li>
+            <li>Shift the image, the feature map shifts the same way</li>
+            <li>A dense layer's response changes completely</li>
+            <li>So a detector learned once works at every position</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Because every position uses the same kernel, a patch produces the same
+          response wherever it appears. So if the whole input moves \( \Delta \)
+          pixels to the right, every patch moves with it, and the feature map moves
+          \( \Delta \) pixels to the right and is otherwise unchanged. In symbols,
+          with \( T_\Delta \) meaning “shift by \( \Delta \)” and \( * \) the
+          convolution, \( (T_\Delta I) * K = T_\Delta (I * K) \): shifting then
+          convolving equals convolving then shifting. An operation with this
+          property is called <b>equivariant</b> to shifts. (It holds exactly away
+          from the borders, where padding intervenes.) A dense layer has no such
+          property, because its weights for position 10 have nothing to do with its
+          weights for position 11.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A small house in a 32×32 image. Middle: the output of a vertical-edge
+            convolution. Right: the output of a dense layer with random weights (32 ×
+            32 = 1,024 outputs, each connected to all 1,024 pixels), drawn as an
+            image. Move the house.
+          </p>
+          <div class="sliders">
+            <label>move right <span class="readout" id="eqXVal">0</span><input type="range" id="eqX" min="-3" max="14" value="0" /></label>
+            <label>move down <span class="readout" id="eqYVal">0</span><input type="range" id="eqY" min="-3" max="14" value="0" /></label>
+          </div>
+          <div class="img-row three">
+            <figure><canvas class="img nocur" id="eqIn" width="32" height="32"></canvas><figcaption>input</figcaption></figure>
+            <figure><canvas class="img nocur" id="eqConv" width="32" height="32"></canvas><figcaption>convolution output</figcaption></figure>
+            <figure><canvas class="img nocur" id="eqDense" width="32" height="32"></canvas><figcaption>dense layer output</figcaption></figure>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="eqOut"></span></p>
+        </div>
+        <p class="lead">
+          Equivariance is what we want for locating things: the feature map says
+          <i>where</i> each pattern is. For naming the whole image (“there is a
+          house”) we eventually want the answer not to change at all when the house
+          moves, which is called <b>invariance</b>. Pooling, later in this chapter,
+          provides a little of it, and the last layers of a classifier provide the
+          rest.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="size" class="section has-note">
+        <h1>Padding, Stride, Dilation and the Output Size</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Padding p: a border of zeros around the input</li>
+            <li>Stride s: how far the kernel jumps each time</li>
+            <li>Dilation d: gaps between the kernel's taps</li>
+            <li>Output = ⌊(n + 2p − d(k−1) − 1)/s⌋ + 1</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The worked example used stride 1 and 2 and padding 0 and 1. In general,
+          three settings control where the kernel goes. <b>Padding</b> \( p \)
+          adds \( p \) rings of zeros around the \( n \times n \) input, so the
+          kernel can be centered on border pixels. <b>Stride</b> \( s \) moves the
+          kernel \( s \) pixels at a time instead of 1, which shrinks the output
+          and the computation. <b>Dilation</b> \( d \) spreads the kernel's
+          \( k \) taps \( d \) pixels apart, so a 3×3 kernel with \( d = 2 \)
+          covers a 5×5 area with 9 weights.
+        </p>
+        <p class="lead">
+          The output size follows from counting positions along one side. The
+          padded input is \( n + 2p \) wide. A dilated kernel spans
+          \( d(k-1) + 1 \) pixels (\( k \) taps with \( k - 1 \) gaps of \( d \)).
+          Its left edge can sit at 0, \( s \), \( 2s \), …, as long as it still
+          fits, that is at every multiple of \( s \) up to
+          \( n + 2p - d(k-1) - 1 \). The number of such multiples, counting 0, is
+        </p>
+        <div class="math-center">
+          $$ n_{\text{out}} = \left\lfloor \frac{n + 2p - d(k-1) - 1}{s} \right\rfloor + 1 , $$
+        </div>
+        <p class="lead">
+          where \( \lfloor x \rfloor \) rounds down. Two cases are used
+          constantly: with \( s = 1 \), \( d = 1 \) and \( p = (k-1)/2 \) the output
+          is the same size as the input ("same" padding), and with \( s = 2 \) the
+          output is about half the size, the usual way to downsample.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Set the input size n, kernel size k, padding p, stride s and dilation
+            d. The blue cells are the kernel's taps at one position; press Slide to
+            move it through every output position, filling in the output grid.
+          </p>
+          <div class="sliders">
+            <label>n <span class="readout" id="gnVal">7</span><input type="range" id="gn" min="3" max="12" value="7" /></label>
+            <label>k <span class="readout" id="gkVal">3</span><input type="range" id="gk" min="1" max="5" step="2" value="3" /></label>
+            <label>p <span class="readout" id="gpVal">0</span><input type="range" id="gp" min="0" max="3" value="0" /></label>
+            <label>s <span class="readout" id="gsVal">1</span><input type="range" id="gs" min="1" max="3" value="1" /></label>
+            <label>d <span class="readout" id="gdVal">1</span><input type="range" id="gd" min="1" max="3" value="1" /></label>
+          </div>
+          <div class="ctrl-row"><button class="pill-btn" id="gRun">▶ Slide the kernel</button></div>
+          <canvas class="grid" id="gCan" width="760" height="470"></canvas>
+          <p class="viz-caption below"><span class="readout" id="gOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="channels" class="section has-note">
+        <h1>Channels: Filters Across Depth</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Input has C<sub>in</sub> channels (RGB: 3)</li>
+            <li>Each filter is k×k×C<sub>in</sub>: it sees all channels</li>
+            <li>C<sub>out</sub> filters give C<sub>out</sub> feature maps</li>
+            <li>Parameters: C<sub>out</sub>(k²C<sub>in</sub> + 1)</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A color image has three <b>channels</b>: red, green and blue values at
+          every pixel. Inside a network, a layer's output has as many channels as
+          it has filters, often 64 or 512. So a filter is not a flat
+          \( k \times k \) square but a \( k \times k \times C_{\text{in}} \) block,
+          one slice per input channel, and its output adds over channels as well:
+        </p>
+        <div class="math-center">
+          $$ O_f(i, j) = b_f + \sum_{c=1}^{C_{\text{in}}} \sum_{a=-r}^{r} \sum_{e=-r}^{r} K_f(a, e, c)\; I_c(i + a,\; j + e) , $$
+        </div>
+        <p class="lead">
+          for filter \( f = 1, \dots, C_{\text{out}} \). Each filter yields one
+          output channel, called a <b>feature map</b>. Counting: each filter has
+          \( k^2 C_{\text{in}} \) weights and one bias, so the layer has
+          \( C_{\text{out}}(k^2 C_{\text{in}} + 1) \) parameters. Because a filter
+          mixes channels, it can respond to color as well as shape.
+        </p>
+        <p class="lead">
+          Let's make the shapes concrete with a typical early layer: the input is a
+          224×224 color image, a tensor (a grid of numbers with several axes) of
+          shape 224 × 224 × 3. The layer has 64 filters, each of shape 3 × 3 × 3.
+          Filter 1 slides over the image and produces a 224 × 224 feature map
+          (with same padding); so do filters 2 to 64. Stacked, the 64 feature maps
+          form the output tensor, 224 × 224 × 64, and that is the input to the
+          next layer, which treats its 64 channels exactly as this layer treated
+          red, green and blue. Parameters: \( 64 \times (3 \cdot 3 \cdot 3 + 1) = 1{,}792 \).
+          A second layer with 64 filters of 3 × 3 × 64 has
+          \( 64 \times (3 \cdot 3 \cdot 64 + 1) = 36{,}928 \).
+        </p>
+        <p class="lead">
+          A special case is the <b>1×1 convolution</b>: a kernel of a single pixel,
+          \( C_{\text{in}} \) weights deep. It cannot see neighbors, but at every
+          pixel it computes a weighted sum across the channels, so it mixes
+          channels and can change how many there are (64 → 16, say) without
+          touching the width and height. It is a cheap way to shrink the number of
+          channels before an expensive layer (the Convolution Variants chapter).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Top: the scene's three channels. Bottom: feature maps of three filters
+            that each span all three channels (mid-gray = 0, bright = positive,
+            dark = negative; contrast is stretched so the strongest 1% saturate).
+          </p>
+          <div class="img-row small">
+            <figure><canvas class="img" id="chR" width="256" height="256"></canvas><figcaption>red channel</figcaption></figure>
+            <figure><canvas class="img" id="chG" width="256" height="256"></canvas><figcaption>green channel</figcaption></figure>
+            <figure><canvas class="img" id="chB" width="256" height="256"></canvas><figcaption>blue channel</figcaption></figure>
+          </div>
+          <div class="img-row small">
+            <figure><canvas class="img" id="f1" width="256" height="256"></canvas><figcaption>filter 1: vertical edges, same on every channel</figcaption></figure>
+            <figure><canvas class="img" id="f2" width="256" height="256"></canvas><figcaption>filter 2: blurred red minus green (the roof lights up)</figcaption></figure>
+            <figure><canvas class="img" id="f3" width="256" height="256"></canvas><figcaption>filter 3: blue minus the others (sky and lake)</figcaption></figure>
+          </div>
+          <div class="sliders" style="margin-top: 14px">
+            <label>C<sub>in</sub> <span class="readout" id="pCinVal">3</span><input type="range" id="pCin" min="1" max="512" value="3" /></label>
+            <label>C<sub>out</sub> <span class="readout" id="pCoutVal">64</span><input type="range" id="pCout" min="1" max="512" value="64" /></label>
+            <label>k <span class="readout" id="pKVal">3</span><input type="range" id="pK" min="1" max="7" step="2" value="3" /></label>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="pOut"></span></p>
+        </div>
+        <p class="lead">
+          <b>Check yourself.</b> Shapes and parameter counts come up in every
+          architecture, so here are some to work by hand with the output-size
+          formula and the parameter count \( K\,(k \cdot k \cdot C_{\text{in}} + 1) \)
+          for \( K \) filters of size \( k \times k \) over \( C_{\text{in}} \)
+          input channels, each with one bias. Open an answer after trying it.
+        </p>
+        <div class="exercises">
+          <details><summary>1. A 32×32 grayscale image, 6 filters of 5×5, stride 1, no padding. Output shape? Parameters?</summary>
+            <p>Side: ⌊(32 + 0 − 1·(5 − 1) − 1)/1⌋ + 1 = 27 + 1 = <b>28</b>, so the output is <b>28 × 28 × 6</b> (one map per filter). Parameters: 6 × (5·5·1 + 1) = 6 × 26 = <b>156</b>. This is the first layer of LeNet-5.</p></details>
+          <details><summary>2. A 227×227×3 color image, 96 filters of 11×11, stride 4, no padding. Output shape? Parameters?</summary>
+            <p>Side: ⌊(227 − 10 − 1)/4⌋ + 1 = ⌊216/4⌋ + 1 = 54 + 1 = <b>55</b>, so <b>55 × 55 × 96</b>. Each filter spans all 3 channels: 96 × (11·11·3 + 1) = 96 × 364 = <b>34,944</b> parameters. This is the first layer of AlexNet.</p></details>
+          <details><summary>3. A 28×28×16 input, 32 filters of 3×3, stride 1, padding 1. Output shape? Parameters?</summary>
+            <p>Side: ⌊(28 + 2 − 2 − 1)/1⌋ + 1 = 27 + 1 = <b>28</b>: "same" padding keeps the size. Output <b>28 × 28 × 32</b>. Parameters: 32 × (3·3·16 + 1) = 32 × 145 = <b>4,640</b>.</p></details>
+          <details><summary>4. A 56×56×64 input, 128 filters of 3×3, stride 2, padding 1. Output shape? Parameters?</summary>
+            <p>Side: ⌊(56 + 2 − 2 − 1)/2⌋ + 1 = ⌊55/2⌋ + 1 = 27 + 1 = <b>28</b>: stride 2 halves the size. Output <b>28 × 28 × 128</b>. Parameters: 128 × (3·3·64 + 1) = 128 × 577 = <b>73,856</b>.</p></details>
+          <details><summary>5. A 32×32 input, a 3×3 kernel with dilation 2, stride 1, no padding. Output side? How wide is the area one output sees?</summary>
+            <p>The dilated kernel spans d(k − 1) + 1 = 2·2 + 1 = <b>5</b> pixels. Side: ⌊(32 − 4 − 1)/1⌋ + 1 = <b>28</b>, the same as an ordinary 5×5 kernel, but with 9 weights instead of 25.</p></details>
+          <details><summary>6. Replace exercise 2's layer with a fully connected one giving the same number of outputs. How many weights?</summary>
+            <p>Inputs: 227 × 227 × 3 = 154,587. Outputs: 55 × 55 × 96 = 290,400. Every output connects to every input: 154,587 × 290,400 ≈ <b>44.9 billion</b> weights, against 34,944 for the convolution.</p></details>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="pooling" class="section has-note">
+        <h1>Pooling</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Summarize each 2×2 window by one number</li>
+            <li>Max pooling keeps the strongest response</li>
+            <li>Halves width and height, no parameters</li>
+            <li>Gives some tolerance to small shifts</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A <b>pooling</b> layer shrinks each feature map by summarizing small
+          windows, usually 2×2 with stride 2, so width and height halve. <b>Max
+          pooling</b> keeps the largest value in each window; <b>average
+          pooling</b> keeps the mean. Pooling has no weights and works on each
+          channel separately. It cuts the computation of later layers by four,
+          and max pooling adds some tolerance to small shifts: if the strongest
+          edge response moves by a pixel but stays inside its window, the pooled
+          value does not change. Many modern networks downsample with stride-2
+          convolutions instead, and finish with <b>global average pooling</b>,
+          which averages each whole feature map to a single number.
+        </p>
+        <p class="lead">
+          A worked example: a 4×4 feature map cut into four 2×2 windows (the
+          colors show the windows). Max pooling keeps the largest number of each
+          window; average pooling adds the four and divides by 4:
+        </p>
+        <div class="wpair">
+          <figure><figcaption>feature map (4×4)</figcaption><table class="wg static quad"><tr><td class="q1">1</td><td class="q1">4</td><td class="q2">2</td><td class="q2">0</td></tr><tr><td class="q1">3</td><td class="q1">2</td><td class="q2">1</td><td class="q2">5</td></tr><tr><td class="q3">0</td><td class="q3">6</td><td class="q4">7</td><td class="q4">2</td></tr><tr><td class="q3">8</td><td class="q3">1</td><td class="q4">3</td><td class="q4">4</td></tr></table></figure>
+          <figure><figcaption>max pool (2×2)</figcaption><table class="wg static quad"><tr><td class="q1">4</td><td class="q2">5</td></tr><tr><td class="q3">8</td><td class="q4">7</td></tr></table></figure>
+          <figure><figcaption>average pool (2×2)</figcaption><table class="wg static quad"><tr><td class="q1">2.5</td><td class="q2">2</td></tr><tr><td class="q3">3.75</td><td class="q4">4</td></tr></table></figure>
+        </div>
+        <p class="lead">
+          Top-left window: \( \max(1, 4, 3, 2) = 4 \) and
+          \( (1 + 4 + 3 + 2)/4 = 2.5 \). Now suppose the 4 in that window moved one
+          place down, swapping with the 2. The window still contains 1, 2, 3, 4, so
+          both pooled values are unchanged: the feature map moved, the pooled map
+          did not. That is the small-shift tolerance pooling buys, at the price of
+          forgetting exactly where inside the window the response was.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: the strength of vertical edges in the scene (the absolute Sobel
+            response). Right: the same map after 2×2 pooling. Shift the scene
+            sideways and compare how much each map changes.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">pooling</span>
+              <button class="pill-btn active" data-plk="max">max</button>
+              <button class="pill-btn" data-plk="avg">average</button></span>
+            <span class="pill-group"><span class="lbl">shift</span>
+              <button class="pill-btn active" data-pls="1">1 px</button>
+              <button class="pill-btn" data-pls="2">2 px</button>
+              <button class="pill-btn" data-pls="4">4 px</button></span>
+          </div>
+          <div class="img-row">
+            <figure><canvas class="img" id="plMap" width="256" height="256"></canvas><figcaption>edge map, 256×256</figcaption></figure>
+            <figure><canvas class="img" id="plPool" width="128" height="128"></canvas><figcaption>pooled, 128×128</figcaption></figure>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="plOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="receptive" class="section has-note">
+        <h1>Receptive Fields: How Far a Unit Can See</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Receptive field: the input patch a unit depends on</li>
+            <li>Stacked 3×3 convs: grows by 2 per layer</li>
+            <li>Pooling and stride multiply later growth</li>
+            <li>Dilation grows it exponentially</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A unit in the first layer sees a 3×3 patch. A unit in the second layer
+          sees a 3×3 patch of first-layer units, each of which sees 3×3 pixels,
+          so together 5×5 pixels. The input region a unit depends on is its
+          <b>receptive field</b>. Track two numbers through the layers: the field
+          size \( R_\ell \) of layer \( \ell \), and the <b>jump</b>
+          \( J_\ell \), the distance in input pixels between neighboring units of
+          layer \( \ell \). Starting from the pixels themselves,
+          \( R_0 = J_0 = 1 \). A layer with kernel \( k_\ell \), dilation
+          \( d_\ell \) and stride \( s_\ell \) reaches \( (k_\ell - 1)d_\ell \)
+          units beyond one unit of the layer below, and those units are
+          \( J_{\ell-1} \) pixels apart, so
+        </p>
+        <div class="math-center">
+          $$ R_\ell = R_{\ell-1} + (k_\ell - 1)\, d_\ell\, J_{\ell-1}, \qquad J_\ell = J_{\ell-1}\, s_\ell . $$
+        </div>
+        <p class="lead">
+          Stacked 3×3 convolutions with stride 1 add only 2 pixels per layer, so
+          seeing a whole object would take very many layers. Every stride or
+          pooling multiplies the jump, so later layers grow faster, which is why
+          classification networks downsample repeatedly. Dilation grows the field
+          without downsampling, useful when every output pixel matters, as in
+          segmentation. One caution: the units near the center of the field have
+          many more paths to the output than those at its edge, so the
+          <i>effective</i> receptive field is noticeably smaller than
+          \( R_\ell \).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Choose a stack of layers. The bright square is the receptive field of
+            the unit at the red dot; click the scene to move it.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">each block</span>
+              <button class="pill-btn active" data-rfa="conv">3×3 conv</button>
+              <button class="pill-btn" data-rfa="pool">3×3 conv + 2×2 pool</button>
+              <button class="pill-btn" data-rfa="dil">3×3 conv, dilation doubling</button></span>
+            <label style="min-width: 180px">blocks <span class="readout" id="rfLVal">3</span><input type="range" id="rfL" min="1" max="7" value="3" /></label>
+          </div>
+          <div class="img-row">
+            <figure><canvas class="img" id="rfImg" width="256" height="256"></canvas><figcaption>scene, 256×256</figcaption></figure>
+            <figure style="flex: 0 1 340px">
+              <div class="table-wrap" style="width: 100%">
+                <table class="data-table">
+                  <thead><tr><th>#</th><th>layer</th><th>field R</th><th>jump J</th></tr></thead>
+                  <tbody id="rfTable"></tbody>
+                </table>
+              </div>
+            </figure>
+          </div>
+          <p class="viz-caption below"><span class="readout" id="rfOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="together" class="section has-note">
+        <h1>Putting It Together: A Tiny CNN, Layer by Layer</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>conv → ReLU → pool, repeated</li>
+            <li>Maps shrink, channels grow</li>
+            <li>Later filters combine earlier channels</li>
+            <li>A dense layer at the end gives class scores</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A complete convolutional network repeats one pattern: a convolutional
+          layer, a ReLU, and (often) a pooling layer. Here is a two-stage network
+          run on our scene with hand-picked kernels, so every intermediate result
+          can be read. Stage 1 has four 3×3 filters that detect vertical,
+          horizontal and the two diagonal edges; ReLU keeps only the positive
+          responses, and max pooling halves the size. Stage 2 has two filters of
+          shape 3 × 3 × 4: each looks at all four stage-1 maps at once. The first
+          adds the vertical and horizontal channels and keeps only places where
+          both are strong, so it responds to corners; the second does the same for
+          the two diagonal channels. A real network would then flatten the final
+          64 × 64 × 2 = 8,192 numbers and pass them to one or two dense layers
+          that output a score per class, and all of its kernels would be learned.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Every feature map of the tiny network (bright = strong response). Each
+            column is one layer; the shapes and parameter counts are above it.
+          </p>
+          <div class="tnRow" id="tnRow"></div>
+        </div>
+        <p class="lead">
+          Across the stages, the maps get smaller (256 → 128 → 64) while each
+          number in them stands for a larger region of the original image and a
+          more specific pattern. This is the hierarchy from the start of the
+          chapter, and the reason real networks grow the number of channels as the
+          maps shrink: fewer positions, more kinds of thing to detect at each.
+        </p>
+        <p class="takeaway">
+          A dense layer on an image needs enormous numbers of weights, ignores
+          which pixels are neighbors, and must relearn a pattern at every position.
+          A convolutional layer slides small shared kernels over the image: each
+          output is a weighted sum of a local patch across all input channels, the
+          same weights are used at every position, and so the layer has few
+          parameters and its outputs shift when the input shifts. Padding, stride
+          and dilation set where the kernel goes, and the output size is
+          ⌊(n + 2p − d(k − 1) − 1)/s⌋ + 1. Each filter gives one feature map;
+          pooling shrinks them and adds tolerance to small shifts; and stacking
+          layers, especially with strides or dilation, lets a single unit see a
+          large part of the image.
+        </p>
+        <p class="refs">
+          <b>References:</b> Fukushima, "Neocognitron: A self-organizing neural
+          network model for a mechanism of pattern recognition unaffected by shift
+          in position", <i>Biological Cybernetics</i> 36, 193–202 (1980); LeCun
+          et al., "Backpropagation applied to handwritten zip code recognition",
+          <i>Neural Computation</i> 1(4), 541–551 (1989); LeCun, Bottou, Bengio
+          &amp; Haffner, "Gradient-based learning applied to document
+          recognition", <i>Proceedings of the IEEE</i> 86(11), 2278–2324 (1998);
+          Sobel &amp; Feldman, "A 3×3 isotropic gradient operator for image
+          processing" (1968); Dumoulin &amp; Visin, "A guide to convolution
+          arithmetic for deep learning", arXiv:1603.07285 (2016); Yu &amp; Koltun,
+          "Multi-scale context aggregation by dilated convolutions",
+          arXiv:1511.07122 (2015); Luo, Li, Urtasun &amp; Zemel, "Understanding
+          the effective receptive field in deep convolutional neural networks",
+          NeurIPS (2016); Lin, Chen &amp; Yan, "Network in network" (global
+          average pooling), arXiv:1312.4400 (2013); Goodfellow, Bengio &amp;
+          Courville, <i>Deep Learning</i> (2016), chapter 9; Bishop &amp; Bishop,
+          <i>Deep Learning: Foundations and Concepts</i> (2024), chapter 10; Khapra, <i>CS7015: Deep Learning</i>, Lecture 11, "Convolutional neural networks", IIT Madras (2018).
+        </p>
+        <nav class="page-nav">
+          <a href="../index.html#architectures">← Deep Learning: Architectures</a>
+          <a href="../conv-variants/conv-variants.html">Next: Convolution Variants →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="conv-basics.js?v=20270101f"></script>
+  </body>
+</html>

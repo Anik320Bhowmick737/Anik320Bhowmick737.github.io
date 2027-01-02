@@ -44,6 +44,28 @@
       .tw { border-radius: 3px; padding: 0 2px; }
       .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
       .data-table tr.noshare td:first-child::after { content: " · no shared word"; color: #22c55e; font-weight: 600; font-size: 0.8rem; }
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .steppanel { font-size: 0.95rem; line-height: 1.6; padding: 12px 16px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); min-height: 7em; margin-top: 10px; }
+      .steppanel .mono, td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.86rem; }
+      .steppanel h4 { margin: 0 0 6px; font-size: 1rem; }
+      table.ct { border-collapse: separate; border-spacing: 3px; margin: 8px auto; font: 0.86rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.ct td, table.ct th { min-width: 2.8em; padding: 5px 6px; text-align: center; border-radius: 5px; }
+      table.ct td { background: rgba(148, 163, 184, 0.14); }
+      table.ct th { font-weight: 600; font-size: 0.8rem; opacity: 0.85; }
+      table.ct th.rowh { text-align: right; }
+      .gen-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
+      @media (max-width: 700px) { .gen-wrap { grid-template-columns: 1fr; } }
+      .topicbox { padding: 10px 12px; border-radius: 10px; border: 2px solid transparent; background: rgba(148, 163, 184, 0.08); transition: border-color 0.2s; }
+      .topicbox.on { border-color: #f59e0b; }
+      .topicbox h5 { margin: 0 0 6px; font-size: 0.92rem; }
+      .wbar { display: flex; align-items: center; gap: 6px; font: 0.8rem ui-monospace, SFMono-Regular, Menlo, monospace; margin: 2px 0; border-radius: 4px; padding: 1px 3px; }
+      .wbar.on { background: rgba(245, 158, 11, 0.35); }
+      .wbar span.w { width: 4.6em; }
+      .wbar span.b { height: 10px; border-radius: 3px; }
+      .gen-doc { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); min-height: 3em; font: 0.98rem/2.1 ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .gen-doc span { padding: 2px 6px; border-radius: 5px; display: inline-block; margin: 2px 0; }
+      .theta-bar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; margin: 8px 0; font-size: 0.78rem; }
+      .theta-bar div { display: flex; align-items: center; justify-content: center; color: #0f172a; font-weight: 600; transition: width 0.4s; }
     </style>
   </head>
 
@@ -150,6 +172,44 @@
           similar rows of \( X X^{\top} \), the matrix whose eigenvectors are
           the columns of \( U \); compressing to \( k \) dimensions forces them
           onto the same directions.
+        </p>
+        <p class="lead">
+          <b>By hand, on six tiny documents.</b> Take a vocabulary of five
+          words and six documents, with a 1 where a document contains a word
+          (raw presence, to keep the numbers simple). Document d2 says
+          <i>boat, ocean</i> and d3 says only <i>ship</i>: they share no word, so
+          their cosine in the bag of words is exactly 0.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: the term–document matrix, either the original \( X \) or its
+            rank-2 approximation \( X_2 = U_2 \Sigma_2 V_2^{\top} \). Right: the
+            six documents (dots) and five words (labels) at their LSA coordinates,
+            rows of \( V_2 \Sigma_2 \) and \( U_2 \Sigma_2 \). Pick a pair of
+            documents to compare.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">matrix</span>
+              <button class="pill-btn active" data-lsm="X">original X</button>
+              <button class="pill-btn" data-lsm="X2">rank-2 X₂</button></span>
+            <span class="pill-group"><span class="lbl">compare</span>
+              <button class="pill-btn active" data-lsp="1,2">d2 · d3</button>
+              <button class="pill-btn" data-lsp="3,5">d4 · d6</button>
+              <button class="pill-btn" data-lsp="1,5">d2 · d6</button></span>
+          </div>
+          <div class="viz-row mid"><div id="lsTab" style="min-height: 0"></div><div id="lsMap"></div></div>
+          <p class="viz-caption below"><span class="readout" id="lsOut"></span></p>
+        </div>
+        <p class="lead">
+          The singular values are 2.16, 1.59, 1.27, 1.00 and 0.39; the first two
+          carry 72% of the matrix (by the sum of their squares). The first
+          direction is roughly "how much of this vocabulary at all"; the second
+          separates the sea words (<i>ship, boat, ocean</i>, negative) from the
+          travel words (<i>voyage, trip</i>, positive). In those two dimensions
+          d2 and d3 point almost the same way, because <i>ship</i> and
+          <i>boat</i> both co-occur with <i>ocean</i>: the rank-2 matrix even
+          gives d3 a weight of 0.16 for <i>boat</i>, a word it never contains.
+          That is LSA's synonym effect, in miniature.
         </p>
         <p class="lead">
           A query \( \mathbf{q} \) (a tf-idf vector over terms) is mapped into
@@ -289,6 +349,32 @@
           possible assignment of topics to words: \( K^{n} \) of them for
           \( n \) words.
         </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The story, run forward. Two topics over an eight-word vocabulary
+            (their word probabilities are the bars). Pick or draw a document's
+            topic proportions θ, then press Write: for each word the model first
+            picks a topic with probabilities θ (the box that lights up), then a
+            word from that topic. Colors show which topic produced each word.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">θ</span>
+              <button class="pill-btn" data-gnt="0.9">90% flights</button>
+              <button class="pill-btn active" data-gnt="0.5">50 / 50</button>
+              <button class="pill-btn" data-gnt="0.15">15% flights</button>
+              <button class="pill-btn" data-gnt="draw">draw from Dirichlet(0.3)</button></span>
+            <button class="pill-btn" id="gnRun">▶ Write 14 words</button>
+          </div>
+          <div class="theta-bar" id="gnTheta"></div>
+          <div class="gen-wrap"><div class="topicbox" id="gnT0"></div><div class="topicbox" id="gnT1"></div></div>
+          <div class="gen-doc" id="gnDoc"></div>
+          <p class="viz-caption below"><span class="readout" id="gnOut"></span></p>
+        </div>
+        <p class="lead">
+          Inference is this animation played backward: we see only the words,
+          in black, and must guess the colors (the assignments \( z \)), the
+          proportions θ of every document and the word bars of every topic.
+        </p>
       </section>
 
       <!-- ===================================================== -->
@@ -331,6 +417,27 @@
           already use that word often; the "rich get richer" dynamics pull
           co-occurring words into the same topics.
         </p>
+        <p class="lead">
+          <b>One update with numbers.</b> Three short documents, two topics,
+          \( \alpha = 0.5 \), \( \beta = 0.1 \) and a vocabulary of
+          \( V = 6 \) words. After a few sweeps most words already have sensible
+          topics, but the word <i>dough</i> in the mixed document d3 is still
+          assigned to topic 1. We resample it.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Step through one Gibbs update. Word colors show current topics
+            (blue = topic 1, orange = topic 2); the word being resampled is
+            outlined.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="gsPrev">◀ Back</button>
+            <button class="pill-btn" id="gsNext">Next ▶</button>
+          </div>
+          <div class="gen-doc" id="gsDocs"></div>
+          <div class="table-wrap" id="gsTab"></div>
+          <div class="steppanel" id="gsPanel"></div>
+        </div>
         <p class="lead">
           One sweep resamples every word once. After the early <b>burn-in</b>
           sweeps, estimates come straight from the counts:
@@ -434,7 +541,7 @@
           with a class-based TF-IDF procedure", arXiv:2203.05794 (2022); Blei,
           "Probabilistic topic models", <i>Communications of the ACM</i> 55(4),
           77–84 (2012); Manning, Raghavan &amp; Schütze, <i>Introduction to
-          Information Retrieval</i> (2008), chapter 18.
+          Information Retrieval</i> (2008), chapter 18 (the ship/boat/ocean/voyage/trip example).
         </p>
         <nav class="page-nav">
           <a href="../retrieval/retrieval.html">← Information Retrieval &amp; BM25</a>
@@ -453,5 +560,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="topic-models.js?v=20270101f"></script>
+    <script src="topic-models-hand.js?v=20270101f"></script>
   </body>
 </html>

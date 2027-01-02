@@ -29,6 +29,11 @@
     </script>
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .svgfig text { font-family: Inter, system-ui, sans-serif; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    </style>
   </head>
 
   <body>
@@ -188,6 +193,20 @@
           avoid this, which is one reason tanh trained better than sigmoid as a
           hidden activation.
         </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            One neuron \( z = w_1 h_1 + w_2 h_2 \) learning the target weights
+            \( (2, -2) \) from random examples, by stochastic gradient descent.
+            Each step moves the weights along \( \pm(h_1, h_2) \). With sigmoid
+            inputs (both \( h_i > 0 \)) every step points up-right or
+            down-left, never toward the lower right where the target is; with
+            tanh inputs the steps can point anywhere. Same examples, same
+            learning rate, 60 steps.
+          </p>
+          <div class="ctrl-row"><button class="pill-btn" id="zcRun">▶ Run both</button></div>
+          <div class="viz-row mid" style="min-height: 380px"><div id="zcPlot" style="min-height: 380px"></div></div>
+          <p class="viz-caption below"><span class="readout" id="zcOut"></span></p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -236,6 +255,31 @@
           than 1, the product explodes; the Initialization chapter balances the
           two.)
         </p>
+        <p class="lead">
+          With numbers: a chain of five single neurons,
+          \( h_k = a(w_k h_{k-1}) \) with \( h_0 = 1 \) and weights
+          0.8, 1.2, 0.9, 1.5 and 1.1. Backpropagation starts at the top with
+          \( \partial \mathcal{L}/\partial h_5 = 1 \) and, at every neuron,
+          multiplies by the activation's slope \( a'(z_k) \) and then by the
+          weight \( w_k \) to reach the layer below.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Press Backpropagate to send the gradient backward, right to left. The bar
+            under each neuron is the size of the gradient arriving there
+            (log scale: each grid line is a factor of 10). The table lists
+            every factor.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">activation</span>
+              <button class="pill-btn active" data-vca="sig">sigmoid</button>
+              <button class="pill-btn" data-vca="relu">ReLU</button></span>
+            <button class="pill-btn" id="vcPlay">▶ Backpropagate</button>
+          </div>
+          <svg class="svgfig" id="vcSvg" viewBox="0 0 760 300" style="max-width: 800px"></svg>
+          <div class="table-wrap" id="vcTab"></div>
+          <p class="viz-caption below"><span class="readout" id="vcOut"></span></p>
+        </div>
         <div class="viz-box">
           <p class="viz-caption">
             A random deep network (32 units per layer, standard initialization
@@ -294,6 +338,23 @@
           a large update pushes a unit's bias far negative, which is why a too
           high learning rate can quietly kill a sizable fraction of a ReLU
           network.
+        </p>
+        <p class="lead">
+          A dead unit by hand. Take a ReLU unit
+          \( h = \mathrm{ReLU}(w_1 x_1 + w_2 x_2 + b) \) with
+          \( w_1 = 0.5 \), \( w_2 = -0.3 \), and inputs that lie in the
+          square \( [-1, 1]^2 \). Its pre-activation is at most
+          \( 0.5 + 0.3 + b = 0.8 + b \). With \( b = 0.1 \) it is positive for
+          many inputs, for example \( (1, 0) \) gives \( 0.6 \). Now one large
+          step sets \( b = -3 \): the largest possible pre-activation is
+          \( 0.8 - 3 = -2.2 \), so \( h = 0 \) for every input. The gradients
+          \( \partial \mathcal{L}/\partial w_i = \delta \cdot \mathrm{ReLU}'(z)\,x_i \)
+          and \( \partial \mathcal{L}/\partial b = \delta \cdot \mathrm{ReLU}'(z) \)
+          all contain \( \mathrm{ReLU}'(z) = 0 \), so no later step can move
+          \( w_1 \), \( w_2 \) or \( b \) back. The unit is dead for good.
+          (ReLUs also combine easily: two of them give a ramp that levels off,
+          \( \mathrm{ReLU}(z + 1) - \mathrm{ReLU}(z - 1) \), a piecewise-linear
+          stand-in for a sigmoid-like squash.)
         </p>
         <div class="viz-box">
           <p class="viz-caption">
@@ -561,7 +622,7 @@
           "Self-normalizing neural networks" (2017); Hendrycks &amp; Gimpel,
           "Gaussian error linear units (GELUs)" (2016); Ramachandran, Zoph
           &amp; Le, "Searching for activation functions" (2017); Shazeer, "GLU
-          variants improve transformer" (2020).
+          variants improve transformer" (2020); Khapra, <i>CS7015: Deep Learning</i>, Lecture 9, "Better activation functions, better weight initialization, batch normalization", IIT Madras (2018).
         </p>
         <nav class="page-nav">
           <a href="../mlp/mlp.html">← From Perceptron to MLP</a>
@@ -580,5 +641,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="activations.js?v=20270101f"></script>
+    <script src="activations-hand.js?v=20270101f"></script>
   </body>
 </html>

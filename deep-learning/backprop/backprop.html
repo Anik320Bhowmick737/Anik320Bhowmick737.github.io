@@ -358,6 +358,44 @@
           backward uses the same matrix, transposed.
         </p>
         <p class="lead">
+          With numbers: a layer with 3 inputs
+          \( \mathbf{h}^{(l-1)} = (1.0,\ 0.5,\ 2.0) \) and 2 units whose
+          errors are \( \boldsymbol{\delta}^{(l)} = (0.2,\ -0.1) \). The
+          weight gradient is the 2×3 matrix with entry
+          \( \delta_j h_i \):
+        </p>
+        <div class="math-center">
+          $$ \begin{pmatrix} 0.2 \\ -0.1 \end{pmatrix} \begin{pmatrix} 1.0 & 0.5 & 2.0 \end{pmatrix} = \begin{pmatrix} 0.2 & 0.1 & 0.4 \\ -0.1 & -0.05 & -0.2 \end{pmatrix} , $$
+        </div>
+        <p class="lead">
+          the same shape as \( W^{(l)} \), as it must be, since every weight
+          needs its own gradient. The figure shows how the shapes fit together
+          for a whole mini-batch, forward and backward.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Every matrix in one layer's forward and backward pass, drawn to
+            scale (rows × columns). Change the layer sizes and the batch size:
+            the inner dimensions of each product always match, and the weight
+            gradient always has the shape of the weights, whatever the batch
+            size.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">inputs n<sub>l−1</sub></span>
+              <button class="pill-btn" data-shi="2">2</button>
+              <button class="pill-btn active" data-shi="3">3</button>
+              <button class="pill-btn" data-shi="5">5</button></span>
+            <span class="pill-group"><span class="lbl">units n<sub>l</sub></span>
+              <button class="pill-btn active" data-sho="2">2</button>
+              <button class="pill-btn" data-sho="4">4</button></span>
+            <span class="pill-group"><span class="lbl">batch B</span>
+              <button class="pill-btn" data-shb="1">1</button>
+              <button class="pill-btn active" data-shb="4">4</button>
+              <button class="pill-btn" data-shb="6">6</button></span>
+          </div>
+          <svg class="bp-svg" id="shSvg" viewBox="0 0 760 545"></svg>
+        </div>
+        <p class="lead">
           For a <b>mini-batch</b> of \( B \) examples, stack the examples as
           columns: \( H^{(l-1)} \) becomes an \( n_{l-1} \times B \) matrix and
           \( \Delta^{(l)} \) an \( n_l \times B \) matrix of errors. The loss is
@@ -553,7 +591,7 @@
           Rumelhart, Hinton &amp; Williams, "Learning representations by
           back-propagating errors", <i>Nature</i> 323, 533–536 (1986); Baydin,
           Pearlmutter, Radul &amp; Siskind, "Automatic differentiation in
-          machine learning: a survey", <i>JMLR</i> 18(153), 1–43 (2018).
+          machine learning: a survey", <i>JMLR</i> 18(153), 1–43 (2018); Khapra, <i>CS7015: Deep Learning</i>, Lecture 4, "Feedforward neural networks, backpropagation", IIT Madras (2018).
         </p>
         <nav class="page-nav">
           <a href="../activations/activations.html">← Activation Functions</a>
@@ -572,5 +610,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="backprop.js?v=20270101f"></script>
+    <script src="backprop-hand.js?v=20270101f"></script>
   </body>
 </html>

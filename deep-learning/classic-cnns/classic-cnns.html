@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Classic CNNs | AI Notes</title>
+    <meta name="description" content="The classic convolutional networks and the idea each introduced: LeNet-5's conv-pool-dense pattern, AlexNet's ReLUs, dropout, augmentation and GPUs, VGG's stacks of 3×3 kernels, and GoogLeNet's Inception modules with 1×1 bottlenecks and global average pooling, with every layer's shape, parameters and multiply-adds computed." />
+    <meta property="og:title" content="Classic CNNs: LeNet, AlexNet, VGG and GoogLeNet | AI Beyond the Surface" />
+    <meta property="og:description" content="Walk through four landmark networks layer by layer, and see where their parameters and their computation actually go." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .viz-row.mid > div { min-height: 360px; }
+      .viz-row.tall > div { min-height: 420px; }
+      @media (max-width: 700px) { .viz-row.mid > div { min-height: 300px; } .viz-row.tall > div { min-height: 360px; } }
+      canvas.wide { width: 100%; max-width: 900px; height: auto; display: block; margin: 12px auto 0; }
+      .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+      .table-wrap.scroll { max-height: 420px; overflow: auto; }
+      details.layers { margin-top: 10px; } details.layers summary { cursor: pointer; font-size: 0.9rem; opacity: 0.85; }
+      svg.diagram { width: 100%; max-width: 680px; height: auto; display: block; margin: 12px auto 0; }
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .svgfig text { font-family: Inter, system-ui, sans-serif; }
+      table.ex td.q { cursor: pointer; background: rgba(245, 158, 11, 0.18); font-weight: 700; }
+      table.ex td.q:hover { background: rgba(245, 158, 11, 0.35); }
+      table.ex td.a { background: rgba(74, 222, 128, 0.15); }
+      table.ex td small { display: block; opacity: 0.75; font-weight: 400; font-size: 0.78rem; }
+      .aug-grid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; }
+      .aug-grid figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      .aug-grid canvas { width: 112px; height: 112px; border-radius: 8px; image-rendering: auto; }
+      .aug-grid figcaption { font-size: 0.78rem; opacity: 0.8; }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Classic CNNs</h2>
+      <a href="#why" class="nav">The ImageNet Years</a>
+      <a href="#lenet" class="nav">LeNet-5</a>
+      <a href="#alexnet" class="nav">AlexNet</a>
+      <a href="#zfnet" class="nav">ZFNet</a>
+      <a href="#vgg" class="nav">VGG</a>
+      <a href="#googlenet" class="nav">GoogLeNet</a>
+      <a href="#explorer" class="nav">Side by Side</a>
+      <a href="../index.html#architectures" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#architectures">Architectures</a>
+        <span>›</span>
+        <span>Classic CNNs</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>Classic CNNs: LeNet, AlexNet, VGG and GoogLeNet</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>ImageNet: 1.2 million photos in 1,000 classes</li>
+            <li>2012: a CNN cut the error almost in half</li>
+            <li>Each classic network added one lasting idea</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The building blocks of the
+          <a href="../conv-basics/conv-basics.html">Convolution Basics</a> and
+          <a href="../conv-variants/conv-variants.html">Convolution Variants</a>
+          chapters were assembled into networks over two decades, and a handful of
+          them set the patterns still used today. Their testing ground was the
+          <b>ImageNet Large Scale Visual Recognition Challenge</b> (ILSVRC):
+          about 1.2 million training photos in 1,000 categories, scored by the
+          <b>top-5 error</b>, the fraction of test images whose true label is not
+          among the model's five highest-scoring guesses.
+        </p>
+        <p class="lead">
+          Until 2011 the winners used hand-designed features (SIFT descriptors
+          and their encodings, fed to linear classifiers). In 2012 a convolutional
+          network, AlexNet, won by a margin that changed the field within a year.
+          This chapter walks through four networks and the idea each introduced;
+          the next one covers residual networks, the 2015 winner.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Winning top-5 error on the ILSVRC classification task by year (the
+            2014 row shows the winner and the runner-up). The dashed green line is one trained human, 5.1%.
+          </p>
+          <div class="viz-row mid"><div id="iPlot"></div></div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="lenet" class="section has-note">
+        <h1>LeNet-5 (1998): The Template</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Read handwritten digits on checks, in production</li>
+            <li>Convolve, pool, repeat, then dense layers</li>
+            <li>Spatial size shrinks while channels grow</li>
+            <li>About 60,000 parameters</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          LeNet-5, from Yann LeCun's group at AT&amp;T Bell Labs, read
+          handwritten digits, and its descendants processed a large share of the
+          checks written in the United States around 2000. Its shape is the
+          template every later CNN follows: a 32×32 grayscale digit passes
+          through a 5×5 convolution (6 feature maps of 28×28), a 2×2 pooling (to
+          14×14), another 5×5 convolution (16 maps of 10×10), another pooling
+          (5×5), a convolution that reduces each map to a single value (120
+          channels), and two dense layers down to 10 class scores. As the
+          spatial size falls from 32 to 1, the number of channels rises from 1
+          to 120: the network trades <i>where</i> for <i>what</i>.
+        </p>
+        <p class="lead">
+          Some details have not survived. LeNet used tanh-like activations,
+          average pooling with a trainable scale, a hand-designed partial
+          wiring between the 6 and 16 maps to save computation, and a special
+          output layer. The figure below counts the common modern version,
+          with full wiring: 61,706 parameters.
+        </p>
+              <div class="viz-box">
+          <p class="viz-caption">LeNet-5, drawn to shape. Each block is one layer's output: its height grows with the spatial size, its width with the number of channels (green = input, blue = convolution, gray = pooling, purple = Inception module, orange = dense). Below: parameters (bars) and multiply-adds (line) per layer, on log scales.</p>
+          <canvas class="wide" id="arch-lenet" width="900" height="250"></canvas>
+          <div class="viz-row tall"><div id="bars-lenet"></div></div>
+          <p class="viz-caption below"><span class="readout" id="out-lenet"></span></p>
+          <details class="layers"><summary>Layer-by-layer table</summary>
+            <div class="table-wrap scroll">
+              <table class="data-table">
+                <thead><tr><th>layer</th><th>operation</th><th>output shape</th><th>parameters</th><th>multiply-adds</th></tr></thead>
+                <tbody id="tab-lenet"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+        <p class="lead">
+          <b>Work it out yourself.</b> Every number in the layer table follows
+          from two rules of the Convolution Basics chapter: output side
+          \( \lfloor (n + 2p - k)/s \rfloor + 1 \), and
+          \( C_{\text{out}}(k^2 C_{\text{in}} + 1) \) parameters for a convolution
+          (\( m(n + 1) \) for a dense layer from \( n \) to \( m \) units).
+          Fill in the orange cells in your head, then click each to check.
+        </p>
+        <div class="table-wrap"><table class="data-table ex" id="leEx"></table></div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="alexnet" class="section has-note">
+        <h1>AlexNet (2012): Scale, ReLU and Regularization</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>LeNet's pattern, much bigger, trained on two GPUs</li>
+            <li>ReLU: several times faster training than tanh</li>
+            <li>Dropout and data augmentation against overfitting</li>
+            <li>60 million parameters, 96% of them in dense layers</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          AlexNet (Krizhevsky, Sutskever and Hinton) kept LeNet's pattern but
+          scaled it to 227×227 color images: five convolutional layers (the first
+          with 96 filters of 11×11 and stride 4), three max-pooling layers and
+          three dense layers of 4096, 4096 and 1000 units. Several choices made
+          training at that scale work:
+        </p>
+        <ul class="lead">
+          <li><b>ReLU</b> activations, \( \max(0, x) \), which do not saturate
+            for positive inputs; the authors report reaching a given training
+            error about six times faster than with tanh.</li>
+          <li><b>Two GPUs</b> with 3 GB of memory each. The network was split
+            in half, and some layers only saw the channels on their own GPU,
+            which is why several layers are grouped convolutions with 2
+            groups.</li>
+          <li><b>Dropout</b> in the first two dense layers: during training each
+            unit is zeroed with probability 0.5, so the network cannot rely on
+            any single unit (the Regularization chapter).</li>
+          <li><b>Data augmentation</b>: random 224-pixel crops of 256-pixel
+            images, horizontal flips and color shifts, which multiply the
+            effective size of the training set.</li>
+        </ul>
+        <p class="lead">
+          It also used overlapping pooling (3×3 windows with stride 2) and a
+          “local response normalization” that later networks dropped. Its
+          16.4% top-5 error in ILSVRC 2012 compared with 26.2% for the best
+          entry without a neural network (the 15.3% often quoted used extra
+          training data).
+        </p>
+              <div class="viz-box">
+          <p class="viz-caption">AlexNet, drawn to shape (the two-GPU halves are shown merged). Drawn and charted the same way as LeNet-5 above.</p>
+          <canvas class="wide" id="arch-alexnet" width="900" height="250"></canvas>
+          <div class="viz-row tall"><div id="bars-alexnet"></div></div>
+          <p class="viz-caption below"><span class="readout" id="out-alexnet"></span></p>
+          <details class="layers"><summary>Layer-by-layer table</summary>
+            <div class="table-wrap scroll">
+              <table class="data-table">
+                <thead><tr><th>layer</th><th>operation</th><th>output shape</th><th>parameters</th><th>multiply-adds</th></tr></thead>
+                <tbody id="tab-alexnet"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+        <p class="lead">
+          Two of those ideas are easy to see. <b>Data augmentation</b> shows
+          the network a slightly different version of each photo every time it
+          comes round: a random crop, sometimes mirrored, with the colors
+          nudged. A cat is still a cat, so the label stays, and the network
+          cannot memorize exact pixels. <b>Dropout</b> switches off a random
+          half of the dense layer's units at every training step, so no unit
+          can count on a particular partner being present.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: one training image (drawn by the page) and six augmented
+            versions, a new random set on every press. Right: dropout in a small
+            dense network; each training step silences a different random half
+            of the hidden units (gray, crossed). At test time every unit is on,
+            with its outputs scaled by the keep probability 0.5 so that totals
+            match training on average.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="axAug">New augmented batch</button>
+            <button class="pill-btn" id="axDrop">Next training step</button>
+            <button class="pill-btn" id="axTest">Test time</button>
+          </div>
+          <div class="aug-grid" id="axGrid"></div>
+          <svg class="svgfig" id="axSvg" viewBox="0 0 560 260" style="max-width: 560px"></svg>
+          <p class="viz-caption below"><span class="readout" id="axOut"></span></p>
+        </div>
+        <p class="lead">
+          <b>Why some courses quote 27.55 million parameters for AlexNet.</b>
+          A popular teaching version (used, for example, in IIT Madras's
+          CS7015 lectures) shrinks the last feature map to 2 × 2 × 256 before
+          the dense layers. Flattened, that is 1,024 numbers, so the first dense
+          layer has 1,024 × 4,096 ≈ 4.2 million weights. In the original, the
+          last map is 6 × 6 × 256 = 9,216 numbers and that layer has
+          9,216 × 4,096 + 4,096 = 37,752,832 parameters. The difference, about
+          33.5 million, is almost exactly the gap between 61 and 27.55 million:
+          the two versions differ mainly in the size of the map handed to the
+          first dense layer, which shows how much of a classic CNN's weight sits
+          in that one connection.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="zfnet" class="section has-note">
+        <h1>ZFNet (2013): Looking Inside, Then Fixing the First Layer</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Visualized what each layer responds to</li>
+            <li>Found AlexNet's first layer too coarse</li>
+            <li>7×7 kernels, stride 2, instead of 11×11, stride 4</li>
+            <li>Same overall shape, better accuracy</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Zeiler and Fergus did not start by adding layers. They first built a
+          way to see what a trained network responds to: take a unit deep in the
+          network, and run its activation backward through the layers (undoing
+          each pooling by remembering where the maxima came from, and each
+          convolution with the transposed filters of the Convolution Variants
+          chapter) until it becomes an image of the input pattern that excites
+          it. The pictures confirmed the hierarchy of the Convolution Basics
+          chapter, edges and color blobs in layer 1, textures in layer 2,
+          object parts higher up, and they exposed a flaw in AlexNet's first
+          layer: its 11×11 filters captured mostly very fine or very coarse
+          patterns with little in between, some were dead, and the stride of 4
+          caused <b>aliasing</b> in the second layer (patterns that depend on
+          where exactly the stride happens to land rather than on the image).
+        </p>
+        <p class="lead">
+          The fix was a smaller first kernel with a smaller stride: 7×7 with
+          stride 2. On a 224×224 input with padding 1 that gives a
+          \( \lfloor (224 + 2 - 7)/2 \rfloor + 1 = 110 \) pixel wide map instead of
+          AlexNet's 55, four times as many positions, and
+          \( 96 \times (7 \times 7 \times 3 + 1) = 14{,}208 \) weights instead of
+          34,944. The rest of the network kept AlexNet's shape (their best
+          version also widened the middle convolutions). Entries built on this
+          design won ILSVRC 2013 with about 11.7% top-5 error.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Where the first-layer kernels land along one row of 32 pixels.
+            Each bracket is one kernel position. AlexNet's 11-wide kernels jump 4
+            pixels at a time; ZFNet's 7-wide kernels jump 2, so every detail is
+            seen from more positions.
+          </p>
+          <svg class="svgfig" id="zfSvg" viewBox="0 0 760 250" style="max-width: 800px"></svg>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">ZFNet, drawn to shape. Drawn and charted the same way as LeNet-5 above.</p>
+          <canvas class="wide" id="arch-zfnet" width="900" height="250"></canvas>
+          <div class="viz-row tall"><div id="bars-zfnet"></div></div>
+          <p class="viz-caption below"><span class="readout" id="out-zfnet"></span></p>
+          <details class="layers"><summary>Layer-by-layer table</summary>
+            <div class="table-wrap scroll">
+              <table class="data-table">
+                <thead><tr><th>layer</th><th>operation</th><th>output shape</th><th>parameters</th><th>multiply-adds</th></tr></thead>
+                <tbody id="tab-zfnet"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="vgg" class="section has-note">
+        <h1>VGG (2014): Depth with 3×3 Kernels</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Only 3×3 convolutions and 2×2 pooling</li>
+            <li>Two 3×3 layers see 5×5; three see 7×7</li>
+            <li>Fewer weights and more nonlinearities</li>
+            <li>16–19 layers, 138 million parameters</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The Visual Geometry Group at Oxford asked what depth alone would buy,
+          and made everything else uniform: every convolution is 3×3 with
+          stride 1 and padding 1, every pooling is 2×2 with stride 2, and the
+          number of channels doubles after each pooling, from 64 to 512. The key
+          observation is about receptive fields (the Convolution Basics
+          chapter): a stack of \( n \) such layers sees a \( (2n+1) \times (2n+1) \)
+          patch, the same as a single large kernel. With \( C \) channels in and
+          out, the stack has \( n \cdot 9C^2 \) weights and the single kernel
+          \( (2n+1)^2 C^2 \): for a 7×7 field, \( 27C^2 \) against \( 49C^2 \).
+          The stack also puts a ReLU between its layers, so it is more
+          expressive than one linear filter.
+        </p>
+        <p class="lead">
+          VGG-16 reached 7.3% top-5 error and second place in 2014. Its simple
+          design made it the default feature extractor for years (the Transfer
+          Learning chapter), although it is expensive: 138 million parameters,
+          89% of them in the three dense layers (74% in the first alone), and 15.5
+          billion multiply-adds per image.
+        </p>
+        <p class="lead">
+          Where does the 74% come from? The last pooling leaves a 7 × 7 × 512
+          map, which flattens to 25,088 numbers. The first dense layer connects
+          each of them to each of 4,096 units: 25,088 × 4,096 + 4,096 =
+          102,764,544 parameters. The next two add 4,096 × 4,097 = 16,781,312 and
+          1,000 × 4,097 = 4,097,000. All thirteen convolutions together hold
+          about 14.7 million.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Weights needed to cover the same receptive field, with 256 channels in
+            and out.
+          </p>
+          <div class="viz-row mid"><div id="vPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="vOut"></span></p>
+        </div>
+              <div class="viz-box">
+          <p class="viz-caption">VGG-16, drawn to shape. Drawn and charted the same way as LeNet-5 above.</p>
+          <canvas class="wide" id="arch-vgg16" width="900" height="250"></canvas>
+          <div class="viz-row tall"><div id="bars-vgg16"></div></div>
+          <p class="viz-caption below"><span class="readout" id="out-vgg16"></span></p>
+          <details class="layers"><summary>Layer-by-layer table</summary>
+            <div class="table-wrap scroll">
+              <table class="data-table">
+                <thead><tr><th>layer</th><th>operation</th><th>output shape</th><th>parameters</th><th>multiply-adds</th></tr></thead>
+                <tbody id="tab-vgg16"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="googlenet" class="section has-note">
+        <h1>GoogLeNet (2014): Inception Modules</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Parallel 1×1, 3×3, 5×5 and pooling branches</li>
+            <li>1×1 “bottlenecks” shrink channels before big kernels</li>
+            <li>Global average pooling replaces the huge dense layers</li>
+            <li>22 layers, about 7 million parameters</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Google's entry (named in tribute to LeNet) won in 2014 with 6.7% top-5
+          error while using about a twentieth of VGG's parameters. Instead of
+          choosing a kernel size per layer, its <b>Inception module</b> runs
+          several in parallel: a 1×1 convolution, a 3×3, a 5×5 and a 3×3 max
+          pooling, and concatenates their outputs along the channel axis, so the
+          next layer can use whichever scale fits.
+        </p>
+        <p class="lead">
+          Done naively this is expensive, so each 3×3 and 5×5 branch first passes
+          through a 1×1 convolution that reduces the number of channels (the
+          <b>bottleneck</b>), and the pooling branch is followed by one to control
+          its output width. In the first module, with 192 input channels on a
+          28×28 map, the 5×5 branch producing 32 channels would need
+          \( 25 \times 192 \times 32 = 153{,}600 \) weights; reducing to 16
+          channels first costs \( 192 \times 16 + 25 \times 16 \times 32 = 15{,}872 \),
+          about a tenth. The whole module uses 163,328 weights instead of 387,072.
+          Two more changes kept it lean: <b>global average pooling</b> at the end
+          replaces VGG's giant dense layers (the last feature map is averaged to one
+          value per channel, then a single dense layer gives the 1,000 scores), and
+          two auxiliary classifiers attached to middle layers added extra
+          gradient during training and were removed afterwards.
+        </p>
+        <svg class="diagram" viewBox="0 0 680 270" role="img" aria-label="Diagram of an Inception module">
+          <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#94a3b8" /></marker></defs>
+          <g font-family="Inter, sans-serif" font-size="13" text-anchor="middle" fill="currentColor">
+            <rect x="260" y="226" width="160" height="32" rx="7" fill="#4ade80" fill-opacity="0.22" stroke="#4ade80" /><text x="340" y="247">previous layer (192 ch)</text>
+            <g stroke="#94a3b8" stroke-width="1.6" fill="none">
+              <path d="M340,226 V212 H95 V196" marker-end="url(#ar)" /><path d="M340,212 H265 V196" marker-end="url(#ar)" /><path d="M340,212 H435 V196" marker-end="url(#ar)" /><path d="M340,212 H595 V196" marker-end="url(#ar)" />
+              <path d="M265,160 V134" marker-end="url(#ar)" /><path d="M435,160 V134" marker-end="url(#ar)" /><path d="M595,160 V134" marker-end="url(#ar)" />
+              <path d="M95,162 V96 H280 V84" marker-end="url(#ar)" /><path d="M265,100 V90 H320 V84" marker-end="url(#ar)" /><path d="M435,100 V90 H360 V84" marker-end="url(#ar)" /><path d="M595,100 V96 H400 V84" marker-end="url(#ar)" />
+            </g>
+            <rect x="35" y="162" width="120" height="34" rx="6" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8" /><text x="95" y="184">1×1 conv, 64</text>
+            <rect x="205" y="162" width="120" height="34" rx="6" fill="#38bdf8" fill-opacity="0.15" stroke="#38bdf8" /><text x="265" y="184">1×1 conv, 96</text>
+            <rect x="375" y="162" width="120" height="34" rx="6" fill="#38bdf8" fill-opacity="0.15" stroke="#38bdf8" /><text x="435" y="184">1×1 conv, 16</text>
+            <rect x="535" y="162" width="120" height="34" rx="6" fill="#94a3b8" fill-opacity="0.25" stroke="#94a3b8" /><text x="595" y="184">3×3 max pool</text>
+            <rect x="205" y="100" width="120" height="34" rx="6" fill="#a78bfa" fill-opacity="0.3" stroke="#a78bfa" /><text x="265" y="122">3×3 conv, 128</text>
+            <rect x="375" y="100" width="120" height="34" rx="6" fill="#a78bfa" fill-opacity="0.3" stroke="#a78bfa" /><text x="435" y="122">5×5 conv, 32</text>
+            <rect x="535" y="100" width="120" height="34" rx="6" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8" /><text x="595" y="122">1×1 conv, 32</text>
+            <rect x="255" y="28" width="170" height="52" rx="8" fill="#f59e0b" fill-opacity="0.25" stroke="#f59e0b" /><text x="340" y="50">concatenate channels</text><text x="340" y="68" font-size="12" opacity="0.85">64 + 128 + 32 + 32 = 256</text>
+          </g>
+        </svg>
+        <p class="viz-caption" style="text-align: center; margin-top: 6px">Inception module 3a, with the channel counts from the paper. Lighter blue boxes are the 1×1 bottlenecks.</p>
+        <p class="lead">
+          The saving from global average pooling is easy to compute. The last
+          Inception module leaves a 7 × 7 × 1,024 map. Flattened and connected
+          to 1,000 classes, as VGG does, that would be
+          7 × 7 × 1,024 × 1,000 ≈ <b>50.2 million</b> weights, more than seven
+          times the whole rest of the network. Averaging each of the 1,024 maps
+          to one number first leaves a dense layer of
+          1,024 × 1,000 ≈ <b>1.0 million</b>.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Global average pooling: each 7×7 feature map (eight of the 1,024
+            shown) collapses to its average, one number per channel. Press Pool.
+          </p>
+          <div class="ctrl-row"><button class="pill-btn" id="gapRun">▶ Pool</button></div>
+          <svg class="svgfig" id="gapSvg" viewBox="0 0 760 240" style="max-width: 800px"></svg>
+          <p class="viz-caption below"><span class="readout" id="gapOut"></span></p>
+        </div>
+              <div class="viz-box">
+          <p class="viz-caption">GoogLeNet, drawn to shape (auxiliary classifiers left out). Drawn and charted the same way as LeNet-5 above.</p>
+          <canvas class="wide" id="arch-googlenet" width="900" height="250"></canvas>
+          <div class="viz-row tall"><div id="bars-googlenet"></div></div>
+          <p class="viz-caption below"><span class="readout" id="out-googlenet"></span></p>
+          <details class="layers"><summary>Layer-by-layer table</summary>
+            <div class="table-wrap scroll">
+              <table class="data-table">
+                <thead><tr><th>layer</th><th>operation</th><th>output shape</th><th>parameters</th><th>multiply-adds</th></tr></thead>
+                <tbody id="tab-googlenet"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="explorer" class="section has-note">
+        <h1>Side by Side: Where the Weights and the Work Go</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Conv weights are few but reused everywhere</li>
+            <li>Dense weights are many but used once</li>
+            <li>Early layers: big maps, most computation</li>
+            <li>GoogLeNet: 20× fewer weights than VGG, better accuracy</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          For a convolution with \( k \times k \) kernels, \( C_{\text{in}} \)
+          input and \( C_{\text{out}} \) output channels, producing an
+          \( H \times W \) map, the weights number \( k^2 C_{\text{in}} C_{\text{out}} \)
+          (plus \( C_{\text{out}} \) biases) and the multiply-adds
+          \( H W \cdot k^2 C_{\text{in}} C_{\text{out}} \), since every weight is used
+          once per output position. A dense layer from \( n \) to \( m \) units
+          has \( nm \) weights and does \( nm \) multiply-adds. So the two kinds of
+          layer cost in opposite ways, which the per-layer charts above show and
+          the table below sums up. All counts are computed from each network's
+          published layer specification.
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>network</th><th>input</th><th>weight layers</th><th>parameters</th><th>multiply-adds</th><th>params in dense layers</th><th>ImageNet top-5</th></tr></thead>
+            <tbody id="cmpTable"></tbody>
+          </table>
+        </div>
+        <p class="takeaway">
+          LeNet-5 set the pattern of alternating convolution and pooling while
+          channels grow and maps shrink, ending in dense layers. AlexNet scaled it
+          up on GPUs and made the scale trainable with ReLUs, dropout and data
+          augmentation. VGG showed that stacks of 3×3 kernels cover the same
+          receptive fields as large kernels with fewer weights and more
+          nonlinearity. GoogLeNet ran several kernel sizes in parallel, used 1×1
+          bottlenecks to keep them cheap and replaced the dense layers with global
+          average pooling. Across all of them, convolutions do most of the
+          computation with few weights, while dense layers hold most of the
+          weights and do little of the computation.
+        </p>
+        <p class="refs">
+          <b>References:</b> LeCun, Bottou, Bengio &amp; Haffner, "Gradient-based
+          learning applied to document recognition", <i>Proceedings of the
+          IEEE</i> 86(11), 2278–2324 (1998); Deng et al., "ImageNet: A
+          large-scale hierarchical image database", CVPR (2009); Russakovsky et
+          al., "ImageNet large scale visual recognition challenge",
+          <i>International Journal of Computer Vision</i> 115, 211–252 (2015);
+          Krizhevsky, Sutskever &amp; Hinton, "ImageNet classification with deep
+          convolutional neural networks", NeurIPS (2012); Srivastava et al.,
+          "Dropout: A simple way to prevent neural networks from overfitting",
+          <i>JMLR</i> 15, 1929–1958 (2014); Zeiler &amp; Fergus, "Visualizing and
+          understanding convolutional networks", ECCV (2014); Simonyan &amp;
+          Zisserman, "Very deep convolutional networks for large-scale image
+          recognition", arXiv:1409.1556 (2014); Szegedy et al., "Going deeper
+          with convolutions", CVPR (2015); Lin, Chen &amp; Yan, "Network in
+          network", arXiv:1312.4400 (2013); He, Zhang, Ren &amp; Sun, "Deep
+          residual learning for image recognition", CVPR (2016); Hu, Shen &amp;
+          Sun, "Squeeze-and-excitation networks", CVPR (2018); Zeiler &amp; Fergus, "Visualizing and understanding convolutional networks", ECCV (2014); Srivastava et al., "Dropout: A simple way to prevent neural networks from overfitting", <i>JMLR</i> 15, 1929–1958 (2014); Khapra, <i>CS7015: Deep Learning</i>, Lecture 11, "Convolutional neural networks", IIT Madras (2018).
+        </p>
+        <nav class="page-nav">
+          <a href="../conv-variants/conv-variants.html">← Convolution Variants</a>
+          <span class="soon">Next: ResNets &amp; Modern CNNs (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="classic-cnns.js?v=20270101f"></script>
+    <script src="classic-cnns-hand.js?v=20270101f"></script>
+  </body>
+</html>

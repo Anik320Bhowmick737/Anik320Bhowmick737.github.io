@@ -29,6 +29,11 @@
     </script>
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .sliders { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center; }
+      .viz-row.mid > div { min-height: 360px; }
+      canvas.wide { width: 100%; max-width: 820px; height: auto; display: block; margin: 12px auto 0; }
+    </style>
   </head>
 
   <body>
@@ -205,6 +210,41 @@
           </li>
         </ul>
         <p class="lead">
+          With numbers: a unit with \( n = 500 \) inputs, each of variance 1
+          (so \( \mathbb{E}[h^2] = 1 \)), and weights drawn with
+          \( \sigma^2 = 1/500 = 0.002 \) (standard deviation 0.045) gets
+          \( \mathrm{Var}(z) = 500 \times 0.002 \times 1 = 1 \): the variance
+          passes through unchanged. If the inputs came out of a ReLU instead,
+          half of them are 0 and \( \mathbb{E}[h^2] = 0.5 \), so
+          \( \mathrm{Var}(z) = 500 \times 0.002 \times 0.5 = 0.5 \): halved. Doubling
+          the weight variance to \( 2/500 = 0.004 \) restores 1. You can check
+          the formula by brute force: draw random weights and inputs, compute
+          thousands of \( z \)'s, and measure their spread.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Each press draws 3,000 units' worth of random weights and inputs and
+            computes \( z = \sum_{i=1}^{n} w_i h_i \) for each. The histogram is
+            the spread of those 3,000 values; the readout compares the measured
+            variance with \( n\,\sigma^2\,\mathbb{E}[h^2] \).
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">fan-in n</span>
+              <button class="pill-btn" data-smn="10">10</button>
+              <button class="pill-btn active" data-smn="100">100</button>
+              <button class="pill-btn" data-smn="500">500</button></span>
+            <span class="pill-group"><span class="lbl">inputs h</span>
+              <button class="pill-btn active" data-smh="gauss">normal, variance 1</button>
+              <button class="pill-btn" data-smh="relu">ReLU of a normal</button></span>
+            <span class="pill-group"><span class="lbl">weights σ²</span>
+              <button class="pill-btn active" data-sms="1">1/n</button>
+              <button class="pill-btn" data-sms="2">2/n</button></span>
+            <button class="pill-btn" id="smDraw">▶ Draw 3,000 units</button>
+          </div>
+          <div class="viz-row mid"><div id="smPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="smOut"></span></p>
+        </div>
+        <p class="lead">
           Get it wrong by a constant factor \( c \) per layer and the variance
           after \( L \) layers is multiplied by \( c^L \). With the linear-case
           choice \( \sigma^2 = 1/n \) in a 20-layer ReLU network, \( c = \tfrac12 \)
@@ -252,6 +292,31 @@
           the large weights multiply them by more than the small slopes shrink
           them. A flat forward line does not guarantee a healthy backward one.
         </p>
+        <p class="lead">
+          The same experiment, drawn the way it is usually shown: one
+          histogram of activations per layer, for a 10-layer network of 200
+          units per layer fed 300 random inputs. Watch the shapes change from
+          left to right.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Histograms of all activations in each of the 10 hidden layers
+            (same horizontal scale in every panel). Pick the activation and the
+            weight scale; each choice redraws the random network.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">activation</span>
+              <button class="pill-btn active" data-lha="tanh">tanh</button>
+              <button class="pill-btn" data-lha="relu">ReLU</button></span>
+            <span class="pill-group"><span class="lbl">weight std</span>
+              <button class="pill-btn" data-lhs="small">0.01 (too small)</button>
+              <button class="pill-btn active" data-lhs="xavier">Xavier √(1/n)</button>
+              <button class="pill-btn" data-lhs="he">He √(2/n)</button>
+              <button class="pill-btn" data-lhs="large">1 (too large)</button></span>
+          </div>
+          <canvas class="wide" id="lhCan" width="820" height="300"></canvas>
+          <p class="viz-caption below"><span class="readout" id="lhOut"></span></p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -433,11 +498,11 @@
           Zhang, Ren &amp; Sun, "Delving deep into rectifiers: surpassing
           human-level performance on ImageNet classification" (2015); Saxe,
           McClelland &amp; Ganguli, "Exact solutions to the nonlinear dynamics
-          of learning in deep linear neural networks", ICLR (2014).
+          of learning in deep linear neural networks", ICLR (2014); Khapra, <i>CS7015: Deep Learning</i>, Lecture 9, "Better activation functions, better weight initialization, batch normalization", IIT Madras (2018); Karpathy et al., <i>CS231n: Convolutional Neural Networks for Visual Recognition</i>, Stanford, lecture notes on setting up networks (the layer-by-layer activation histograms).
         </p>
         <nav class="page-nav">
           <a href="../losses/losses.html">← Losses &amp; Output Layers</a>
-          <span class="soon">Next: Optimizers (coming soon) →</span>
+          <a href="../optimizers/optimizers.html">Next: Optimizers →</a>
         </nav>
       </section>
 
@@ -452,5 +517,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="initialization.js?v=20270101f"></script>
+    <script src="initialization-hand.js?v=20270101f"></script>
   </body>
 </html>

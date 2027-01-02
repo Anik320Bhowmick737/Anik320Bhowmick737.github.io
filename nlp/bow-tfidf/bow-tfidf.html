@@ -50,6 +50,10 @@
       .hit { background: rgba(250, 204, 21, 0.35); border-radius: 3px; padding: 0 2px; }
       .viz-row.short > div { min-height: 360px; }
       @media (max-width: 700px) { .viz-row.short > div { min-height: 300px; } }
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .svgfig text { font-family: Inter, system-ui, sans-serif; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.data-table td.hi { background: rgba(245, 158, 11, 0.25); font-weight: 700; }
     </style>
   </head>
 
@@ -184,6 +188,21 @@
           </div>
           <div class="tdm-wrap"><table class="tdm" id="tdm"></table></div>
           <p class="viz-caption below"><span class="readout" id="bowOut"></span></p>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Putting a sentence into the bag. Press Pour: each word drops into
+            its own pile, and the pile heights are the vector. Then switch the
+            sentence: different order, same piles.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">sentence</span>
+              <button class="pill-btn active" data-bgs="0">the dog bit the man</button>
+              <button class="pill-btn" data-bgs="1">the man bit the dog</button></span>
+            <button class="pill-btn" id="bgRun">▶ Pour into the bag</button>
+          </div>
+          <svg class="svgfig" id="bgSvg" viewBox="0 0 760 300" style="max-width: 800px"></svg>
+          <p class="viz-caption below"><span class="readout" id="bgOut"></span></p>
         </div>
       </section>
 
@@ -334,6 +353,29 @@
           term that occurs nowhere), and the +1 keeps terms found in every
           document from vanishing completely.
         </p>
+        <p class="lead">
+          <b>By hand.</b> Four tiny documents (\( N = 4 \)) and the query
+          <i>pilot fog</i>:
+          d1 "pilot lands plane in fog fog", d2 "pilot bakes bread",
+          d3 "fog delays plane at airport", d4 "bread and cake in oven".
+          Step through the stages.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Each stage adds one column of the computation (logs are base 10).
+            The last stage ranks the documents by the cosine between their
+            tf-idf vectors and the query's.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">stage</span>
+              <button class="pill-btn active" data-twk="0">1 raw tf</button>
+              <button class="pill-btn" data-twk="1">2 df and idf</button>
+              <button class="pill-btn" data-twk="2">3 weights</button>
+              <button class="pill-btn" data-twk="3">4 cosine with the query</button></span>
+          </div>
+          <div class="table-wrap" id="twTab"></div>
+          <p class="viz-caption below"><span class="readout" id="twOut"></span></p>
+        </div>
         <div class="viz-box">
           <p class="viz-caption">
             The weights of one document's terms. Hover a bar for its tf, df and
@@ -542,5 +584,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="bow-tfidf.js?v=20270101f"></script>
+    <script src="bow-tfidf-hand.js?v=20270101f"></script>
   </body>
 </html>

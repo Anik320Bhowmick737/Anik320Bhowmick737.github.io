@@ -29,6 +29,14 @@
     </script>
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .viz-row.mid > div { min-height: 400px; }
+      .sliders { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center; }
+      .sliders label { min-width: 150px; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.data-table td.best { background: rgba(74, 222, 128, 0.22); font-weight: 700; }
+    </style>
   </head>
 
   <body>
@@ -41,6 +49,7 @@
       <a href="#regression" class="nav">Regression: MSE, MAE, Huber</a>
       <a href="#binary" class="nav">Binary: Sigmoid + BCE</a>
       <a href="#multiclass" class="nav">Multi-class: Softmax</a>
+      <a href="#entropy" class="nav">Why "Cross-Entropy"?</a>
       <a href="#stable" class="nav">Computing It Safely</a>
       <a href="#variants" class="nav">Smoothing, Focal &amp; More</a>
       <a href="#cheat" class="nav">Cheat Sheet</a>
@@ -104,6 +113,46 @@
           parameters, such as a probability between 0 and 1. The rest of the
           chapter runs the recipe for each kind of task.
         </p>
+        <p class="lead">
+          A tiny example with numbers. Suppose a classifier sees three training
+          examples and gives their correct labels the probabilities 0.9, 0.6 and
+          0.2. The likelihood is \( 0.9 \times 0.6 \times 0.2 = 0.108 \). The
+          log turns it into a sum:
+          \( \ln 0.9 + \ln 0.6 + \ln 0.2 = -0.105 - 0.511 - 1.609 = -2.225 \),
+          so the NLL is 2.225. Each example contributes
+          \( -\ln(\text{probability of its target}) \): 0.105 for the
+          confident correct one, 1.609 for the one the model barely believed.
+          The log is not only a convenience. A thousand examples each given
+          probability 0.5 have likelihood \( 0.5^{1000} \approx 10^{-301} \), at
+          the edge of what a 64-bit float can hold (and far below a 32-bit
+          float's limit); with a few more examples it rounds to exactly 0. The
+          sum of logs, \( 1000 \times 0.693 = 693 \), is an ordinary number.
+        </p>
+        <p class="lead">
+          The figure shows the recipe for regression. The model is a line,
+          \( \mu(x) = a x + b \), and around each prediction it places a bell
+          curve of width \( \sigma \): its belief about where the target will
+          fall. Each training point is scored by the height of the bell curve at
+          the point's actual \( y \), its <b>likelihood</b>. Move the line:
+          points far from it sit in the thin tails, get low likelihood, and
+          raise the NLL.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Eight training points. At each point's \( x \) a Gaussian bell curve
+            (drawn sideways, in blue) is centered on the line's prediction; the
+            orange tick shows its height at the real \( y \). Adjust the slope,
+            intercept and width \( \sigma \), or jump to the least-squares line.
+          </p>
+          <div class="sliders">
+            <label>slope a <span class="readout" id="lkAv"></span><input type="range" id="lkA" min="-0.5" max="2" step="0.05" value="0.3" /></label>
+            <label>intercept b <span class="readout" id="lkBv"></span><input type="range" id="lkB" min="-1" max="4" step="0.05" value="2" /></label>
+            <label>width σ <span class="readout" id="lkSv"></span><input type="range" id="lkS" min="0.2" max="2" step="0.05" value="0.8" /></label>
+          </div>
+          <div class="ctrl-row"><button class="pill-btn" id="lkFit">Jump to the least-squares line</button></div>
+          <div class="viz-row mid"><div id="lkPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="lkOut"></span></p>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -165,6 +214,25 @@
           \( r \) near zero but never more than \( \delta_H \) in size, so a
           single outlier's pull is capped. The estimators it gives sit between
           the mean and the median.
+        </p>
+        <p class="lead">
+          By hand, with five targets 2, 3, 3, 4 and 13 (the 13 is an outlier)
+          and one constant prediction \( c \):
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>prediction c</th><th>mean squared error</th><th>mean absolute error</th></tr></thead>
+            <tbody>
+              <tr><td>c = 5 (the mean: (2+3+3+4+13)/5)</td><td class="mono best">(9 + 4 + 4 + 1 + 64)/5 = 16.4</td><td class="mono">(3 + 2 + 2 + 1 + 8)/5 = 3.2</td></tr>
+              <tr><td>c = 3 (the median: the middle value)</td><td class="mono">(1 + 0 + 0 + 1 + 100)/5 = 20.4</td><td class="mono best">(1 + 0 + 0 + 1 + 10)/5 = 2.4</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Each loss prefers its own answer (green). Squared error pays
+          \( 10^2 = 100 \) for missing the outlier by 10 at \( c = 3 \), so it
+          drags the prediction up to 5, away from the four typical values.
+          Absolute error pays only 10, and stays with the majority at 3.
         </p>
         <div class="viz-box">
           <p class="viz-caption">
@@ -239,6 +307,22 @@
           \( -1 \) in the same spot, because its loss \( -\ln \hat y \) grows
           without limit as \( \hat y \to 0 \). That is the practical reason
           sigmoid outputs are paired with cross-entropy.
+        </p>
+        <p class="lead">
+          The numbers make the difference stark. Take a positive example,
+          \( y = 1 \), and four predictions, from right to badly wrong:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>logit z</th><th>ŷ = σ(z)</th><th>BCE = −ln ŷ</th><th>BCE gradient ŷ − 1</th><th>MSE gradient (ŷ − 1)·ŷ(1 − ŷ)</th></tr></thead>
+            <tbody id="bcTab"></tbody>
+          </table>
+        </div>
+        <p class="lead">
+          Read the last two columns from top to bottom: as the prediction gets
+          worse, the cross-entropy gradient grows toward −1, while the
+          squared-error gradient first grows and then collapses toward 0,
+          exactly where the correction is needed most.
         </p>
         <div class="viz-box">
           <p class="viz-caption">
@@ -325,6 +409,30 @@
           \( p_1 = 1/(1 + e^{-(z_1 - z_2)}) \), so binary classification is the
           special case.
         </p>
+        <p class="lead">
+          Once by hand. Three classes, logits \( \mathbf{z} = (2.0,\ 1.0,\ 0.1) \),
+          and the true class is class 2:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>step</th><th>class 1</th><th>class 2 (true)</th><th>class 3</th></tr></thead>
+            <tbody>
+              <tr><td>logit z</td><td class="mono">2.0</td><td class="mono">1.0</td><td class="mono">0.1</td></tr>
+              <tr><td>e^z</td><td class="mono">7.389</td><td class="mono">2.718</td><td class="mono">1.105</td></tr>
+              <tr><td>÷ sum 11.212 = p</td><td class="mono">0.659</td><td class="mono">0.242</td><td class="mono">0.099</td></tr>
+              <tr><td>one-hot target y</td><td class="mono">0</td><td class="mono">1</td><td class="mono">0</td></tr>
+              <tr><td>loss −ln p_true</td><td class="mono" colspan="3">−ln 0.2424 = 1.417 &nbsp;(check: −z₂ + ln Σe^z = −1.0 + ln 11.212 = −1.0 + 2.417 = 1.417)</td></tr>
+              <tr><td>gradient p − y</td><td class="mono">+0.659</td><td class="mono">−0.758</td><td class="mono">+0.099</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          A gradient-descent step subtracts \( \eta \) times the gradient, so
+          the true class's logit goes <i>up</i> (its gradient is negative) and
+          the two wrong classes' logits go down, class 1 the most because it
+          stole the most probability. The gradients add up to 0, as they always
+          do: \( \sum_k (p_k - y_k) = 1 - 1 \).
+        </p>
         <div class="viz-box">
           <p class="viz-caption">
             Three classes. Set the logits, the temperature and the true class.
@@ -351,6 +459,71 @@
             <div id="sGrad"></div>
           </div>
           <p class="viz-caption below"><span class="readout" id="sOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="entropy" class="section has-note">
+        <h1>Why "Cross-Entropy"? Entropy and KL Divergence</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Entropy H(p): the average surprise of outcomes drawn from p</li>
+            <li>Cross-entropy H(p, q): average surprise if you believe q</li>
+            <li>H(p, q) = H(p) + KL(p ‖ q) ≥ H(p)</li>
+            <li>With a one-hot target, cross-entropy = −ln q_true</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The name comes from information theory. The <b>surprise</b> of an
+          outcome you gave probability \( q \) is \( -\ln q \): 0 for a certain
+          event, large for one you thought nearly impossible. Suppose outcomes
+          really occur with probabilities \( \mathbf{p} = (p_1, \dots, p_K) \).
+          The average surprise of someone who knows \( \mathbf{p} \) is the
+          <b>entropy</b>, and the average surprise of someone who believes a
+          different distribution \( \mathbf{q} \) is the
+          <b>cross-entropy</b>:
+        </p>
+        <div class="math-center">
+          $$ H(\mathbf{p}) = -\sum_{k} p_k \ln p_k, \qquad H(\mathbf{p}, \mathbf{q}) = -\sum_{k} p_k \ln q_k . $$
+        </div>
+        <p class="lead">
+          Their difference is the <b>Kullback–Leibler divergence</b>,
+          \( \mathrm{KL}(\mathbf{p} \,\|\, \mathbf{q}) = H(\mathbf{p}, \mathbf{q}) - H(\mathbf{p}) = \sum_k p_k \ln \frac{p_k}{q_k} \),
+          the extra surprise caused by believing the wrong distribution. It is
+          never negative and is 0 only when \( \mathbf{q} = \mathbf{p} \), so the
+          cross-entropy is smallest when the model's beliefs match reality. For
+          example, if tomorrow is sunny, cloudy or rainy with probabilities
+          \( \mathbf{p} = (0.7, 0.2, 0.1) \) and a forecaster believes
+          \( \mathbf{q} = (0.5, 0.3, 0.2) \):
+        </p>
+        <div class="math-center">
+          $$ H(\mathbf{p}) = -(0.7 \ln 0.7 + 0.2 \ln 0.2 + 0.1 \ln 0.1) = 0.250 + 0.322 + 0.230 = 0.802, $$
+          $$ H(\mathbf{p}, \mathbf{q}) = -(0.7 \ln 0.5 + 0.2 \ln 0.3 + 0.1 \ln 0.2) = 0.485 + 0.241 + 0.161 = 0.887, $$
+        </div>
+        <p class="lead">
+          so \( \mathrm{KL} = 0.887 - 0.802 = 0.085 \) nats of avoidable
+          surprise. In classification the "true distribution" for one example is
+          the one-hot target: probability 1 on the correct class. Its entropy is
+          0 (no surprise about a certain outcome), and the cross-entropy reduces
+          to \( -\ln q_{\text{true}} \), exactly the loss of the previous
+          section. Minimizing cross-entropy is minimizing the KL divergence from
+          the targets to the model's predictions.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            True weather probabilities p (fixed, gray) against the forecaster's
+            q (blue), which you set with the sliders (they are rescaled to add
+            up to 1). The readout splits the cross-entropy into the unavoidable
+            entropy and the KL divergence.
+          </p>
+          <div class="sliders">
+            <label>sunny <span class="readout" id="keQ1v"></span><input type="range" id="keQ1" min="0.02" max="1" step="0.01" value="0.5" /></label>
+            <label>cloudy <span class="readout" id="keQ2v"></span><input type="range" id="keQ2" min="0.02" max="1" step="0.01" value="0.3" /></label>
+            <label>rainy <span class="readout" id="keQ3v"></span><input type="range" id="keQ3" min="0.02" max="1" step="0.01" value="0.2" /></label>
+          </div>
+          <div class="viz-row mid"><div id="kePlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="keOut"></span></p>
         </div>
       </section>
 
@@ -545,7 +718,7 @@
           &amp; Wojna, "Rethinking the Inception architecture for computer
           vision", CVPR (2016), label smoothing; Lin, Goyal, Girshick, He &amp;
           Dollár, "Focal loss for dense object detection", ICCV, 2980–2988
-          (2017).
+          (2017); Khapra, <i>CS7015: Deep Learning</i>, Lecture 4, "Feedforward neural networks, backpropagation", IIT Madras (2018); Prince, <i>Understanding Deep Learning</i>, MIT Press (2023), chapter 5.
         </p>
         <nav class="page-nav">
           <a href="../backprop/backprop.html">← Backpropagation</a>
@@ -564,5 +737,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="losses.js?v=20270101f"></script>
+    <script src="losses-hand.js?v=20270101f"></script>
   </body>
 </html>

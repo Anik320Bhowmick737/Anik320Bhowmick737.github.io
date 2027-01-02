@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vision Transformers | AI Notes</title>
+    <meta name="description" content="Transformers for images, built step by step: why pixels cannot be tokens, patch embeddings worked by hand, the Vision Transformer (ViT) with its class token and parameter count, what it gives up against CNNs and how DeiT trains it on less data, Swin's shifted windows and pyramid, DETR's set prediction with Hungarian matching, and the Segment Anything Model." />
+    <meta property="og:title" content="Vision Transformers: ViT, Swin, DETR and SAM | AI Beyond the Surface" />
+    <meta property="og:description" content="Cut an image into patches and watch it become a sentence: ViT, Swin, DETR and SAM with interactive figures and worked examples." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <style>
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .svgfig text { font-family: Inter, system-ui, sans-serif; }
+      canvas.pic { width: 100%; max-width: 360px; aspect-ratio: 1 / 1; display: block; border-radius: 10px; image-rendering: pixelated; }
+      canvas.strip { width: 100%; max-width: 420px; height: auto; display: block; border-radius: 8px; image-rendering: pixelated; }
+      .two-up { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; align-items: flex-start; margin-top: 10px; }
+      .two-up > figure { margin: 0; flex: 1 1 300px; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+      .two-up figcaption { font-size: 0.86rem; opacity: 0.85; text-align: center; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.data-table tr.best td { background: rgba(74, 222, 128, 0.2); font-weight: 700; }
+      table.wg { border-collapse: separate; border-spacing: 3px; font: 0.88rem ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0 auto; }
+      table.wg td { min-width: 2.2em; height: 2em; padding: 0 5px; text-align: center; border-radius: 5px; background: rgba(148, 163, 184, 0.16); }
+      table.wg td.p1 { background: rgba(56, 189, 248, 0.35); } table.wg td.p2 { background: rgba(244, 114, 182, 0.35); }
+      table.wg td.p3 { background: rgba(74, 222, 128, 0.35); } table.wg td.p4 { background: rgba(245, 158, 11, 0.35); }
+      .steppanel { font-size: 0.95rem; line-height: 1.6; padding: 12px 16px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); min-height: 5em; margin-top: 10px; }
+      .steppanel .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.86rem; }
+      .exercises details { margin: 8px 0; padding: 10px 14px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.2); }
+      .exercises summary { cursor: pointer; font-weight: 600; line-height: 1.5; }
+      .exercises details p { margin: 8px 0 0; line-height: 1.6; }
+      canvas.samc { cursor: crosshair; }
+      .masks { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 10px; }
+      .masks figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+      .masks canvas { width: 150px; height: 150px; border-radius: 8px; }
+      .masks figcaption { font-size: 0.8rem; opacity: 0.85; }
+    </style>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Vision Transformers</h2>
+      <a href="#why" class="nav">Why Not Pixels?</a>
+      <a href="#patches" class="nav">Patches Become Tokens</a>
+      <a href="#vit" class="nav">The Whole ViT</a>
+      <a href="#bias" class="nav">What ViT Gives Up</a>
+      <a href="#swin" class="nav">Swin Transformer</a>
+      <a href="#detr" class="nav">DETR: Detection</a>
+      <a href="#sam" class="nav">SAM: Segmentation</a>
+      <a href="../index.html#architectures" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#architectures">Architectures</a>
+        <span>›</span>
+        <span>Vision Transformers</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>Vision Transformers: Images as Sequences of Patches</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A transformer needs a sequence of tokens</li>
+            <li>One token per pixel: far too many</li>
+            <li>Attention cost grows with the square of the token count</li>
+            <li>Cut the image into patches instead</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The Attention &amp; Transformers chapter built a machine that turns a
+          sequence of token vectors into a sequence of context-aware vectors.
+          Nothing in it is specific to language: attention only needs a list of
+          vectors. Can an image be such a list? The obvious idea is one token per
+          pixel. A modest 224×224 photo has \( 224 \times 224 = 50{,}176 \)
+          pixels, and self-attention compares every token with every other, so
+          one head in one layer would compute \( 50{,}176^2 \approx 2.5 \) billion
+          scores. Far too many.
+        </p>
+        <p class="lead">
+          The Vision Transformer (ViT, 2020) cuts the image into square
+          <b>patches</b> instead, and makes each patch one token. With 16×16
+          patches, the 224×224 image becomes a grid of
+          \( (224/16) \times (224/16) = 14 \times 14 = 196 \) tokens, and attention
+          needs \( 196^2 = 38{,}416 \) scores per head: 65,000 times fewer. The
+          paper's title says it: "An image is worth 16×16 words".
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A 224×224 image (drawn by the page) cut into patches. Pick the patch
+            size: the readout counts tokens and attention scores per head per
+            layer.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">patch size</span>
+              <button class="pill-btn" data-pgp="1">1 (pixels)</button>
+              <button class="pill-btn" data-pgp="8">8</button>
+              <button class="pill-btn active" data-pgp="16">16</button>
+              <button class="pill-btn" data-pgp="32">32</button></span>
+          </div>
+          <div class="two-up"><figure><canvas class="pic" id="pgCan" width="448" height="448"></canvas><figcaption id="pgCap"></figcaption></figure></div>
+          <p class="viz-caption below"><span class="readout" id="pgOut"></span></p>
+        </div>
+        <p class="lead">
+          The trade-off is detail. Smaller patches give more tokens, finer detail
+          and a cost that grows fast: halving the patch size quadruples the tokens
+          and multiplies the attention scores by 16. ViT-B/16 (16-pixel patches)
+          and ViT-B/32 are the common choices; the "/16" in a model's name is its
+          patch size.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="patches" class="section has-note">
+        <h1>Patches Become Tokens</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Flatten each patch into one long vector</li>
+            <li>Multiply by a learned matrix E: the patch embedding</li>
+            <li>Same as a convolution with kernel = stride = patch size</li>
+            <li>Add a class token and position embeddings</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Each patch is a small image: 16 × 16 pixels with 3 color channels,
+          \( 16 \cdot 16 \cdot 3 = 768 \) numbers. Read them off in a fixed
+          order into one vector \( \mathbf{x}_p \in \mathbb{R}^{768} \) (this is
+          <b>flattening</b>), and multiply by a learned matrix
+          \( E \in \mathbb{R}^{768 \times D} \) to get a \( D \)-number token,
+          the <b>patch embedding</b> \( \mathbf{x}_p E \). The same \( E \) is used
+          for every patch. Applying one weight matrix to non-overlapping 16×16
+          windows is exactly a convolution with a 16×16 kernel, stride 16 and
+          \( D \) filters, which is how libraries implement it.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Press Play: the patches are read in raster order (left to right, top
+            to bottom). The highlighted patch is flattened into a strip of 768
+            numbers (the red, green and blue values of each of its 256 pixels,
+            drawn 64 numbers per row), which \( E \) turns into one token. The bottom row is
+            the growing token sequence, with the class token first.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="peRun">▶ Play</button>
+            <button class="pill-btn" id="peStep">Next patch ▶</button>
+            <button class="pill-btn" id="peReset">↺ Reset</button>
+          </div>
+          <div class="two-up">
+            <figure><canvas class="pic" id="peImg" width="448" height="448"></canvas><figcaption>the image, 14 × 14 patches</figcaption></figure>
+            <figure><canvas class="strip" id="peStrip" width="420" height="360"></canvas><figcaption>patch → 768 numbers → × E → token</figcaption></figure>
+          </div>
+          <canvas class="strip" id="peSeq" width="900" height="76" style="max-width: 900px; margin: 10px auto 0"></canvas>
+          <p class="viz-caption below"><span class="readout" id="peOut"></span></p>
+        </div>
+        <p class="lead">
+          <b>By hand, at toy size.</b> A 4×4 grayscale image cut into 2×2 patches
+          gives 4 patches of 4 numbers each (colors mark the patches). With an
+          embedding size \( D = 2 \), the matrix \( E \) is 4×2, and each token is
+          the patch's row vector times \( E \):
+        </p>
+        <div class="viz-box">
+          <div class="two-up" id="tyPatch"></div>
+          <div class="table-wrap" id="tyTab"></div>
+        </div>
+        <p class="lead">
+          Two more ingredients turn the patch tokens into the transformer's input.
+          A learned <b>class token</b> \( \mathbf{x}_{\text{cls}} \), which is not
+          a patch at all, is put in front of the sequence; after the encoder, its
+          output vector (which has attended to every patch) is what the classifier
+          reads. And since attention ignores order (the Attention chapter), a
+          learned <b>position embedding</b> is added to every token, one vector per
+          position. Altogether,
+        </p>
+        <div class="math-center">
+          $$ \mathbf{z}_0 = \big[\, \mathbf{x}_{\text{cls}};\ \mathbf{x}_p^{1} E;\ \mathbf{x}_p^{2} E;\ \dots;\ \mathbf{x}_p^{N} E \,\big] + E_{\text{pos}}, \qquad E_{\text{pos}} \in \mathbb{R}^{(N + 1) \times D} , $$
+        </div>
+        <p class="lead">
+          with \( N = 196 \) patches, so \( N + 1 = 197 \) tokens. The position
+          embeddings are plain 1D: positions 0 to 196, not (row, column). The ViT
+          paper found that 2D-aware versions did not help, and when it plotted the
+          learned embeddings, nearby patches had learned similar embeddings and
+          patches in the same row or column shared structure: the 2D layout was
+          learned from data.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="vit" class="section has-note">
+        <h1>The Whole ViT</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Patches → tokens → a standard transformer encoder</li>
+            <li>The class token's output feeds a small classifier</li>
+            <li>ViT-Base: 12 blocks, D = 768, 86M parameters</li>
+            <li>Nothing image-specific after the first layer</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          After the embedding, ViT is the encoder of the Attention chapter,
+          unchanged: \( L \) blocks, each with multi-head self-attention and an MLP,
+          each wrapped in a residual connection with pre-norm layer
+          normalization. The class token's final vector goes through one last
+          layer norm and a linear layer to the class scores, and a softmax gives
+          the probabilities (the Losses chapter).
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            ViT from image to class, drawn for a 3×3 grid of patches to keep it
+            readable. Each stage is labeled with its shape for ViT-B/16 on a
+            224×224 image.
+          </p>
+          <svg class="svgfig" id="vtSvg" viewBox="0 0 760 380" style="max-width: 800px"></svg>
+        </div>
+        <p class="lead">
+          <b>Counting the parameters of ViT-B/16</b>, with \( D = 768 \), 12
+          blocks, MLP width \( 4D = 3{,}072 \) and 1,000 classes:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>part</th><th>computation</th><th>parameters</th></tr></thead>
+            <tbody id="vtTab"></tbody>
+          </table>
+        </div>
+        <p class="lead">
+          About 86 million, the published figure. Almost all of it is in the 12
+          encoder blocks, each \( 12D^2 + 13D \) parameters, exactly as in the
+          Attention chapter's count. The paper's three sizes:
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>model</th><th>blocks L</th><th>width D</th><th>MLP size</th><th>heads</th><th>parameters</th></tr></thead>
+            <tbody>
+              <tr><td>ViT-Base</td><td class="mono">12</td><td class="mono">768</td><td class="mono">3,072</td><td class="mono">12</td><td class="mono">86M</td></tr>
+              <tr><td>ViT-Large</td><td class="mono">24</td><td class="mono">1,024</td><td class="mono">4,096</td><td class="mono">16</td><td class="mono">307M</td></tr>
+              <tr><td>ViT-Huge</td><td class="mono">32</td><td class="mono">1,280</td><td class="mono">5,120</td><td class="mono">16</td><td class="mono">632M</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="exercises">
+          <details><summary>Check yourself: how many tokens does ViT-L/14 see on a 224×224 image?</summary>
+            <p>\( 224/14 = 16 \) patches per side, so \( 16 \times 16 = 256 \) patches plus the class token: <b>257</b> tokens. Each patch holds \( 14 \cdot 14 \cdot 3 = 588 \) numbers.</p></details>
+          <details><summary>ViT-B/16 is fine-tuned on 384×384 images. How many tokens, and what happens to the position embeddings?</summary>
+            <p>\( 384/16 = 24 \) per side: 576 patches + 1 = <b>577</b> tokens, but only 197 position embeddings were learned. The paper rearranges the 196 patch embeddings into their 14×14 grid and resizes it to 24×24 by 2D interpolation, the one place where ViT is told the image is two-dimensional.</p></details>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="bias" class="section has-note">
+        <h1>What ViT Gives Up, and How DeiT Gets It Back</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>CNNs build in locality and translation equivariance</li>
+            <li>ViT attends globally from the first layer</li>
+            <li>It must learn from data what CNNs assume</li>
+            <li>Big data or strong training recipes close the gap</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          A convolution assumes two things about images before seeing any: nearby
+          pixels matter most (<b>locality</b>: each output looks at a small
+          window), and a pattern means the same thing wherever it appears
+          (<b>translation equivariance</b>: the same kernel slides everywhere).
+          These built-in assumptions are called <b>inductive biases</b> (the
+          Convolution Basics chapter). ViT keeps almost none of them. Only the
+          patch cutting is local; from the first block on, every patch can attend
+          to every other patch anywhere in the image, and nothing tells it that
+          neighbors are special.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Which patches can influence the center patch after each layer. In a
+            CNN with 3×3 kernels the reachable region grows by one patch in each
+            direction per layer (the receptive field of the Convolution Basics
+            chapter); in ViT a single attention layer already reaches the whole
+            image. Step through the layers.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="rfPrev">◀ Layer</button>
+            <button class="pill-btn" id="rfNext">Layer ▶</button>
+          </div>
+          <svg class="svgfig" id="rfSvg" viewBox="0 0 760 330" style="max-width: 800px"></svg>
+        </div>
+        <p class="lead">
+          Freedom has a price. Trained on ImageNet's 1.3 million images alone, the
+          original ViT came out a few percentage points less accurate than
+          ResNets of similar size: without the built-in assumptions, it had to
+          learn them from data, and 1.3 million images were not enough. Pretrained
+          on the much larger ImageNet-21k (14 million images) or Google's internal
+          JFT-300M (300 million), it matched and then beat the best CNNs, reaching
+          88.55% accuracy on ImageNet. The paper also measured, for each head, the
+          average image distance between a patch and the patches it attends to.
+          Some heads attend far away already in the lowest layers; others stay
+          local, behaving like convolutions that the model chose to learn.
+        </p>
+        <p class="lead">
+          <b>DeiT</b> (2021) showed that the data problem is partly a training
+          problem. It trained ViT on ImageNet-1k alone, on a single 8-GPU
+          machine in under three days, by using heavy data augmentation and
+          regularization, and by <b>distillation</b>: an extra "distillation
+          token", next to the class token, is trained to match the predictions
+          of a CNN teacher, so the transformer absorbs some of the CNN's
+          assumptions through its outputs. Later designs, like Swin in the next
+          section, put locality back into the architecture itself.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="swin" class="section has-note">
+        <h1>Swin Transformer: Windows, Shifts and a Pyramid</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Attend only within small windows: cost linear in image size</li>
+            <li>Shift the windows every other layer so information crosses</li>
+            <li>Merge patches between stages: a CNN-like pyramid</li>
+            <li>Good for detection and segmentation, not just classification</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          ViT has two problems for dense tasks like detection, where images are
+          large and details small. Its attention cost is quadratic in the number
+          of patches, and it works at a single scale (every layer sees the same
+          16-pixel patches). The <b>Swin Transformer</b> (2021, "shifted
+          windows") fixes both with ideas borrowed from CNNs. It starts from
+          small 4×4 patches (\( 4 \cdot 4 \cdot 3 = 48 \) numbers each, embedded to
+          \( C \) channels) and lets each patch attend only to the patches in its
+          own <b>window</b> of \( M \times M \) patches (\( M = 7 \) by default).
+        </p>
+        <p class="lead">
+          The cost, for a feature map of \( h \times w \) patches with
+          \( C \) channels, following the paper's count:
+        </p>
+        <div class="math-center">
+          $$ \Omega(\text{global}) = 4hwC^2 + 2(hw)^2 C, \qquad \Omega(\text{windowed}) = 4hwC^2 + 2M^2\, hw\, C . $$
+        </div>
+        <p class="lead">
+          The \( 4hwC^2 \) is the projections (queries, keys, values and output),
+          the same in both. The attention term drops from \( (hw)^2 \) to
+          \( M^2 \cdot hw \), because each of the \( hw \) patches now compares
+          itself with only \( M^2 \) others: linear in the image size. For a
+          224×224 image with 4×4 patches, \( h = w = 56 \), and with \( C = 96 \):
+          the global version costs about 2.0 billion multiply-adds, the windowed
+          one about 145 million, 14 times less, and the gap widens with larger
+          images.
+        </p>
+        <p class="lead">
+          Windows alone would cut the image into isolated pieces. So every other
+          layer <b>shifts</b> the window grid by \( M/2 \) patches in both
+          directions: patches that sat in different windows now share one, and
+          over a few layers information spreads across the whole image.
+          Between stages, <b>patch merging</b> concatenates each 2×2 group of
+          neighboring patches (\( 4C \) numbers) and maps them linearly to
+          \( 2C \): the resolution halves and the channels double, exactly like a
+          stride-2 convolution stage in a ResNet. Swin-T runs four stages at
+          56×56, 28×28, 14×14 and 7×7 patches with \( C = 96, 192, 384, 768 \),
+          giving the multi-scale feature maps that detectors and segmenters
+          expect.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            An 8×8 grid of patches with 4×4 windows (M = 4, as in the paper's own
+            illustration). Click any patch: it lights up the patches it can attend
+            to in a regular layer, then in the next (shifted) layer. The colors
+            are windows.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">layer</span>
+              <button class="pill-btn active" data-swl="0">l: regular windows</button>
+              <button class="pill-btn" data-swl="1">l + 1: shifted windows</button>
+              <button class="pill-btn" data-swl="2">after both</button></span>
+          </div>
+          <svg class="svgfig" id="swSvg" viewBox="0 0 760 360" style="max-width: 800px"></svg>
+          <p class="viz-caption below"><span class="readout" id="swOut"></span></p>
+        </div>
+        <p class="lead">
+          Shifting makes windows at the border ragged (some smaller than
+          \( M \times M \)). Swin handles this with a <b>cyclic shift</b>: it rolls
+          the whole feature map by \( M/2 \) patches so that the pieces wrap
+          around into full-size windows, and uses an attention mask so that
+          patches which only ended up together by wrapping cannot attend to each
+          other. The window count stays the same, so the cost does too.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="detr" class="section has-note">
+        <h1>DETR: Detection as Set Prediction</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Output a set of (class, box) pairs directly</li>
+            <li>100 learned object queries, each may find one object</li>
+            <li>Unused queries predict "no object" (∅)</li>
+            <li>Training matches predictions to objects: Hungarian algorithm</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Object detection asks for every object in an image: a class and a box
+          (center, width, height) for each. Classic detectors propose thousands of
+          candidate boxes, score them, and then remove duplicates with hand-tuned
+          rules. <b>DETR</b> (DEtection TRansformer, 2020) predicts the set of
+          objects in one go. A CNN backbone (ResNet-50) turns the image into a
+          feature map 32 times smaller than the image in each direction, with 2,048
+          channels; a 1×1 convolution reduces it to \( d = 256 \); those feature
+          vectors, with position encodings, go through a transformer encoder. The
+          decoder takes \( N = 100 \) learned vectors called <b>object
+          queries</b>. Each query cross-attends to the encoded image, and a small
+          network turns each query's output into a class (including a special
+          "no object" class ∅) and a box.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">DETR from image to detections.</p>
+          <svg class="svgfig" id="dtSvg" viewBox="0 0 760 240" style="max-width: 800px"></svg>
+        </div>
+        <p class="lead">
+          <b>Training needs a matching.</b> The image has, say, 2 objects, and the
+          model makes 100 predictions in no particular order. Which prediction
+          should be compared with which object? DETR scores every (object,
+          prediction) pair with a matching cost, low when the prediction gives the
+          object's class a high probability and its box lies close to the object's
+          box, and picks the one-to-one assignment with the smallest total cost.
+          Finding it is a classic problem, solved by the <b>Hungarian
+          algorithm</b>. Every prediction left unmatched is trained to say ∅. The
+          loss then compares each object with its matched prediction, so each
+          object is claimed by exactly one query, and duplicates are punished by
+          training instead of removed by rules.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Matching by hand: 2 objects (cat, dog) and 4 predictions. The cost of
+            a pair is −P(the object's class) + the box distance (numbers made up
+            for the example). Press Try all assignments: every way to give the two
+            objects two different predictions is scored, and the cheapest wins.
+          </p>
+          <div class="ctrl-row"><button class="pill-btn" id="hgRun">▶ Try all assignments</button></div>
+          <div class="table-wrap" id="hgCost"></div>
+          <div class="table-wrap" id="hgList"></div>
+          <p class="viz-caption below"><span class="readout" id="hgOut"></span></p>
+        </div>
+        <p class="lead">
+          Enumerating is fine for 2 objects and 4 predictions (12 assignments),
+          but with 100 predictions and 20 objects there are astronomically many;
+          the Hungarian algorithm finds the best one in polynomial time, about
+          \( N^3 \) steps. DETR-R50 has 41 million parameters (23.5M in the
+          ResNet, 17.8M in the transformer) and matched a well-tuned Faster R-CNN
+          on the COCO benchmark, with a much simpler pipeline; it was better on
+          large objects and worse on small ones, and slow to train (hundreds of
+          epochs).
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="sam" class="section has-note">
+        <h1>SAM: Segment Anything</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Segmentation from a prompt: a click, a box, a rough mask</li>
+            <li>Heavy ViT image encoder, run once per image</li>
+            <li>Light prompt encoder and mask decoder, ~50 ms per prompt</li>
+            <li>Several masks per click to handle ambiguity</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Segmentation</b> marks exactly which pixels belong to an object (a
+          mask), not just a box. The <b>Segment Anything Model</b> (SAM, 2023)
+          turns it into a promptable task: give it a point, a box or a rough mask,
+          and it returns a mask for whatever the prompt refers to, for objects and
+          images it was never specifically trained on. It has three parts:
+        </p>
+        <ul class="lead">
+          <li>An <b>image encoder</b>: a large ViT, pretrained as a masked
+            autoencoder (the image is partly hidden and the model learns to fill
+            it in), which turns a 1024×1024 image into a 64×64 grid of 256-number
+            embeddings. It is the expensive part and runs once per image.</li>
+          <li>A <b>prompt encoder</b> that turns clicks and boxes into tokens (with
+            positional encodings of their coordinates).</li>
+          <li>A light <b>mask decoder</b>: a small transformer in which the prompt
+            tokens and the image embedding attend to each other, then upsampling
+            to a full-resolution mask. It takes about 50 milliseconds, even in a
+            web browser, so a person can click and see masks interactively.</li>
+        </ul>
+        <p class="lead">
+          One click is often <b>ambiguous</b>: a point on a window could mean the
+          pane, the window or the whole house. Instead of averaging the
+          possibilities into a blurry mask, SAM outputs three masks (for a
+          subpart, a part and a whole object) together with its own estimate of
+          each mask's quality, and the user, or the program, picks.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The idea of the interface, on a scene drawn by the page (no model runs
+            here; the regions are built into the drawing). Click anywhere: the
+            panels below show the nested masks a click there could mean, from the
+            smallest region to the largest.
+          </p>
+          <div class="two-up"><figure><canvas class="pic samc" id="samCan" width="448" height="448"></canvas><figcaption>click a point</figcaption></figure></div>
+          <div class="masks" id="samMasks"></div>
+          <p class="viz-caption below"><span class="readout" id="samOut"></span></p>
+        </div>
+        <p class="lead">
+          The other half of SAM is data. No dataset had masks on the scale needed,
+          so the authors built one with the model in the loop: annotators first
+          corrected SAM's masks, then SAM proposed masks that annotators only
+          completed, and finally SAM labeled images fully automatically. The
+          result, SA-1B, has 1.1 billion masks on 11 million images, about 400
+          times more masks than any earlier segmentation dataset.
+        </p>
+        <p class="takeaway">
+          A vision transformer treats an image as a sentence of patches. Cutting
+          a 224×224 image into 16×16 patches gives 196 tokens instead of 50,176
+          pixels; each patch is flattened and multiplied by a learned matrix (a
+          convolution with stride equal to its size), a class token and position
+          embeddings are added, and a standard transformer encoder does the rest,
+          86 million parameters for ViT-Base. Without a CNN's built-in locality,
+          ViT needs either very large datasets or a strong training recipe
+          (DeiT's augmentation and distillation). Swin restores locality with
+          windowed attention, shifts the windows to let information cross, and
+          merges patches into a pyramid, making attention linear in image size.
+          DETR detects objects as a set, using object queries and Hungarian
+          matching instead of hand-tuned duplicate removal, and SAM segments
+          whatever a prompt points at, with a heavy encoder run once per image and
+          a light decoder answering each click.
+        </p>
+        <p class="refs">
+          <b>References:</b> Dosovitskiy et al., "An image is worth 16x16 words:
+          Transformers for image recognition at scale", ICLR (2021),
+          arXiv:2010.11929; Touvron et al., "Training data-efficient image
+          transformers &amp; distillation through attention" (DeiT), ICML (2021),
+          arXiv:2012.12877; Liu et al., "Swin Transformer: Hierarchical vision
+          transformer using shifted windows", ICCV (2021), arXiv:2103.14030;
+          Carion et al., "End-to-end object detection with transformers" (DETR),
+          ECCV (2020), arXiv:2005.12872; Kuhn, "The Hungarian method for the
+          assignment problem", <i>Naval Research Logistics Quarterly</i> 2,
+          83–97 (1955); Kirillov et al., "Segment anything", ICCV (2023),
+          arXiv:2304.02643; He et al., "Masked autoencoders are scalable vision
+          learners", CVPR (2022); Prince, <i>Understanding Deep Learning</i>, MIT
+          Press (2023), section 12.10; Bishop &amp; Bishop, <i>Deep Learning:
+          Foundations and Concepts</i> (2024), section 12.4.1.
+        </p>
+        <nav class="page-nav">
+          <a href="../attention/attention.html">← Attention &amp; Transformers</a>
+          <a href="../index.html#architectures">Deep Learning: Architectures →</a>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="vit.js?v=20270101f"></script>
+  </body>
+</html>

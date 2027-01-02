@@ -50,6 +50,15 @@
       .viz-row.short > div { min-height: 320px; }
       .data-table td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
       .data-table td.win { font-weight: 700; color: #22c55e; }
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .svgfig text { font-family: Inter, system-ui, sans-serif; }
+      .sliders { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center; }
+      .sliders label { min-width: 150px; }
+      td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      table.data-table tr.now td { background: rgba(245, 158, 11, 0.22); }
+      table.data-table tr.later td { opacity: 0.3; }
+      table.data-table td.rel { color: #4ade80; font-weight: 700; }
+      .viz-row.mid > div { min-height: 340px; }
     </style>
   </head>
 
@@ -112,6 +121,16 @@
           collection of 24 short documents on four topics, with a few long ones
           added on purpose.
         </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The two halves of a search engine. Offline (top), every document is
+            tokenized and added to the inverted index, once. Online (bottom), a
+            query is tokenized the same way, only its terms' postings lists are
+            read, the documents on them are scored, and the top ones are
+            returned.
+          </p>
+          <svg class="svgfig" id="irPipe" viewBox="0 0 760 250" style="max-width: 800px"></svg>
+        </div>
       </section>
 
       <!-- ===================================================== -->
@@ -150,6 +169,26 @@
           are lowercased, stop words are removed, and a light stemmer strips a
           plural -s, as in the Text Processing chapter.)
         </p>
+        <p class="lead">
+          Here is the merge on two real postings lists, for the query
+          <i>Brutus AND Calpurnia</i> over Shakespeare's plays: Brutus appears in
+          plays 1, 2, 4, 11, 31, 45, 173 and 174; Calpurnia in 2, 31, 54 and 101.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Two pointers walk the sorted lists. If the IDs are equal, it is a
+            match (green) and both pointers move; otherwise the pointer at the
+            smaller ID moves, because that ID cannot appear later in the other
+            list.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="mgPlay">▶ Play</button>
+            <button class="pill-btn" id="mgStep">Next comparison ▶</button>
+            <button class="pill-btn" id="mgReset">↺ Reset</button>
+          </div>
+          <svg class="svgfig" id="mgSvg" viewBox="0 0 760 200" style="max-width: 800px"></svg>
+          <p class="viz-caption below"><span class="readout" id="mgOut"></span></p>
+        </div>
         <div class="viz-box">
           <p class="viz-caption">
             The inverted index of the collection: each term with its postings,
@@ -236,6 +275,27 @@
           cheap: each document's score is a sum over the query's terms, read
           straight off the postings lists.
         </p>
+        <p class="lead">
+          <b>BM25 by hand.</b> A collection of \( N = 1{,}000 \) documents of
+          average length 100 terms. The query is <i>fog landing</i>; "fog" is in
+          20 documents and "landing" in 100. Three candidates: A, 100 terms long,
+          says fog twice and landing once; B, 300 terms long, says fog six times
+          and never landing; C, 50 terms long, says fog once and landing twice.
+          Raw counts favor B (six fogs). What does BM25 say?
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Every piece of the score, computed with the sliders' k₁ and b. The
+            idf values (top) are the same for every document; the "length factor" is
+            \( k_1(1 - b + b\,|d|/\mathrm{avgdl}) \).
+          </p>
+          <div class="sliders">
+            <label>k₁ <span class="readout" id="bhKv"></span><input type="range" id="bhK" min="0" max="3" step="0.1" value="1.2" /></label>
+            <label>b <span class="readout" id="bhBv"></span><input type="range" id="bhB" min="0" max="1" step="0.05" value="0.75" /></label>
+          </div>
+          <div class="table-wrap" id="bhTab"></div>
+          <p class="viz-caption below"><span class="readout" id="bhOut"></span></p>
+        </div>
         <div class="viz-box">
           <p class="viz-caption">
             Left: the weight of one term against how often it occurs, for an
@@ -335,6 +395,28 @@
             Dividing by the DCG of the best possible ordering gives a number
             between 0 and 1.</li>
         </ul>
+        <p class="lead">
+          <b>A ranking judged by hand.</b> A ranker returns ten documents for a
+          query; a person marks which are relevant. There are 6 relevant
+          documents in the whole collection, and this list finds 5 of them.
+          Walk down the list: after each rank, precision is
+          (relevant so far) / (rank) and recall is (relevant so far) / 6.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Step down the ranking. The table fills in precision and recall;
+            the chart traces them as a precision–recall curve. Average precision
+            averages the precision at each relevant document, counting the one
+            never found as 0.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="evPlay">▶ Walk down</button>
+            <button class="pill-btn" id="evStep">Next rank ▶</button>
+            <button class="pill-btn" id="evReset">↺ Reset</button>
+          </div>
+          <div class="viz-row mid"><div id="evTab" style="min-height: 0"></div><div id="evPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="evOut"></span></p>
+        </div>
         <p class="lead">
           One honest caveat. On a collection this small and clean, the tf-idf
           cosine and BM25 come out close, and which one wins depends on the
@@ -439,5 +521,6 @@
 
     <script src="../../js/article.js?v=20270101f"></script>
     <script src="retrieval.js?v=20270101f"></script>
+    <script src="retrieval-hand.js?v=20270101f"></script>
   </body>
 </html>

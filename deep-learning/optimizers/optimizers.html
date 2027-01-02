@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Optimizers | AI Notes</title>
+    <meta name="description" content="Optimizers for deep networks from first principles: what changes when the loss has millions of parameters and noisy mini-batch gradients, Nesterov momentum and why looking ahead helps, Adam's bias correction derived, why AdamW decouples weight decay, gradient clipping, and newer optimizers, with six optimizers training the same network live in the browser." />
+    <meta property="og:title" content="Optimizers: Nesterov, Adam, AdamW and Training Real Networks | AI Beyond the Surface" />
+    <meta property="og:description" content="Watch SGD, momentum, Nesterov, RMSProp, Adam and AdamW train the same spiral classifier side by side, and see why Adam needs its bias correction." />
+    <meta property="og:type" content="article" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../../css/article.css?v=20270101f" />
+    <link rel="stylesheet" href="../../css/theme.css?v=20270101f" />
+    <script src="../../js/theme.js?v=20270101f"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      window.MathJax = {
+        tex: { inlineMath: [["$", "$"], ["\\(", "\\)"]], displayMath: [["$$", "$$"]] },
+        svg: { fontCache: "global" },
+        startup: { pageReady: () => MathJax.startup.defaultPageReady() },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+    <style>
+      .viz-row.mid > div { min-height: 400px; }
+      .viz-row.two { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }
+      .viz-row.two > div { min-height: 380px; }
+      @media (max-width: 800px) { .viz-row.two { grid-template-columns: 1fr; } .viz-row.two > div, .viz-row.mid > div { min-height: 320px; } }
+      .svgfig { width: 100%; height: auto; display: block; margin: 10px auto 0; }
+      .svgfig text { font-family: Inter, system-ui, sans-serif; }
+      .steppanel { font-size: 0.95rem; line-height: 1.6; padding: 12px 16px; border-radius: 10px; background: rgba(148, 163, 184, 0.08); min-height: 7em; margin-top: 10px; }
+      .steppanel .mono, td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; }
+      .steppanel h4 { margin: 0 0 6px; font-size: 1rem; }
+      table.data-table tr.now td { background: rgba(245, 158, 11, 0.22); }
+      table.data-table tr.later td { opacity: 0.25; }
+    </style>
+  </head>
+
+  <body>
+    <aside class="sidebar">
+      <button id="toggleSidebar" class="toggle-btn">
+        <i data-lucide="menu"></i>
+      </button>
+      <h2>Optimizers</h2>
+      <a href="#why" class="nav">What Changes in Deep Nets</a>
+      <a href="#nesterov" class="nav">Nesterov Momentum</a>
+      <a href="#adam" class="nav">Inside Adam</a>
+      <a href="#adamw" class="nav">AdamW</a>
+      <a href="#race" class="nav">The Race</a>
+      <a href="#beyond" class="nav">Clipping &amp; Beyond</a>
+      <a href="../index.html#training" class="nav back-link">← All Deep Learning</a>
+    </aside>
+
+    <main class="content">
+      <div class="breadcrumb">
+        <a href="../../index.html">Home</a>
+        <span>›</span>
+        <a href="../index.html">Deep Learning</a>
+        <span>›</span>
+        <a href="../index.html#training">Training &amp; Optimization</a>
+        <span>›</span>
+        <span>Optimizers</span>
+      </div>
+
+      <!-- ===================================================== -->
+      <section id="why" class="section has-note">
+        <h1>Optimizers: Nesterov, Adam, AdamW and Training Real Networks</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Gradients come from mini-batches: noisy</li>
+            <li>Millions of parameters on very different scales</li>
+            <li>Saddles and flat plateaus, rarely bad minima</li>
+            <li>Every optimizer is a rule: gradient in, step out</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The <a href="../../foundations/optimization/optimization.html">Optimization</a>
+          chapter built gradient descent, momentum, stochastic gradients and the
+          adaptive methods on small two-dimensional problems. This chapter is
+          about what happens when the same ideas meet a deep network, and about
+          the details that make the standard choices work. Notation: the
+          parameters (all weights and biases) are one long vector
+          \( \boldsymbol{\theta} \); the loss is \( L(\boldsymbol{\theta}) \);
+          at step \( t \) the optimizer receives a gradient
+          \( \mathbf{g}_t \) and the <b>learning rate</b> \( \eta \) scales the
+          step it takes.
+        </p>
+        <p class="lead">
+          Three things change. First, \( \mathbf{g}_t \) is computed on a
+          <b>mini-batch</b> of a few dozen or a few thousand examples, not the
+          whole dataset, so it is the true gradient plus noise; the smaller the
+          batch, the larger the noise. Second, there are millions or billions of
+          parameters, and their gradients differ wildly in size from layer to
+          layer and from a common word's embedding to a rare one's; a single
+          \( \eta \) cannot suit them all. Third, the loss surface in so many
+          dimensions has few bad local minima but many <b>saddle points</b>
+          (uphill in some directions, downhill in others) and long flat
+          stretches, so what matters most is moving quickly through flat and
+          badly scaled regions. Momentum addresses the flat stretches and the
+          noise; per-parameter scaling (RMSProp, Adam) addresses the differing
+          sizes. One more practical constraint: every extra number an optimizer
+          keeps per parameter costs memory. Adam keeps two, so for a model with
+          7 billion parameters in 32-bit floats its state alone is 56 GB.
+        </p>
+        <p class="lead">
+          The first two are easiest to see on a model with a single parameter.
+          Take the model \( y = \sin(w x) \), one weight \( w \), and 24
+          training points generated with \( w = 2 \) plus a little noise. The
+          loss over all 24 points, \( L(w) = \frac{1}{24}\sum_{i=1}^{24} (\sin(w x_i) - y_i)^2 \),
+          is the thick curve in the figure. It has its lowest point, the
+          <b>global minimum</b>, near \( w = 2 \), and a second dip near
+          \( w = 4.3 \), a <b>local minimum</b>: lower than its neighbors but
+          not the lowest. Full-batch gradient descent started at
+          \( w = 3.5 \) rolls into the local dip and stays there, because the
+          slope there is zero.
+        </p>
+        <p class="lead">
+          A <b>mini-batch</b> of 3 points has its own loss,
+          \( L_B(w) = \frac{1}{3}\sum_{i \in B} (\sin(w x_i) - y_i)^2 \), a
+          different curve for every batch. On average over all possible batches
+          it equals \( L \), but any single one can slope the other way.
+          Stochastic gradient descent steps downhill on whichever batch curve
+          it drew, so now and then it steps uphill on the true loss, and that
+          noise can carry it out of a poor dip.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Thick line: the full loss \( L(w) \). Dashed line: the loss of the
+            current mini-batch of 3 points. Each press of "One SGD step" draws a
+            new batch, shows its curve, and moves \( w \) downhill on
+            <i>that</i> curve (η = 0.2). Orange steps went uphill on the full
+            loss. Compare with 80 steps of full-batch gradient descent.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="mbStep">One SGD step</button>
+            <button class="pill-btn" id="mbRun">▶ 80 SGD steps</button>
+            <button class="pill-btn" id="mbGD">▶ 80 full-batch steps</button>
+            <button class="pill-btn" id="mbReset">↺ Reset</button>
+          </div>
+          <div class="viz-row mid"><div id="mbPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="mbOut"></span></p>
+        </div>
+        <p class="lead">
+          In many dimensions the bigger obstacle is the <b>saddle point</b>: a
+          place where the gradient is zero but the surface curves up in some
+          directions and down in others, like a mountain pass. The simplest
+          example is \( f(\theta_1, \theta_2) = \theta_1^2 - \theta_2^2 \):
+          at the origin both partial derivatives,
+          \( \partial f/\partial \theta_1 = 2\theta_1 \) and
+          \( \partial f/\partial \theta_2 = -2\theta_2 \), are 0, yet moving
+          along \( \theta_2 \) goes downhill. Gradient descent that starts
+          almost exactly on the ridge line \( \theta_2 = 0 \) first slides
+          into the pass, where the gradient is tiny, and sits there for many
+          steps before the small \( \theta_2 \) component grows enough to
+          carry it off. On a loss curve that looks like a plateau: training
+          seems to have stopped, then suddenly resumes.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: the surface \( \theta_1^2 - \theta_2^2 \) (drag to rotate)
+            with the gradient-descent path from \( (1.5, \delta) \),
+            η = 0.1. Right: the loss along the way. The smaller the starting
+            offset δ from the ridge, the longer the plateau; with noise added
+            (as in SGD), the escape comes much sooner.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">start offset δ</span>
+              <button class="pill-btn" data-sdd="0.01">0.01</button>
+              <button class="pill-btn active" data-sdd="0.0001">0.0001</button>
+              <button class="pill-btn" data-sdd="0.000001">0.000001</button></span>
+            <span class="pill-group"><span class="lbl">noise</span>
+              <button class="pill-btn active" data-sdn="0">none (GD)</button>
+              <button class="pill-btn" data-sdn="0.05">SGD-like</button></span>
+            <button class="pill-btn" id="sdRun">▶ Run</button>
+          </div>
+          <div class="viz-row two"><div id="sdSurf"></div><div id="sdLoss"></div></div>
+          <p class="viz-caption below"><span class="readout" id="sdOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="nesterov" class="section has-note">
+        <h1>Nesterov Momentum: Look Before You Step</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Momentum: keep a running velocity of past steps</li>
+            <li>Nesterov: measure the gradient at the look-ahead point</li>
+            <li>It brakes before overshooting a valley wall</li>
+            <li>Same cost per step as plain momentum</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Heavy-ball momentum</b> keeps a velocity \( \mathbf{v} \), a running
+          sum of past steps that decays by a factor \( \beta \) (typically 0.9)
+          each step:
+        </p>
+        <div class="math-center">
+          $$ \mathbf{v}_{t+1} = \beta\,\mathbf{v}_t - \eta\,\nabla L(\boldsymbol{\theta}_t), \qquad \boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t + \mathbf{v}_{t+1} . $$
+        </div>
+        <p class="lead">
+          The weakness is timing. The step is going to include \( \beta\mathbf{v}_t \)
+          whatever the gradient says, yet the gradient is measured at the current
+          point \( \boldsymbol{\theta}_t \), not where that momentum will carry us.
+          <b>Nesterov's accelerated gradient</b> (1983, brought to deep learning
+          in 2013) measures it at the look-ahead point
+          \( \boldsymbol{\theta}_t + \beta\mathbf{v}_t \):
+        </p>
+        <div class="math-center">
+          $$ \mathbf{v}_{t+1} = \beta\,\mathbf{v}_t - \eta\,\nabla L(\boldsymbol{\theta}_t + \beta\,\mathbf{v}_t), \qquad \boldsymbol{\theta}_{t+1} = \boldsymbol{\theta}_t + \mathbf{v}_{t+1} . $$
+        </div>
+        <p class="lead">
+          If the momentum is about to carry the parameters up the far wall of a
+          valley, the gradient at the look-ahead point already points back, and
+          the step is reduced before the overshoot instead of after it. Libraries
+          implement an equivalent form that needs the gradient only at the
+          current parameters: with a velocity \( \mathbf{m} \) that accumulates
+          gradients, \( \mathbf{m} \leftarrow \beta\mathbf{m} + \mathbf{g}_t \)
+          and \( \boldsymbol{\theta} \leftarrow \boldsymbol{\theta} - \eta(\mathbf{g}_t + \beta\mathbf{m}) \),
+          which is the same algorithm written at shifted points.
+        </p>
+        <p class="lead">
+          One step with real numbers shows the difference. Use the valley of
+          the figure below, \( L(\boldsymbol{\theta}) = \tfrac{1}{2}(\theta_1^2 + 25\,\theta_2^2) \),
+          whose gradient is \( \nabla L = (\theta_1,\ 25\,\theta_2) \),
+          with \( \eta = 0.035 \) and \( \beta = 0.9 \). Suppose that at step
+          \( t \) the parameters are \( \boldsymbol{\theta}_t = (-3, 0.5) \),
+          a little above the valley floor, and the velocity is
+          \( \mathbf{v}_t = (0.3, -0.6) \): moving right and down, toward the
+          floor.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            One step of each method, drawn to scale. Step through: the momentum
+            part \( \beta\mathbf{v}_t \) is the same for both; what differs is
+            where the gradient is measured.
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="nsPrev">◀ Back</button>
+            <button class="pill-btn" id="nsNext">Next ▶</button>
+          </div>
+          <svg class="svgfig" id="nsSvg" viewBox="0 0 640 330" style="max-width: 680px"></svg>
+          <div class="steppanel" id="nsPanel"></div>
+        </div>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A narrow valley, 25 times steeper across than along. Both methods
+            start at the open circle with the same learning rate η and momentum
+            β = 0.9. Nothing moves until you press Run.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">η</span>
+              <button class="pill-btn" data-nlr="0.02">0.02</button>
+              <button class="pill-btn active" data-nlr="0.035">0.035</button></span>
+            <button class="pill-btn" id="nRun">▶ Run both</button>
+          </div>
+          <div class="viz-row mid"><div id="nPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="nOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="adam" class="section has-note">
+        <h1>Inside Adam: Two Averages and a Correction</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>m: average gradient (direction and momentum)</li>
+            <li>v: average squared gradient (typical size)</li>
+            <li>Both start at 0, so both start too small</li>
+            <li>Uncorrected, early steps are several times too large</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          First, why a per-parameter step size at all? When the loss is much
+          steeper along one parameter than another, a single learning rate
+          \( \eta \) cannot suit both: small enough to be stable along the
+          steep direction is far too small along the flat one. One blunt fix is
+          to throw the gradient's size away and keep only its sign, stepping
+          \( \eta \) along each coordinate. That makes equal progress in every
+          direction, but with nothing to shrink the steps it ends up bouncing
+          around the minimum. Adam keeps the idea of dividing by the gradient's
+          size, but measures that size as a running average, and adds momentum.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            A bowl 50 times steeper along θ₂ than along θ₁, 60 steps from the
+            same start. Pick a method: gradient descent with a small or a large
+            learning rate, sign steps, or Adam.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">method</span>
+              <button class="pill-btn active" data-adm="gdS">GD, small η</button>
+              <button class="pill-btn" data-adm="gdL">GD, large η</button>
+              <button class="pill-btn" data-adm="sign">sign steps</button>
+              <button class="pill-btn" data-adm="adam">Adam</button></span>
+          </div>
+          <div class="viz-row mid"><div id="adPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="adOut"></span></p>
+        </div>
+        <p class="lead">
+          <b>Adam</b> (Kingma and Ba, 2014) keeps, for every parameter, two
+          <b>exponential moving averages</b>: running averages in which each new
+          value gets weight \( 1-\beta \) and the old average keeps weight
+          \( \beta \). One averages the gradient, the other the squared
+          gradient, with everything elementwise (parameter by parameter):
+        </p>
+        <div class="math-center">
+          $$ \mathbf{m}_t = \beta_1 \mathbf{m}_{t-1} + (1-\beta_1)\,\mathbf{g}_t, \qquad \mathbf{v}_t = \beta_2 \mathbf{v}_{t-1} + (1-\beta_2)\,\mathbf{g}_t^2, \qquad \mathbf{m}_0 = \mathbf{v}_0 = \mathbf{0} . $$
+        </div>
+        <p class="lead">
+          \( \mathbf{m}_t \) estimates the mean gradient, acting like momentum;
+          \( \sqrt{\mathbf{v}_t} \) estimates the typical gradient size (its
+          root mean square). The step divides one by the other, so each parameter
+          moves by roughly \( \eta \) in units of its own gradient scale,
+          whatever that scale is. Usual values are \( \beta_1 = 0.9 \),
+          \( \beta_2 = 0.999 \) and a small \( \epsilon = 10^{-8} \) that only
+          prevents division by zero.
+        </p>
+        <p class="lead">
+          The catch is the start at zero. Unroll the recursion:
+          \( \mathbf{m}_t = (1-\beta_1)\sum_{s=1}^{t}\beta_1^{\,t-s}\mathbf{g}_s \).
+          If the gradient were a constant \( \mathbf{g} \), the sum is a geometric
+          series, \( (1-\beta_1)\,\mathbf{g}\,(1 + \beta_1 + \dots + \beta_1^{t-1}) = (1-\beta_1^{\,t})\,\mathbf{g} \):
+          too small by the factor \( 1-\beta_1^{\,t} \), which is 0.1 at the first
+          step. The same argument gives \( \mathbf{v}_t = (1-\beta_2^{\,t})\,\mathbf{g}^2 \).
+          Dividing by these factors removes the bias:
+        </p>
+        <div class="math-center">
+          $$ \hat{\mathbf{m}}_t = \frac{\mathbf{m}_t}{1-\beta_1^{\,t}}, \qquad \hat{\mathbf{v}}_t = \frac{\mathbf{v}_t}{1-\beta_2^{\,t}}, \qquad \boldsymbol{\theta}_{t} = \boldsymbol{\theta}_{t-1} - \eta\,\frac{\hat{\mathbf{m}}_t}{\sqrt{\hat{\mathbf{v}}_t} + \epsilon} . $$
+        </div>
+        <p class="lead">
+          Which way would the uncorrected step be wrong? It would be
+          \( \eta\,\mathbf{m}_t/\sqrt{\mathbf{v}_t} \), which is the intended step
+          times \( (1-\beta_1^{\,t})/\sqrt{1-\beta_2^{\,t}} \). Because
+          \( \beta_2 \) is closer to 1, the denominator's factor is the smaller
+          one, so the early steps come out too <i>large</i>, several times over,
+          exactly when the weights are random and a huge step does the most
+          damage.
+        </p>
+        <p class="lead">
+          Here is Adam by hand for two parameters over five steps, with
+          \( \beta_1 = 0.9 \), \( \beta_2 = 0.999 \), \( \eta = 0.1 \).
+          Parameter A receives the gradients 2.0, 1.6, 2.4, −0.4, 1.8.
+          Parameter B receives exactly the same sequence divided by 100, as a
+          weight deep in a network might. Plain gradient descent would move B
+          a hundred times less than A. Watch what Adam does.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Step through the table. The highlighted row is computed in full
+            below it. Columns: the gradient \( g \), the two averages, their
+            corrected versions, and the step
+            \( \eta\,\hat{m}/\sqrt{\hat{v}} \).
+          </p>
+          <div class="ctrl-row">
+            <button class="pill-btn" id="atPrev">◀ Back</button>
+            <button class="pill-btn" id="atNext">Next step ▶</button>
+            <span class="pill-group"><span class="lbl">parameter</span>
+              <button class="pill-btn active" data-atp="A">A</button>
+              <button class="pill-btn" data-atp="B">B (gradients ÷ 100)</button></span>
+          </div>
+          <div class="table-wrap" id="atTab"></div>
+          <div class="steppanel" id="atPanel"></div>
+        </div>
+        <p class="lead">
+          Parameter B's steps come out identical to A's: dividing by
+          \( \sqrt{\hat{v}} \) cancels the factor of 100, so every parameter
+          moves by about \( \eta \) per step whatever its gradient scale. The
+          steps are also close to \( \eta = 0.1 \) from the very first one,
+          thanks to the correction; the last column shows the uncorrected step,
+          three to five times too large. And when one gradient flips sign
+          (step 4), the momentum in \( \hat{m} \) keeps the step going the
+          same way, only shorter.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            With a steady gradient: how far m, √v and the whole uncorrected step
+            are from their intended values over the first 300 steps (log scales;
+            1 means correct).
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">β₂</span>
+              <button class="pill-btn" data-bb2="0.99">0.99</button>
+              <button class="pill-btn active" data-bb2="0.999">0.999</button>
+              <button class="pill-btn" data-bb2="0.9999">0.9999</button></span>
+          </div>
+          <div class="viz-row mid"><div id="bPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="bOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="adamw" class="section has-note">
+        <h1>AdamW: Weight Decay Done Right</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Weight decay: shrink every weight a little each step</li>
+            <li>For SGD, same as an L2 penalty; for Adam, not</li>
+            <li>Inside Adam, the penalty gets divided by √v̂</li>
+            <li>AdamW applies the decay outside Adam's scaling</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          <b>Weight decay</b> regularizes a network by pulling every weight toward
+          zero: each step multiplies \( \boldsymbol{\theta} \) by
+          \( 1 - \eta\lambda \) for a small <b>decay rate</b> \( \lambda \). With
+          plain SGD this is the same as adding an <b>L2 penalty</b>
+          \( \tfrac{\lambda}{2}\lVert\boldsymbol{\theta}\rVert^2 \) to the loss,
+          since its gradient \( \lambda\boldsymbol{\theta} \) adds the step
+          \( -\eta\lambda\boldsymbol{\theta} \). So libraries long implemented
+          weight decay in Adam by adding \( \lambda\boldsymbol{\theta} \) to the
+          gradient.
+        </p>
+        <p class="lead">
+          In Adam that is no longer the same thing. The added term passes through
+          the division by \( \sqrt{\hat{\mathbf{v}}_t} \), so a weight whose
+          gradients are typically large is hardly decayed, and one whose
+          gradients are small is decayed hard. <b>AdamW</b> (Loshchilov and
+          Hutter, 2017) decouples the two: Adam's step uses the loss gradient
+          alone, and the decay is applied separately,
+        </p>
+        <div class="math-center">
+          $$ \boldsymbol{\theta}_{t} = \boldsymbol{\theta}_{t-1} - \eta\left(\frac{\hat{\mathbf{m}}_t}{\sqrt{\hat{\mathbf{v}}_t} + \epsilon} + \lambda\,\boldsymbol{\theta}_{t-1}\right) , $$
+        </div>
+        <p class="lead">
+          so every weight loses the same fraction \( \eta\lambda \) per step.
+          The authors found this generalizes better and makes good values of
+          \( \eta \) and \( \lambda \) less dependent on each other; AdamW is the
+          default optimizer for training transformers.
+        </p>
+        <p class="lead">
+          Numbers make the difference plain. Take two weights, both equal to
+          1.0, with \( \eta = 0.001 \) and \( \lambda = 0.01 \). Weight P has
+          gradients of typical size 10, so \( \sqrt{\hat{v}} \approx 10 \);
+          weight Q has gradients of typical size 0.01.
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th></th><th>weight P (gradients ≈ 10)</th><th>weight Q (gradients ≈ 0.01)</th></tr></thead>
+            <tbody>
+              <tr><td>L2 inside Adam: decay part of the step</td><td class="mono">η·λθ / √v̂ = 0.001 × 0.01 × 1 / 10 = 0.000001</td><td class="mono">0.001 × 0.01 × 1 / 0.01 = 0.001</td></tr>
+              <tr><td>AdamW: decay part of the step</td><td class="mono">η·λθ = 0.001 × 0.01 × 1 = 0.00001</td><td class="mono">0.00001</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="lead">
+          With the penalty inside Adam, Q is decayed a thousand times harder
+          than P, only because its gradients are small. AdamW decays both by
+          the same 0.001% per step.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            The fraction of a weight removed by the decay term in one step,
+            against how large that weight's gradients typically are, for the
+            coupled (L2 inside Adam) and decoupled (AdamW) versions.
+          </p>
+          <div class="ctrl-row">
+            <label style="min-width: 260px">decay rate λ <span class="readout" id="wLamVal"></span><input type="range" id="wLam" min="-4" max="-1" step="1" value="-2" /></label>
+          </div>
+          <div class="viz-row mid"><div id="wPlot"></div></div>
+          <p class="viz-caption below"><span class="readout" id="wOut"></span></p>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="race" class="section has-note">
+        <h1>The Race: Six Optimizers, One Network</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>A real (tiny) network, trained in your browser</li>
+            <li>Same data, same starting weights for all six</li>
+            <li>Adaptive methods are fast with default settings</li>
+            <li>Tuned well, the gaps shrink</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          The task: two interleaved spirals of 100 points each, a classic that no
+          straight line can separate. The network: 2 inputs, two hidden layers of
+          16 tanh units, and one output giving the probability of the orange
+          class, 337 parameters in all, trained with cross-entropy loss (the
+          Losses chapter). All six optimizers start from the same initial
+          weights and see the same mini-batches. Each gets a learning rate of the
+          size usually used with it (SGD needs a much larger \( \eta \) because
+          its steps are not rescaled), and the multiplier scales them all.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Left: training loss of all six (log scale). Right: the chosen
+            network's prediction over the plane (blue = blue class, orange =
+            orange class) with the data on top. Nothing trains until you press
+            the button; changing a setting resets everything.
+          </p>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">η ×</span>
+              <button class="pill-btn" data-rlr="0.3">0.3</button>
+              <button class="pill-btn active" data-rlr="1">1</button>
+              <button class="pill-btn" data-rlr="3">3</button></span>
+            <span class="pill-group"><span class="lbl">batch</span>
+              <button class="pill-btn active" data-rbs="200">all 200</button>
+              <button class="pill-btn" data-rbs="32">32</button></span>
+            <button class="pill-btn" id="rRun">▶ Train all six</button>
+          </div>
+          <div class="ctrl-row">
+            <span class="pill-group"><span class="lbl">map shows</span>
+              <button class="pill-btn" data-rview="sgd">SGD</button>
+              <button class="pill-btn" data-rview="momentum">Momentum</button>
+              <button class="pill-btn" data-rview="nesterov">Nesterov</button>
+              <button class="pill-btn" data-rview="rmsprop">RMSProp</button>
+              <button class="pill-btn active" data-rview="adam">Adam</button>
+              <button class="pill-btn" data-rview="adamw">AdamW</button></span>
+          </div>
+          <div class="viz-row two"><div id="rLoss"></div><div id="rMap"></div></div>
+          <p class="viz-caption below"><span class="readout" id="rOut"></span></p>
+        </div>
+        <p class="lead">
+          Things to try. With the default rates and the full batch, Adam,
+          AdamW and RMSProp solve the spirals within a few hundred steps, while
+          SGD lingers on a plateau where the network predicts roughly 50/50
+          everywhere. Multiply the rates by 3 and SGD and the momentum methods
+          catch up, which is the honest lesson: much of the adaptive methods'
+          advantage is that their defaults work without tuning. With batches of
+          32 the curves turn jagged and every method slows down, because each
+          step now follows a noisy estimate of the gradient.
+        </p>
+      </section>
+
+      <!-- ===================================================== -->
+      <section id="beyond" class="section has-note">
+        <h1>Gradient Clipping and Newer Optimizers</h1>
+        <aside class="key-note" aria-label="Key points">
+          <div class="key-note-title">📌 Key points</div>
+          <ul>
+            <li>Clipping caps the gradient norm against spikes</li>
+            <li>AdamW plus a schedule is the safe default</li>
+            <li>Lion, Sophia, Shampoo, Muon: active research</li>
+          </ul>
+        </aside>
+        <p class="lead">
+          Occasionally a batch produces a huge gradient, from a rare input or a
+          steep cliff in the loss, and a single step can undo hours of training.
+          <b>Gradient clipping by norm</b> rescales the whole gradient when its
+          length \( \lVert\mathbf{g}\rVert \) exceeds a threshold \( c \):
+          \( \mathbf{g} \leftarrow \mathbf{g}\cdot\min\!\left(1, c/\lVert\mathbf{g}\rVert\right) \).
+          The direction is kept and only the length is capped; \( c = 1 \) is a
+          common choice for transformers and recurrent networks.
+        </p>
+        <p class="lead">
+          For example, with \( c = 1 \) and a spike
+          \( \mathbf{g} = (3, 4) \): its length is
+          \( \sqrt{3^2 + 4^2} = 5 \), so it is multiplied by
+          \( \min(1, 1/5) = 0.2 \) and becomes \( (0.6, 0.8) \), length 1,
+          same direction. The cruder alternative, <b>clipping by value</b>,
+          caps each entry separately at \( \pm c \) and gives \( (1, 1) \):
+          the direction turns from 53° to 45°, so the step no longer follows
+          the gradient.
+        </p>
+        <div class="viz-box">
+          <p class="viz-caption">
+            Set the raw gradient with the sliders. The circle has radius
+            \( c \): norm clipping pulls the arrow back onto it along the same
+            line (green); value clipping squashes it into the square (pink).
+          </p>
+          <div class="ctrl-row">
+            <label>g₁ <span class="readout" id="clG1v"></span><input type="range" id="clG1" min="-4" max="4" step="0.5" value="3" /></label>
+            <label>g₂ <span class="readout" id="clG2v"></span><input type="range" id="clG2" min="-4" max="4" step="0.5" value="4" /></label>
+            <label>threshold c <span class="readout" id="clCv"></span><input type="range" id="clC" min="0.5" max="3.5" step="0.5" value="1" /></label>
+          </div>
+          <svg class="svgfig" id="clSvg" viewBox="0 0 420 420" style="max-width: 420px"></svg>
+          <p class="viz-caption below"><span class="readout" id="clOut"></span></p>
+        </div>
+        <p class="lead">
+          Research on optimizers continues, mostly aimed at large models.
+          <b>Lion</b> (2023), found by automated search, steps by the sign of
+          an interpolated momentum, so every parameter moves by exactly
+          \( \pm\eta \) and only one state vector is kept. <b>Sophia</b> (2023)
+          scales steps with a cheap estimate of the curvature (the diagonal of the
+          Hessian, the matrix of second derivatives). <b>Shampoo</b> (2018) keeps
+          a preconditioning matrix per weight matrix instead of per-parameter
+          scales, and <b>Muon</b> (2024) orthogonalizes the momentum of each
+          weight matrix before stepping; both exploit the fact that a layer's
+          weights form a matrix, not a loose list of numbers. For most work the
+          practical recipe remains AdamW with a learning-rate schedule (the next
+          chapter), gradient clipping, and the learning rate as the first thing
+          to tune.
+        </p>
+        <p class="takeaway">
+          Deep networks train on noisy mini-batch gradients, with parameters on
+          very different scales, across landscapes full of saddles and plateaus.
+          Nesterov momentum measures the gradient where the momentum is about to
+          take the parameters, braking before it overshoots. Adam divides a
+          running average of the gradient by the square root of a running
+          average of its square, so each parameter steps in units of its own
+          gradient size; both averages start at zero, and without bias
+          correction the early steps would be several times too large. AdamW
+          applies weight decay outside that rescaling, so every weight decays at
+          the same rate. On a small network the adaptive methods win with
+          default settings, and well-tuned momentum closes much of the gap.
+        </p>
+        <p class="refs">
+          <b>References:</b> Polyak, "Some methods of speeding up the convergence
+          of iteration methods", <i>USSR Computational Mathematics and
+          Mathematical Physics</i> 4(5), 1–17 (1964); Nesterov, "A method for
+          solving the convex programming problem with convergence rate
+          O(1/k²)", <i>Soviet Mathematics Doklady</i> 27, 372–376 (1983);
+          Sutskever, Martens, Dahl &amp; Hinton, "On the importance of
+          initialization and momentum in deep learning", ICML (2013); Tieleman
+          &amp; Hinton, RMSProp, Lecture 6.5 of <i>Neural Networks for Machine
+          Learning</i>, Coursera (2012); Kingma &amp; Ba, "Adam: A method for
+          stochastic optimization", arXiv:1412.6980 (2014); Loshchilov &amp;
+          Hutter, "Decoupled weight decay regularization", arXiv:1711.05101
+          (2017); Dauphin et al., "Identifying and attacking the saddle point
+          problem in high-dimensional non-convex optimization", NeurIPS (2014);
+          Pascanu, Mikolov &amp; Bengio, "On the difficulty of training recurrent
+          neural networks", ICML (2013); Gupta, Koren &amp; Singer, "Shampoo:
+          Preconditioned stochastic tensor optimization", ICML (2018); Chen et
+          al., "Symbolic discovery of optimization algorithms" (Lion),
+          arXiv:2302.06675 (2023); Liu et al., "Sophia: A scalable stochastic
+          second-order optimizer for language model pre-training",
+          arXiv:2305.14342 (2023); Jordan et al., "Muon: An optimizer for hidden
+          layers in neural networks", blog post (2024); Khapra, <i>CS7015: Deep Learning</i>, Lecture 5, "Gradient descent, momentum, Nesterov, stochastic GD, AdaGrad, RMSProp, Adam", IIT Madras (2018); Prince, <i>Understanding Deep Learning</i>, MIT Press (2023), chapter 6.
+        </p>
+        <nav class="page-nav">
+          <a href="../initialization/initialization.html">← Initialization</a>
+          <span class="soon">Next: Learning-Rate Schedules (coming soon) →</span>
+        </nav>
+      </section>
+
+      <footer class="site-footer">
+        <p>
+          Created by <b>Anik Bhowmick</b> ·
+          <a href="https://github.com/anik320bhowmick737" target="_blank" rel="noopener">GitHub</a>
+        </p>
+        <p class="fine">Free to read, share and adapt. A credit back is appreciated. © 2026</p>
+      </footer>
+    </main>
+
+    <script src="../../js/article.js?v=20270101f"></script>
+    <script src="optimizers.js?v=20270101f"></script>
+    <script src="optimizers-hand.js?v=20270101f"></script>
+  </body>
+</html>
